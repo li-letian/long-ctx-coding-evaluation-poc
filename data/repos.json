@@ -1,0 +1,122 @@
+[
+  {
+    "owner": "pallets",
+    "name": "flask",
+    "language": "Python",
+    "domain": "web_framework",
+    "description": "Lightweight WSGI web framework",
+    "tags": ["python", "web", "microframework"]
+  },
+  {
+    "owner": "tiangolo",
+    "name": "fastapi",
+    "language": "Python",
+    "domain": "web_framework",
+    "description": "High-performance async Python web framework",
+    "tags": ["python", "web", "async"]
+  },
+  {
+    "owner": "django",
+    "name": "django",
+    "language": "Python",
+    "domain": "web_framework",
+    "description": "Full-stack Python web framework",
+    "tags": ["python", "web", "enterprise"]
+  },
+  {
+    "owner": "microsoft",
+    "name": "vscode",
+    "language": "TypeScript",
+    "domain": "ide",
+    "description": "Visual Studio Code editor",
+    "tags": ["typescript", "electron", "ide"]
+  },
+  {
+    "owner": "vercel",
+    "name": "next.js",
+    "language": "TypeScript",
+    "domain": "web_framework",
+    "description": "React framework for production",
+    "tags": ["typescript", "react", "ssr"]
+  },
+  {
+    "owner": "kubernetes",
+    "name": "kubernetes",
+    "language": "Go",
+    "domain": "infrastructure",
+    "description": "Container orchestration platform",
+    "tags": ["go", "cloud", "distributed"]
+  },
+  {
+    "owner": "golang",
+    "name": "go",
+    "language": "Go",
+    "domain": "language_runtime",
+    "description": "The Go programming language",
+    "tags": ["go", "compiler", "runtime"]
+  },
+  {
+    "owner": "rust-lang",
+    "name": "rust",
+    "language": "Rust",
+    "domain": "language_runtime",
+    "description": "The Rust programming language",
+    "tags": ["rust", "compiler", "systems"]
+  },
+  {
+    "owner": "apache",
+    "name": "kafka",
+    "language": "Java",
+    "domain": "messaging",
+    "description": "Distributed event streaming platform",
+    "tags": ["java", "distributed", "streaming"]
+  },
+  {
+    "owner": "spring-projects",
+    "name": "spring-boot",
+    "language": "Java",
+    "domain": "web_framework",
+    "description": "Spring Boot enterprise Java framework",
+    "tags": ["java", "enterprise", "web"]
+  },
+  {
+    "owner": "redis",
+    "name": "redis",
+    "language": "C",
+    "domain": "database",
+    "description": "In-memory data structure store",
+    "tags": ["c", "database", "performance"]
+  },
+  {
+    "owner": "pytorch",
+    "name": "pytorch",
+    "language": "C++",
+    "domain": "ml_framework",
+    "description": "Machine learning framework",
+    "tags": ["python", "cpp", "ml"]
+  },
+  {
+    "owner": "facebook",
+    "name": "react",
+    "language": "JavaScript",
+    "domain": "ui_framework",
+    "description": "Declarative UI library",
+    "tags": ["javascript", "ui", "frontend"]
+  },
+  {
+    "owner": "ansible",
+    "name": "ansible",
+    "language": "Python",
+    "domain": "devops",
+    "description": "IT automation platform",
+    "tags": ["python", "devops", "configuration"]
+  },
+  {
+    "owner": "tokio-rs",
+    "name": "tokio",
+    "language": "Rust",
+    "domain": "async_runtime",
+    "description": "Async runtime for Rust",
+    "tags": ["rust", "async", "networking"]
+  }
+]

@@ -1,0 +1,563 @@
+{
+  "dataset_source": "SWE-bench Verified (princeton-nlp/SWE-bench_Verified)",
+  "total_instances": 37,
+  "selection_criteria": "Multi-file patches (>= 2 files touched), up to 5 per repo, top 50",
+  "repos_covered": 10,
+  "repo_distribution": {
+    "django/django": 5,
+    "pydata/xarray": 5,
+    "pylint-dev/pylint": 5,
+    "sphinx-doc/sphinx": 5,
+    "sympy/sympy": 5,
+    "matplotlib/matplotlib": 4,
+    "astropy/astropy": 3,
+    "pytest-dev/pytest": 2,
+    "scikit-learn/scikit-learn": 2,
+    "mwaskom/seaborn": 1
+  },
+  "instances": [
+    {
+      "instance_id": "astropy__astropy-13398",
+      "repo": "astropy/astropy",
+      "base_commit": "6500928dc0e57be8f06d1162eacc3ba5e2eff692",
+      "created_at": "2022-06-24T15:22:11Z",
+      "files_involved": [
+        "astropy/coordinates/builtin_frames/__init__.py",
+        "astropy/coordinates/builtin_frames/intermediate_rotation_transforms.py",
+        "astropy/coordinates/builtin_frames/itrs.py",
+        "astropy/coordinates/builtin_frames/itrs_observed_transforms.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 4,
+      "pass_to_pass_count": 68
+    },
+    {
+      "instance_id": "astropy__astropy-14369",
+      "repo": "astropy/astropy",
+      "base_commit": "fa4e8d1cd279acf9b24560813c8652494ccd5922",
+      "created_at": "2023-02-06T21:56:51Z",
+      "files_involved": [
+        "astropy/units/format/cds.py",
+        "astropy/units/format/cds_parsetab.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 3,
+      "pass_to_pass_count": 732
+    },
+    {
+      "instance_id": "astropy__astropy-8707",
+      "repo": "astropy/astropy",
+      "base_commit": "a85a0747c54bac75e9c3b2fe436b105ea029d6cf",
+      "created_at": "2019-05-15T13:21:19Z",
+      "files_involved": [
+        "astropy/io/fits/card.py",
+        "astropy/io/fits/header.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 11
+    },
+    {
+      "instance_id": "django__django-11138",
+      "repo": "django/django",
+      "base_commit": "c84b91b7603e488f7171fdff8f08368ef3d6b856",
+      "created_at": "2019-03-28T13:11:56Z",
+      "files_involved": [
+        "django/db/backends/mysql/operations.py",
+        "django/db/backends/oracle/operations.py",
+        "django/db/backends/sqlite3/base.py",
+        "django/db/backends/sqlite3/operations.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 73
+    },
+    {
+      "instance_id": "django__django-11532",
+      "repo": "django/django",
+      "base_commit": "a5308514fb4bc5086c9a16a8a24a945eeebb073c",
+      "created_at": "2019-07-02T10:29:28Z",
+      "files_involved": [
+        "django/core/mail/message.py",
+        "django/core/mail/utils.py",
+        "django/core/validators.py",
+        "django/utils/encoding.py",
+        "django/utils/html.py"
+      ],
+      "files_involved_count": 5,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 148
+    },
+    {
+      "instance_id": "django__django-13121",
+      "repo": "django/django",
+      "base_commit": "ec5aa2161d8015a3fe57dcbbfe14200cd18f0a16",
+      "created_at": "2020-06-29T09:04:15Z",
+      "files_involved": [
+        "django/db/backends/base/operations.py",
+        "django/db/backends/mysql/operations.py",
+        "django/db/backends/sqlite3/operations.py",
+        "django/db/models/expressions.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 168
+    },
+    {
+      "instance_id": "django__django-15629",
+      "repo": "django/django",
+      "base_commit": "694cf458f16b8d340a3195244196980b2dec34fd",
+      "created_at": "2022-04-23T21:58:24Z",
+      "files_involved": [
+        "django/db/backends/base/schema.py",
+        "django/db/backends/oracle/features.py",
+        "django/db/backends/sqlite3/schema.py",
+        "django/db/models/fields/related.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 115
+    },
+    {
+      "instance_id": "django__django-16263",
+      "repo": "django/django",
+      "base_commit": "321ecb40f4da842926e1bc07e11df4aabe53ca4b",
+      "created_at": "2022-11-06T07:38:18Z",
+      "files_involved": [
+        "django/db/models/expressions.py",
+        "django/db/models/query_utils.py",
+        "django/db/models/sql/query.py",
+        "django/db/models/sql/where.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 3,
+      "pass_to_pass_count": 100
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-14623",
+      "repo": "matplotlib/matplotlib",
+      "base_commit": "d65c9ca20ddf81ef91199e6d819f9d3506ef477c",
+      "created_at": "2019-06-25T14:01:17Z",
+      "files_involved": [
+        "lib/matplotlib/axes/_base.py",
+        "lib/matplotlib/ticker.py",
+        "lib/mpl_toolkits/mplot3d/axes3d.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 400
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-24870",
+      "repo": "matplotlib/matplotlib",
+      "base_commit": "6091437be9776139d3672cde28a19cbe6c09dcd5",
+      "created_at": "2023-01-02T20:37:49Z",
+      "files_involved": [
+        "lib/matplotlib/contour.py",
+        "lib/matplotlib/tri/_tricontour.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 65
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25479",
+      "repo": "matplotlib/matplotlib",
+      "base_commit": "7fdf772201e4c9bafbc16dfac23b5472d6a53fa2",
+      "created_at": "2023-03-16T17:59:41Z",
+      "files_involved": [
+        "lib/matplotlib/cm.py",
+        "lib/matplotlib/colors.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 263
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25775",
+      "repo": "matplotlib/matplotlib",
+      "base_commit": "26224d96066b5c60882296c551f54ca7732c0af0",
+      "created_at": "2023-04-26T21:26:46Z",
+      "files_involved": [
+        "lib/matplotlib/backends/backend_agg.py",
+        "lib/matplotlib/backends/backend_cairo.py",
+        "lib/matplotlib/text.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 7,
+      "pass_to_pass_count": 89
+    },
+    {
+      "instance_id": "mwaskom__seaborn-3187",
+      "repo": "mwaskom/seaborn",
+      "base_commit": "22cdfb0c93f8ec78492d87edb810f10cb7f57a31",
+      "created_at": "2022-12-18T00:04:22Z",
+      "files_involved": [
+        "seaborn/_core/scales.py",
+        "seaborn/utils.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 248
+    },
+    {
+      "instance_id": "pydata__xarray-3095",
+      "repo": "pydata/xarray",
+      "base_commit": "1757dffac2fa493d7b9a074b84cf8c830a706688",
+      "created_at": "2019-07-11T13:16:16Z",
+      "files_involved": [
+        "xarray/core/indexing.py",
+        "xarray/core/variable.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 253
+    },
+    {
+      "instance_id": "pydata__xarray-3305",
+      "repo": "pydata/xarray",
+      "base_commit": "69c7e01e5167a3137c285cb50d1978252bb8bcbf",
+      "created_at": "2019-09-12T19:27:14Z",
+      "files_involved": [
+        "xarray/core/dataset.py",
+        "xarray/core/variable.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 653
+    },
+    {
+      "instance_id": "pydata__xarray-3993",
+      "repo": "pydata/xarray",
+      "base_commit": "8cc34cb412ba89ebca12fc84f76a9e452628f1bc",
+      "created_at": "2020-04-21T20:30:35Z",
+      "files_involved": [
+        "xarray/core/dataarray.py",
+        "xarray/core/dataset.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 2398
+    },
+    {
+      "instance_id": "pydata__xarray-6938",
+      "repo": "pydata/xarray",
+      "base_commit": "c4e40d991c28be51de9ac560ce895ac7f9b14924",
+      "created_at": "2022-08-20T16:45:22Z",
+      "files_involved": [
+        "xarray/core/dataset.py",
+        "xarray/core/variable.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 430
+    },
+    {
+      "instance_id": "pydata__xarray-6992",
+      "repo": "pydata/xarray",
+      "base_commit": "45c0a114e2b7b27b83c9618bc05b36afac82183c",
+      "created_at": "2022-09-05T15:07:43Z",
+      "files_involved": [
+        "xarray/core/dataset.py",
+        "xarray/core/indexes.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 12,
+      "pass_to_pass_count": 945
+    },
+    {
+      "instance_id": "pylint-dev__pylint-4551",
+      "repo": "pylint-dev/pylint",
+      "base_commit": "99589b08de8c5a2c6cc61e13a37420a868c80599",
+      "created_at": "2021-06-07T15:14:31Z",
+      "files_involved": [
+        "pylint/pyreverse/diagrams.py",
+        "pylint/pyreverse/inspector.py",
+        "pylint/pyreverse/utils.py",
+        "pylint/pyreverse/writer.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 10,
+      "pass_to_pass_count": 0
+    },
+    {
+      "instance_id": "pylint-dev__pylint-4604",
+      "repo": "pylint-dev/pylint",
+      "base_commit": "1e55ae64624d28c5fe8b63ad7979880ee2e6ef3f",
+      "created_at": "2021-06-22T10:44:14Z",
+      "files_involved": [
+        "pylint/checkers/variables.py",
+        "pylint/constants.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 21,
+      "pass_to_pass_count": 0
+    },
+    {
+      "instance_id": "pylint-dev__pylint-4661",
+      "repo": "pylint-dev/pylint",
+      "base_commit": "1d1619ef913b99b06647d2030bddff4800abdf63",
+      "created_at": "2021-07-03T00:57:06Z",
+      "files_involved": [
+        "pylint/config/__init__.py",
+        "setup.cfg"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 0
+    },
+    {
+      "instance_id": "pylint-dev__pylint-6386",
+      "repo": "pylint-dev/pylint",
+      "base_commit": "754b487f4d892e3d4872b6fc7468a71db4e31c13",
+      "created_at": "2022-04-19T06:34:57Z",
+      "files_involved": [
+        "pylint/config/argument.py",
+        "pylint/config/arguments_manager.py",
+        "pylint/config/utils.py",
+        "pylint/lint/base_options.py"
+      ],
+      "files_involved_count": 4,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 7
+    },
+    {
+      "instance_id": "pylint-dev__pylint-8898",
+      "repo": "pylint-dev/pylint",
+      "base_commit": "1f8c4d9eb185c16a2c1d881c054f015e1c2eb334",
+      "created_at": "2023-07-29T21:53:59Z",
+      "files_involved": [
+        "pylint/config/argument.py",
+        "pylint/utils/__init__.py",
+        "pylint/utils/utils.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 18
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5840",
+      "repo": "pytest-dev/pytest",
+      "base_commit": "73c5b7f4b11a81e971f7d1bb18072e06a87060f4",
+      "created_at": "2019-09-12T01:09:28Z",
+      "files_involved": [
+        "src/_pytest/config/__init__.py",
+        "src/_pytest/pathlib.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 51
+    },
+    {
+      "instance_id": "pytest-dev__pytest-8399",
+      "repo": "pytest-dev/pytest",
+      "base_commit": "6e7dc8bac831cd8cf7a53b08efa366bd84f0c0fe",
+      "created_at": "2021-03-04T17:52:17Z",
+      "files_involved": [
+        "src/_pytest/python.py",
+        "src/_pytest/unittest.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 59
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-12682",
+      "repo": "scikit-learn/scikit-learn",
+      "base_commit": "d360ffa7c5896a91ae498b3fb9cf464464ce8f34",
+      "created_at": "2018-11-27T08:30:51Z",
+      "files_involved": [
+        "examples/decomposition/plot_sparse_coding.py",
+        "sklearn/decomposition/dict_learning.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 66
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-25102",
+      "repo": "scikit-learn/scikit-learn",
+      "base_commit": "f9a1cf072da9d7375d6c2163f68a6038b13b310f",
+      "created_at": "2022-12-02T20:03:37Z",
+      "files_involved": [
+        "sklearn/base.py",
+        "sklearn/feature_selection/_base.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 59
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-10673",
+      "repo": "sphinx-doc/sphinx",
+      "base_commit": "f35d2a6cc726f97d0e859ca7a0e1729f7da8a6c8",
+      "created_at": "2022-07-16T19:29:29Z",
+      "files_involved": [
+        "sphinx/directives/other.py",
+        "sphinx/environment/adapters/toctree.py",
+        "sphinx/environment/collectors/toctree.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 9
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7462",
+      "repo": "sphinx-doc/sphinx",
+      "base_commit": "b3e26a6c851133b82b50f4b68b53692076574d13",
+      "created_at": "2020-04-12T04:10:05Z",
+      "files_involved": [
+        "sphinx/domains/python.py",
+        "sphinx/pycode/ast.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 49
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7590",
+      "repo": "sphinx-doc/sphinx",
+      "base_commit": "2e506c5ab457cba743bb47eb5b8c8eb9dd51d23d",
+      "created_at": "2020-05-01T18:29:11Z",
+      "files_involved": [
+        "sphinx/domains/c.py",
+        "sphinx/domains/cpp.py",
+        "sphinx/util/cfamily.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 24
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8120",
+      "repo": "sphinx-doc/sphinx",
+      "base_commit": "795747bdb6b8fb7d717d5bbfc2c3316869e66a73",
+      "created_at": "2020-08-14T07:23:34Z",
+      "files_involved": [
+        "sphinx/application.py",
+        "sphinx/locale/__init__.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 44
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-9461",
+      "repo": "sphinx-doc/sphinx",
+      "base_commit": "939c7bb7ff7c53a4d27df067cea637540f0e1dad",
+      "created_at": "2021-07-17T06:31:58Z",
+      "files_involved": [
+        "sphinx/domains/python.py",
+        "sphinx/ext/autodoc/__init__.py",
+        "sphinx/util/inspect.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 3,
+      "pass_to_pass_count": 59
+    },
+    {
+      "instance_id": "sympy__sympy-13091",
+      "repo": "sympy/sympy",
+      "base_commit": "d1320814eda6549996190618a21eaf212cfd4d1e",
+      "created_at": "2017-08-05T08:04:32Z",
+      "files_involved": [
+        "sympy/core/basic.py",
+        "sympy/core/exprtools.py",
+        "sympy/core/numbers.py",
+        "sympy/geometry/entity.py",
+        "sympy/physics/optics/medium.py",
+        "sympy/physics/vector/dyadic.py",
+        "sympy/physics/vector/frame.py",
+        "sympy/physics/vector/vector.py",
+        "sympy/polys/agca/modules.py",
+        "sympy/polys/domains/domain.py",
+        "sympy/polys/domains/expressiondomain.py",
+        "sympy/polys/domains/pythonrational.py",
+        "sympy/polys/domains/quotientring.py",
+        "sympy/polys/fields.py",
+        "sympy/polys/monomials.py",
+        "sympy/polys/polyclasses.py",
+        "sympy/polys/polytools.py",
+        "sympy/polys/rings.py",
+        "sympy/polys/rootoftools.py",
+        "sympy/tensor/array/ndim_array.py",
+        "sympy/utilities/enumerative.py"
+      ],
+      "files_involved_count": 21,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 89
+    },
+    {
+      "instance_id": "sympy__sympy-13877",
+      "repo": "sympy/sympy",
+      "base_commit": "1659712001810f5fc563a443949f8e3bb38af4bd",
+      "created_at": "2018-01-10T01:55:34Z",
+      "files_involved": [
+        "sympy/matrices/matrices.py",
+        "sympy/utilities/randtest.py"
+      ],
+      "files_involved_count": 2,
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 110
+    },
+    {
+      "instance_id": "sympy__sympy-14248",
+      "repo": "sympy/sympy",
+      "base_commit": "9986b38181cdd556a3f3411e553864f11912244e",
+      "created_at": "2018-02-17T10:38:44Z",
+      "files_involved": [
+        "sympy/printing/latex.py",
+        "sympy/printing/pretty/pretty.py",
+        "sympy/printing/str.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 433
+    },
+    {
+      "instance_id": "sympy__sympy-16597",
+      "repo": "sympy/sympy",
+      "base_commit": "6fd65310fa3167b9626c38a5487e171ca407d988",
+      "created_at": "2019-04-08T12:49:10Z",
+      "files_involved": [
+        "sympy/assumptions/ask.py",
+        "sympy/assumptions/ask_generated.py",
+        "sympy/core/assumptions.py",
+        "sympy/core/power.py",
+        "sympy/printing/tree.py",
+        "sympy/tensor/indexed.py"
+      ],
+      "files_involved_count": 6,
+      "fail_to_pass_count": 3,
+      "pass_to_pass_count": 74
+    },
+    {
+      "instance_id": "sympy__sympy-20438",
+      "repo": "sympy/sympy",
+      "base_commit": "33b47e4bd60e2302e42616141e76285038b724d6",
+      "created_at": "2020-11-17T08:24:33Z",
+      "files_involved": [
+        "sympy/core/relational.py",
+        "sympy/sets/handlers/comparison.py",
+        "sympy/sets/handlers/issubset.py"
+      ],
+      "files_involved_count": 3,
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 93
+    }
+  ],
+  "statistics": {
+    "avg_files_involved": 3.3,
+    "max_files_involved": 21,
+    "avg_fail_to_pass_count": 2.8,
+    "avg_pass_to_pass_count": 227.1,
+    "files_involved_distribution": {
+      "2": 19,
+      "3": 8,
+      "4": 7,
+      "5": 1,
+      "6": 1,
+      "21": 1
+    }
+  }
+}
