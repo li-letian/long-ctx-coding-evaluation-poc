@@ -62,8 +62,8 @@ long-ctx-coding-evaluation-poc/
 ├── data/
 │   ├── repos.json          # Seed repository list
 │   ├── repos_scored.json   # GitHub-scored repository registry
-│   ├── real_instances/     # 37 SWE-bench Verified instances with source-backed fields
-│   └── sample_results/     # Dataset summary derived from source-backed fields
+│   ├── real_instances/     # Local generated SWE-bench snapshot (gitignored)
+│   └── sample_results/     # Local generated reports (gitignored)
 │
 └── scripts/                # CLI entry points
     ├── curate_repos.py     # Score and select repos
@@ -109,9 +109,13 @@ python scripts/analyze_results.py path/to/baseline_report.json
 
 `data/repos.json` contains the 80-repository candidate pool used for Week 1 curation. `data/repos_scored.json` contains the authenticated GitHub API scoring result for all 80 repositories.
 
-The `data/real_instances/` directory contains 37 instances sourced from [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified), covering projects like Django, Sphinx, Matplotlib, scikit-learn, SymPy, pytest, pylint, xarray, Astropy, and Seaborn.
+The `data/real_instances/` and `data/sample_results/` directories are local generated artifacts and are gitignored. They can be regenerated from [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified) with:
 
-These checked-in JSON files keep only source-backed fields from SWE-bench plus `files_involved`, which is deterministically extracted from each gold patch. Estimated fields such as language, task type, context size, dependency graph, and difficulty score are intentionally excluded from the sample data.
+```bash
+python scripts/build_real_dataset.py
+```
+
+Generated instance JSON files keep only source-backed fields from SWE-bench plus `files_involved`, which is deterministically extracted from each gold patch. Estimated fields such as language, task type, context size, dependency graph, and difficulty score should not be checked in as ground truth.
 
 ## Vitest Integration
 
@@ -189,7 +193,7 @@ graph LR
 
 ### Checked-In Data Summary
 
-`data/sample_results/real_dataset_report.json` is a source-backed summary of the checked-in SWE-bench subset. It contains dataset provenance, repository counts, file-touch counts, and test-count statistics only. Long-context annotations such as context windows, dependency graphs, and difficulty certificates belong to the extraction pipeline and are not checked in here as ground truth.
+`data/sample_results/real_dataset_report.json`, when generated locally, is a source-backed summary of the SWE-bench subset. It contains dataset provenance, repository counts, file-touch counts, and test-count statistics only. Long-context annotations such as context windows, dependency graphs, and difficulty certificates belong to the extraction pipeline and should not be checked in here as ground truth.
 
 ## Architecture Decisions
 
