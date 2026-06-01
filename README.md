@@ -15,7 +15,7 @@ This PoC demonstrates the planned end-to-end architecture for a long-context cod
 ## Key Differentiators
 
 - **Agent-centric**: Evaluates the full Gemini CLI agentic loop (read, grep, edit, shell), not just patch generation
-- **Multi-language design**: The schema and repository curation cover Python, TypeScript, JavaScript, Go, Rust, Java, C, and C++, while the current dependency analyzer in the PoC is implemented for Python and TypeScript
+- **Multi-language design**: The schema and repository curation cover Python, TypeScript, JavaScript, Go, Rust, Java, C, C++, C#, Dart, Kotlin, Ruby, and Scala, while the current dependency analyzer in the PoC is implemented for Python and TypeScript
 - **Difficulty-aware pipeline**: The extraction pipeline defines long-context annotations and certification steps, while the checked-in sample data keeps only source-backed fields
 - **SWE-bench compatible**: Dataset instances can be graded directly by the SWE-bench Docker harness
 - **Vitest integrated**: Sample `*.eval.ts` adapter for Gemini CLI's behavioral eval framework
@@ -35,7 +35,7 @@ long-ctx-coding-evaluation-poc/
 ├── curator/                # Repository curation pipeline
 │   ├── github_client.py    # GitHub REST API wrapper
 │   ├── repo_scorer.py      # Multi-signal scoring (6 axes)
-│   └── repo_registry.py    # 15-repo seed registry, 8 languages
+│   └── repo_registry.py    # 80-repo seed registry, 10+ languages
 │
 ├── extractor/              # Task extraction pipeline
 │   ├── pr_miner.py         # Mine complex multi-file PRs
@@ -56,8 +56,12 @@ long-ctx-coding-evaluation-poc/
 ├── evals/                  # Gemini CLI Vitest integration
 │   └── long-context-benchmark.eval.ts
 │
+├── docs/
+│   └── week1_report.md     # Concise Week 1 mentor update
+│
 ├── data/
 │   ├── repos.json          # Seed repository list
+│   ├── repos_scored.json   # GitHub-scored repository registry
 │   ├── real_instances/     # 37 SWE-bench Verified instances with source-backed fields
 │   └── sample_results/     # Dataset summary derived from source-backed fields
 │
@@ -80,7 +84,7 @@ pip install -e .
 ### Score candidate repositories
 
 ```bash
-python scripts/curate_repos.py --token $GITHUB_TOKEN --top 10
+python scripts/curate_repos.py --token $GITHUB_TOKEN --top 40 --output data/repos_scored.json
 ```
 
 ### Extract tasks from a repository
@@ -102,6 +106,8 @@ python scripts/analyze_results.py path/to/baseline_report.json
 ```
 
 ## Dataset
+
+`data/repos.json` contains the 80-repository candidate pool used for Week 1 curation. `data/repos_scored.json` contains the authenticated GitHub API scoring result for all 80 repositories.
 
 The `data/real_instances/` directory contains 37 instances sourced from [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified), covering projects like Django, Sphinx, Matplotlib, scikit-learn, SymPy, pytest, pylint, xarray, Astropy, and Seaborn.
 
@@ -138,7 +144,7 @@ python scripts/analyze_results.py path/to/baseline_report.json
 graph TD
     subgraph "Phase 1: Repo Curation"
         A1[GitHub REST API] --> A2[RepoScorer]
-        A2 --> A3[Seed Registry — 15 repos]
+        A2 --> A3[Seed Registry — 80 repos]
     end
 
     subgraph "Phase 2: Task Extraction"

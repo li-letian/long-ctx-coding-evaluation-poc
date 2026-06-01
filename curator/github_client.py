@@ -42,7 +42,10 @@ class GitHubClient:
         if self._token:
             headers["Authorization"] = f"Bearer {self._token}"
         self._client = httpx.Client(
-            base_url=GH_API, headers=headers, timeout=DEFAULT_TIMEOUT
+            base_url=GH_API,
+            headers=headers,
+            timeout=DEFAULT_TIMEOUT,
+            follow_redirects=True,
         )
 
     def close(self) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
 from .github_client import RepoMetadata
@@ -50,8 +52,9 @@ class RepoScorer:
         ]
         s.language_diversity_score = min(1.0, len(significant_langs) / 6.0)
 
-        # Activity: recency of pushes (parsed from ISO timestamp)
-        s.activity_score = 1.0 if meta.pushed_at else 0.5
+        # Activity: recency of pushes. Very recent repos get full credit, and
+        # repos inactive for more than a year are down-weighted aggressively.
+        s.activity_score = _recency_score(meta.pushed_at)
 
         # CI presence
         s.ci_score = 1.0 if meta.has_ci else 0.0
@@ -79,11 +82,10 @@ class RepoScorer:
             "stars": meta.stars,
             "open_issues": meta.open_issues,
             "has_ci": meta.has_ci,
+            "pushed_at": meta.pushed_at,
+            "updated_at": meta.updated_at,
         }
         return s
-
-
-import math
 
 
 def _log_normalize(value: float, low: float, high: float) -> float:
@@ -93,3 +95,22 @@ def _log_normalize(value: float, low: float, high: float) -> float:
     if value >= high:
         return 1.0
     return math.log(value / low) / math.log(high / low)
+
+
+def _recency_score(pushed_at: str | None, now: datetime | None = None) -> float:
+    """Normalize last-push recency to [0, 1]."""
+    if not pushed_at:
+        return 0.0
+
+    try:
+        pushed = datetime.fromisoformat(pushed_at.replace("Z", "+00:00"))
+    except ValueError:
+        return 0.5
+
+    reference = now or datetime.now(timezone.utc)
+    age_days = max((reference - pushed).days, 0)
+    if age_days <= 30:
+        return 1.0
+    if age_days >= 365:
+        return 0.0
+    return 1.0 - ((age_days - 30) / (365 - 30))
