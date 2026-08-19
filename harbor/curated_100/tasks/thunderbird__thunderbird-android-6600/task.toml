@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "thunderbird__thunderbird-android-6600"
+description = "# thunderbird__thunderbird-android-6600"
+keywords = ["kotlin", "feature_integration", "mobiledev_bench"]
+
+[metadata]
+source = "mobiledev_bench"
+repo = "thunderbird/thunderbird-android"
+base_commit = "7dd0ed79c4734cb1454ec8a028e6610ac3871496"
+created_at = ""
+language = "kotlin"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "9"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "71"
+change_entropy = "4.163108689197373"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

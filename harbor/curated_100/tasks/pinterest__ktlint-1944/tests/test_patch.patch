@@ -1,0 +1,1091 @@
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
+index c7d12357c7..f11f15aa17 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
+@@ -957,4 +957,18 @@ class AnnotationRuleTest {
+                 LintViolation(5, 44, "Expected newline"),
+             ).isFormattedAs(formattedCode)
+     }
++
++    @Test
++    fun `Given a try-finally containing an annotated expression`() {
++        val code =
++            """
++            val foo = try {
++                @Bar("bar")
++                bar()
++            } finally {
++                // something
++            }
++            """.trimIndent()
++        annotationRuleAssertThat(code).hasNoLintViolations()
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ClassNamingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ClassNamingRuleTest.kt
+index 59bbfbd5c7..ceef40e56f 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ClassNamingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ClassNamingRuleTest.kt
+@@ -33,12 +33,9 @@ class ClassNamingRuleTest {
+                 """
+                 class $className
+                 """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+             classNamingRuleAssertThat(code)
+-                .hasLintViolationWithoutAutoCorrect(
+-                    1,
+-                    7,
+-                    "Class or object name should start with an uppercase letter and use camel case",
+-                )
++                .hasLintViolationWithoutAutoCorrect(1, 7, "Class or object name should start with an uppercase letter and use camel case")
+         }
+ 
+         @Nested
+@@ -49,12 +46,9 @@ class ClassNamingRuleTest {
+                     """
+                     class `foo`
+                     """.trimIndent()
++                @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+                 classNamingRuleAssertThat(code)
+-                    .hasLintViolationWithoutAutoCorrect(
+-                        1,
+-                        7,
+-                        "Class or object name should start with an uppercase letter and use camel case",
+-                    )
++                    .hasLintViolationWithoutAutoCorrect(1, 7, "Class or object name should start with an uppercase letter and use camel case")
+             }
+ 
+             @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRuleTest.kt
+index c89e598371..6ee2f51716 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRuleTest.kt
+@@ -1,19 +1,32 @@
+ package com.pinterest.ktlint.ruleset.standard.rules
+ 
++import com.pinterest.ktlint.rule.engine.core.api.editorconfig.CODE_STYLE_PROPERTY
++import com.pinterest.ktlint.rule.engine.core.api.editorconfig.CodeStyleValue.ktlint_official
+ import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+-import com.pinterest.ktlint.test.LintViolation
++import org.junit.jupiter.api.Nested
+ import org.junit.jupiter.api.Test
+ 
+ class CommentWrappingRuleTest {
+     private val commentWrappingRuleAssertThat = assertThatRule { CommentWrappingRule() }
+ 
+     @Test
+-    fun `Given a single line block comment that start starts and end on a separate line then do not reformat`() {
++    fun `Given a single line block comment then replace it with an EOL comment`() {
+         val code =
+             """
+-            /* Some comment */
++            fun bar() {
++                /* Some comment */
++            }
+             """.trimIndent()
+-        commentWrappingRuleAssertThat(code).hasNoLintViolations()
++        val formattedCode =
++            """
++            fun bar() {
++                // Some comment
++            }
++            """.trimIndent()
++        commentWrappingRuleAssertThat(code)
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++            .hasLintViolation(2, 5, "A single line block comment must be replaced with an EOL comment")
++            .isFormattedAs(formattedCode)
+     }
+ 
+     @Test
+@@ -27,33 +40,138 @@ class CommentWrappingRuleTest {
+         commentWrappingRuleAssertThat(code).hasNoLintViolations()
+     }
+ 
+-    @Test
+-    fun `Given a block comment followed by a code element on the same line as the block comment ended then split the elements with a new line`() {
+-        val code =
+-            """
+-            /* Some comment 1 */ val foo1 = "foo1"
+-            /* Some comment 2 */val foo2 = "foo2"
+-            /* Some comment 3 */ fun foo3() = "foo3"
+-            /* Some comment 4 */fun foo4() = "foo4"
+-            """.trimIndent()
+-        val formattedCode =
+-            """
+-            /* Some comment 1 */
+-            val foo1 = "foo1"
+-            /* Some comment 2 */
+-            val foo2 = "foo2"
+-            /* Some comment 3 */
+-            fun foo3() = "foo3"
+-            /* Some comment 4 */
+-            fun foo4() = "foo4"
+-            """.trimIndent()
+-        commentWrappingRuleAssertThat(code)
+-            .hasLintViolations(
+-                LintViolation(1, 21, "A block comment may not be followed by any other element on that same line"),
+-                LintViolation(2, 21, "A block comment may not be followed by any other element on that same line"),
+-                LintViolation(3, 21, "A block comment may not be followed by any other element on that same line"),
+-                LintViolation(4, 21, "A block comment may not be followed by any other element on that same line"),
+-            ).isFormattedAs(formattedCode)
++    @Nested
++    inner class `Given a block comment followed by a code element on the same line` {
++        @Test
++        fun `Given a comment followed by a property and separated with space`() {
++            val code =
++                """
++                /* Some comment */ val foo = "foo"
++                """.trimIndent()
++            val formattedCode =
++                """
++                /* Some comment */
++                val foo = "foo"
++                """.trimIndent()
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 20, "A block comment may not be followed by any other element on that same line")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a property but not separated with space`() {
++            val code =
++                """
++                /* Some comment */val foo = "foo"
++                """.trimIndent()
++            val formattedCode =
++                """
++                /* Some comment */
++                val foo = "foo"
++                """.trimIndent()
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 19, "A block comment may not be followed by any other element on that same line")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a function and separated with space`() {
++            val code =
++                """
++                /* Some comment */ fun foo() = "foo"
++                """.trimIndent()
++            val formattedCode =
++                """
++                /* Some comment */
++                fun foo() = "foo"
++                """.trimIndent()
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 20, "A block comment may not be followed by any other element on that same line")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a function but not separated with space`() {
++            val code =
++                """
++                /* Some comment */fun foo() = "foo"
++                """.trimIndent()
++            val formattedCode =
++                """
++                /* Some comment */
++                fun foo() = "foo"
++                """.trimIndent()
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 19, "A block comment may not be followed by any other element on that same line")
++                .isFormattedAs(formattedCode)
++        }
++    }
++
++    @Nested
++    inner class `Given some code code followed by a block comment on the same line` {
++        @Test
++        fun `Given a comment followed by a property and separated with space`() {
++            val code =
++                """
++                val foo = "foo" /* Some comment */
++                """.trimIndent()
++            val formattedCode =
++                """
++                val foo = "foo" // Some comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 17, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a property but not separated with space`() {
++            val code =
++                """
++                val foo = "foo"/* Some comment */
++                """.trimIndent()
++            val formattedCode =
++                """
++                val foo = "foo" // Some comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 16, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a function and separated with space`() {
++            val code =
++                """
++                fun foo() = "foo" /* Some comment */
++                """.trimIndent()
++            val formattedCode =
++                """
++                fun foo() = "foo" // Some comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 19, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a comment followed by a function but not separated with space`() {
++            val code =
++                """
++                fun foo() = "foo"/* Some comment */
++                """.trimIndent()
++            val formattedCode =
++                """
++                fun foo() = "foo" // Some comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            commentWrappingRuleAssertThat(code)
++                .hasLintViolation(1, 18, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
++                .isFormattedAs(formattedCode)
++        }
+     }
+ 
+     @Test
+@@ -64,12 +182,9 @@ class CommentWrappingRuleTest {
+                              * with a newline
+                              */
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         commentWrappingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                17,
+-                "A block comment after any other element on the same line must be separated by a new line",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 17, "A block comment after any other element on the same line must be separated by a new line")
+     }
+ 
+     @Test
+@@ -84,7 +199,7 @@ class CommentWrappingRuleTest {
+             """.trimIndent()
+         @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         commentWrappingRuleAssertThat(code)
+-            .hasLintViolation(1, 16, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
++            .hasLintViolation(1, 17, "A single line block comment after a code element on the same line must be replaced with an EOL comment")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -94,12 +209,9 @@ class CommentWrappingRuleTest {
+             """
+             val foo /* some comment */ = "foo"
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         commentWrappingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                9,
+-                "A block comment in between other elements on the same line is disallowed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 9, "A block comment in between other elements on the same line is disallowed")
+     }
+ 
+     @Test
+@@ -110,12 +222,9 @@ class CommentWrappingRuleTest {
+             some comment
+             */ = "foo"
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         commentWrappingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                9,
+-                "A block comment starting on same line as another element and ending on another line before another element is disallowed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 9, "A block comment starting on same line as another element and ending on another line before another element is disallowed")
+     }
+ 
+     @Test
+@@ -134,7 +243,31 @@ class CommentWrappingRuleTest {
+             }
+             """.trimIndent()
+         commentWrappingRuleAssertThat(code)
+-            .hasLintViolation(2, 23, "A block comment may not be followed by any other element on that same line")
++            .hasLintViolation(2, 24, "A block comment may not be followed by any other element on that same line")
+             .isFormattedAs(formattedCode)
+     }
++
++    @Test
++    fun `Given a single line block containing a block comment then do not reformat`() {
++        val code =
++            """
++            val foo = { /* no-op */ }
++            """.trimIndent()
++        commentWrappingRuleAssertThat(code)
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++            .hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given single line block comments to disable or enable ktlint then do not reformat`() {
++        val code =
++            """
++            /* ktlint-disable foo-rule-id bar-rule-id */
++            val foo = "foo"
++            /* ktlint-enable foo-rule-id bar-rule-id */
++            """.trimIndent()
++        commentWrappingRuleAssertThat(code)
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++            .hasNoLintViolations()
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumEntryNameCaseRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumEntryNameCaseRuleTest.kt
+index 9d165e762c..cbc1ebc757 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumEntryNameCaseRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumEntryNameCaseRuleTest.kt
+@@ -29,12 +29,9 @@ class EnumEntryNameCaseRuleTest {
+                 _FOO
+             }
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         enumEntryNameCaseRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                2,
+-                5,
+-                "Enum entry name should be uppercase underscore-separated names like \"ENUM_ENTRY\" or upper camel-case like \"EnumEntry\"",
+-            )
++            .hasLintViolationWithoutAutoCorrect(2, 5, "Enum entry name should be uppercase underscore-separated names like \"ENUM_ENTRY\" or upper camel-case like \"EnumEntry\"")
+     }
+ 
+     @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FilenameRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FilenameRuleTest.kt
+index e95fe3bdeb..8ff0769cc8 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FilenameRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FilenameRuleTest.kt
+@@ -86,13 +86,10 @@ class FilenameRuleTest {
+         ],
+     )
+     fun `Given a file containing one top level declaration then the file should be named after the identifier`(code: String) {
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         fileNameRuleAssertThat(code)
+             .asFileWithPath(UNEXPECTED_FILE_NAME)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                1,
+-                "File '$UNEXPECTED_FILE_NAME' contains a single top level declaration and should be named 'Foo.kt'",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 1, "File '$UNEXPECTED_FILE_NAME' contains a single top level declaration and should be named 'Foo.kt'")
+     }
+ 
+     @ParameterizedTest(name = "Top level declaration: {0}")
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionNamingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionNamingRuleTest.kt
+index 0b2c042232..ea113c9848 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionNamingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionNamingRuleTest.kt
+@@ -39,12 +39,9 @@ class FunctionNamingRuleTest {
+                 """
+                 fun `Some name`() {}
+                 """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+             functionNamingRuleAssertThat(code)
+-                .hasLintViolationWithoutAutoCorrect(
+-                    1,
+-                    5,
+-                    "Function name should start with a lowercase letter (except factory methods) and use camel case",
+-                )
++                .hasLintViolationWithoutAutoCorrect(1, 5, "Function name should start with a lowercase letter (except factory methods) and use camel case")
+         }
+ 
+         @ParameterizedTest(name = "Junit import: {0}")
+@@ -78,12 +75,9 @@ class FunctionNamingRuleTest {
+                 """
+                 fun do_something() {}
+                 """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+             functionNamingRuleAssertThat(code)
+-                .hasLintViolationWithoutAutoCorrect(
+-                    1,
+-                    5,
+-                    "Function name should start with a lowercase letter (except factory methods) and use camel case",
+-                )
++                .hasLintViolationWithoutAutoCorrect(1, 5, "Function name should start with a lowercase letter (except factory methods) and use camel case")
+         }
+ 
+         @ParameterizedTest(name = "Junit import: {0}")
+@@ -123,12 +117,9 @@ class FunctionNamingRuleTest {
+             """
+             fun $functionName() = "foo"
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         functionNamingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                5,
+-                "Function name should start with a lowercase letter (except factory methods) and use camel case",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 5, "Function name should start with a lowercase letter (except factory methods) and use camel case")
+     }
+ 
+     @ParameterizedTest(name = "Suppression annotation: {0}")
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRuleTest.kt
+index a234d30270..f1c49672ef 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRuleTest.kt
+@@ -3203,12 +3203,9 @@ internal class IndentationRuleTest {
+                 ${TAB}line2
+                     $MULTILINE_STRING_QUOTE.trimIndent()
+                 """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+             indentationRuleAssertThat(code)
+-                .hasLintViolationWithoutAutoCorrect(
+-                    1,
+-                    11,
+-                    "Indentation of multiline string should not contain both tab(s) and space(s)",
+-                )
++                .hasLintViolationWithoutAutoCorrect(1, 11, "Indentation of multiline string should not contain both tab(s) and space(s)")
+         }
+ 
+         @Test
+@@ -5042,6 +5039,89 @@ internal class IndentationRuleTest {
+             ).isFormattedAs(formattedCode)
+     }
+ 
++    @Test
++    fun `Given an elvis operator followed by a multiline expression`() {
++        val code =
++            """
++            fun fooBar(foo: String?, bar: String) =
++                foo
++                    ?.lowercase()
++                    ?: bar
++                        .uppercase()
++                        .trimIndent()
++            """.trimIndent()
++        indentationRuleAssertThat(code).hasNoLintViolations()
++    }
++
++    @Nested
++    inner class `Given a function with raw string literal as result` {
++        @Test
++        fun `As body expression on same line as equals and preceded by space`() {
++            val code =
++                """
++                private fun foo(
++                    bar: String,
++                ) = $MULTILINE_STRING_QUOTE
++                    bar
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++                """.trimIndent()
++            indentationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `As body expression on same line as equals but not preceded by space`() {
++            val code =
++                """
++                private fun foo(
++                    bar: String,
++                ) =$MULTILINE_STRING_QUOTE
++                    bar
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++                """.trimIndent()
++            indentationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `As body expression on next line`() {
++            val code =
++                """
++                private fun foo( bar: String) =
++                    $MULTILINE_STRING_QUOTE
++                    bar
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++                """.trimIndent()
++            indentationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `As block body`() {
++            val code =
++                """
++                private fun foo( bar: String): String {
++                    return $MULTILINE_STRING_QUOTE
++                        bar
++                        $MULTILINE_STRING_QUOTE.trimIndent()
++                }
++                """.trimIndent()
++            indentationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `As body expression of function wrapped in class`() {
++            val code =
++                """
++                class Bar {
++                    private fun foo(
++                        bar: String,
++                    ) = $MULTILINE_STRING_QUOTE
++                        bar
++                        $MULTILINE_STRING_QUOTE.trimIndent()
++                }
++                """.trimIndent()
++            indentationRuleAssertThat(code).hasNoLintViolations()
++        }
++    }
++
+     private companion object {
+         val INDENT_STYLE_TAB =
+             INDENT_STYLE_PROPERTY to PropertyType.IndentStyleValue.tab
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/KdocWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/KdocWrappingRuleTest.kt
+index 9e92f18725..f6a6080b4c 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/KdocWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/KdocWrappingRuleTest.kt
+@@ -64,12 +64,9 @@ class KdocWrappingRuleTest {
+                              * with a newline
+                              */
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         kdocWrappingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                17,
+-                "A KDoc comment after any other element on the same line must be separated by a new line",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 17, "A KDoc comment after any other element on the same line must be separated by a new line")
+     }
+ 
+     @Test
+@@ -90,12 +87,9 @@ class KdocWrappingRuleTest {
+             some KDoc comment
+             */ = "foo"
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         kdocWrappingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                9,
+-                "A KDoc comment starting on same line as another element and ending on another line before another element is disallowed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 9, "A KDoc comment starting on same line as another element and ending on another line before another element is disallowed")
+     }
+ 
+     @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrappingTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrappingTest.kt
+index 3c904ede40..5074bc66cb 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrappingTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrappingTest.kt
+@@ -690,4 +690,109 @@ class MultilineExpressionWrappingTest {
+             .withEditorConfigOverride(CODE_STYLE_PROPERTY to CodeStyleValue.ktlint_official)
+             .hasNoLintViolations()
+     }
++
++    @Test
++    fun `Given a multiline expression with an EOL comment on the last line`() {
++        val code =
++            """
++            val foo = bar
++                .length() // some-comment
++
++            val foobar = "foobar"
++            """.trimIndent()
++        val formattedCode =
++            """
++            val foo =
++                bar
++                    .length() // some-comment
++
++            val foobar = "foobar"
++            """.trimIndent()
++        multilineExpressionWrappingAssertThat(code)
++            .addAdditionalRuleProvider { IndentationRule() }
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to CodeStyleValue.ktlint_official)
++            .hasLintViolation(1, 11, "A multiline expression should start on a new line")
++            .isFormattedAs(formattedCode)
++    }
++
++    @Test
++    fun `Given an assignment to variable`() {
++        val code =
++            """
++            fun foo() {
++                var givenCode: String
++
++                givenCode = $MULTILINE_STRING_QUOTE
++                    some text
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++            }
++            """.trimIndent()
++        val formattedCode =
++            """
++            fun foo() {
++                var givenCode: String
++
++                givenCode =
++                    $MULTILINE_STRING_QUOTE
++                    some text
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++            }
++            """.trimIndent()
++        multilineExpressionWrappingAssertThat(code)
++            .addAdditionalRuleProvider { IndentationRule() }
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to CodeStyleValue.ktlint_official)
++            .hasLintViolation(4, 17, "A multiline expression should start on a new line")
++            .isFormattedAs(formattedCode)
++    }
++
++    @Test
++    fun `Given a comparison in which the right hand side is a multiline expression`() {
++        val code =
++            """
++            fun foo(bar: String): Boolean {
++                return bar != $MULTILINE_STRING_QUOTE
++                    some text
++                $MULTILINE_STRING_QUOTE.trimIndent()
++            }
++            """.trimIndent()
++        val formattedCode =
++            """
++            fun foo(bar: String): Boolean {
++                return bar !=
++                    $MULTILINE_STRING_QUOTE
++                    some text
++                    $MULTILINE_STRING_QUOTE.trimIndent()
++            }
++            """.trimIndent()
++        multilineExpressionWrappingAssertThat(code)
++            .addAdditionalRuleProvider { IndentationRule() }
++            .withEditorConfigOverride(CODE_STYLE_PROPERTY to CodeStyleValue.ktlint_official)
++            .hasLintViolation(2, 19, "A multiline expression should start on a new line")
++            .isFormattedAs(formattedCode)
++    }
++
++    fun fooBar(foobar: String?) =
++        foobar
++            ?.lowercase()
++            ?: """
++                foo
++                """
++                .uppercase()
++                .trimIndent()
++
++    @Test
++    fun `Given an elvis operator followed by a multiline expression then do not reformat`() {
++        val code =
++            """
++            fun fooBar(foobar: String?, bar: String) =
++                foo
++                    ?.lowercase()
++                    ?: bar
++                        .uppercase()
++                        .trimIndent()
++            """.trimIndent()
++        multilineExpressionWrappingAssertThat(code)
++            .addAdditionalRuleProvider { IndentationRule() }
++            .hasNoLintViolations()
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRuleTest.kt
+index cd2cb7e4ca..6574988f3a 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRuleTest.kt
+@@ -7,6 +7,7 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.RuleExecution
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.createRuleExecutionEditorConfigProperty
+ import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+ import com.pinterest.ktlint.test.LintViolation
++import org.junit.jupiter.api.Nested
+ import org.junit.jupiter.api.Test
+ import org.junit.jupiter.params.ParameterizedTest
+ import org.junit.jupiter.params.provider.EnumSource
+@@ -51,13 +52,14 @@ class NoConsecutiveCommentsRuleTest {
+             /** KDoc 1 */
+             /* Block comment 2 */
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         noConsecutiveBlankLinesRuleAssertThat(code)
+             .withEditorConfigOverride(CODE_STYLE_PROPERTY to codeStyle)
+             .withEditorConfigOverride(NO_CONSECUTIVE_COMMENTS_RULE_ID.createRuleExecutionEditorConfigProperty() to RuleExecution.enabled)
+             .hasLintViolationsWithoutAutoCorrect(
+-                LintViolation(2, 1, "a block comment may not be preceded by an EOL comment"),
+-                LintViolation(3, 1, "a KDoc may not be preceded by a block comment"),
+-                LintViolation(4, 1, "a block comment may not be preceded by a KDoc"),
++                LintViolation(2, 1, "a block comment may not be preceded by an EOL comment unless separated by a blank line"),
++                LintViolation(3, 1, "a KDoc may not be preceded by a block comment unless separated by a blank line"),
++                LintViolation(4, 1, "a block comment may not be preceded by a KDoc. Reversed order is allowed though when separated by a newline."),
+             )
+     }
+ 
+@@ -107,76 +109,141 @@ class NoConsecutiveCommentsRuleTest {
+             )
+     }
+ 
+-    @Test
+-    fun `Given a KDoc followed by a block comment then report a violation`() {
+-        val code =
+-            """
+-            /** KDoc */
+-            /* Block comment */
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "a block comment may not be preceded by a KDoc")
+-    }
++    @Nested
++    inner class `Given a KDoc and block comment` {
++        @Test
++        fun `Given a KDoc followed by a block comment then report a violation`() {
++            val code =
++                """
++                /** KDoc */
++                /* Block comment */
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "a block comment may not be preceded by a KDoc. Reversed order is allowed though when separated by a newline.")
++        }
+ 
+-    @Test
+-    fun `Given a block comment followed by a KDoc then report a violation`() {
+-        val code =
+-            """
+-            /* Block comment */
+-            /** KDoc */
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "a KDoc may not be preceded by a block comment")
+-    }
++        @Test
++        fun `Given a block comment followed by a KDoc then report a violation`() {
++            val code =
++                """
++                /* Block comment */
++                /** KDoc */
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "a KDoc may not be preceded by a block comment unless separated by a blank line")
++        }
+ 
+-    @Test
+-    fun `Given an EOL comment followed by a KDoc then report a violation`() {
+-        val code =
+-            """
+-            // EOL comment
+-            /** KDoc */
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "a KDoc may not be preceded by an EOL comment")
+-    }
++        @Test
++        fun `Given a block comment followed by a blank line and a KDoc then do not report a violation`() {
++            val code =
++                """
++                /* Block comment */
+ 
+-    @Test
+-    fun `Given a KDoc followed by an EOL comment then report a violation`() {
+-        val code =
+-            """
+-            /** KDoc */
+-            // EOL comment
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "an EOL comment may not be preceded by a KDoc")
++                /** KDoc */
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasNoLintViolations()
++        }
+     }
+ 
+-    @Test
+-    fun `Given an EOL comment followed by a block comment then report a violation`() {
+-        val code =
+-            """
+-            // EOL comment
+-            /* Block comment */
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "a block comment may not be preceded by an EOL comment")
++    @Nested
++    inner class `Given a KDoc and EOL comment` {
++        @Test
++        fun `Given a KDoc followed by an EOL comment then report a violation`() {
++            val code =
++                """
++                /** KDoc */
++                // EOL comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "an EOL comment may not be preceded by a KDoc. Reversed order is allowed though when separated by a newline.")
++        }
++
++        @Test
++        fun `Given an EOL comment followed by a KDoc then report a violation`() {
++            val code =
++                """
++                // EOL comment
++                /** KDoc */
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "a KDoc may not be preceded by an EOL comment unless separated by a blank line")
++        }
++
++        @Test
++        fun `Given an EOL comment followed by a blank line and a KDoc then report a violation`() {
++            val code =
++                """
++                // EOL comment
++
++                /** KDoc */
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasNoLintViolations()
++        }
+     }
+ 
+-    @Test
+-    fun `Given a block comment followed by an EOL comment then report a violation`() {
+-        val code =
+-            """
+-            /* Block comment */
+-            // EOL comment
+-            """.trimIndent()
+-        noConsecutiveBlankLinesRuleAssertThat(code)
+-            .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
+-            .hasLintViolationWithoutAutoCorrect(2, 1, "an EOL comment may not be preceded by a block comment")
++    @Nested
++    inner class `Given a block and EOL comment` {
++        @Test
++        fun `Given an EOL comment followed by a block comment then report a violation`() {
++            val code =
++                """
++                // EOL comment
++                /* Block comment */
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "a block comment may not be preceded by an EOL comment unless separated by a blank line")
++        }
++
++        @Test
++        fun `Given an EOL comment followed by a blank line and a block comment then report a violation`() {
++            val code =
++                """
++                // EOL comment
++
++                /* Block comment */
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a block comment followed by an EOL comment then report a violation`() {
++            val code =
++                """
++                /* Block comment */
++                // EOL comment
++                """.trimIndent()
++            @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasLintViolationWithoutAutoCorrect(2, 1, "an EOL comment may not be preceded by a block comment unless separated by a blank line")
++        }
++
++        @Test
++        fun `Given a block comment followed by a blank line and an EOL comment then report a violation`() {
++            val code =
++                """
++                /* Block comment */
++
++                // EOL comment
++                """.trimIndent()
++            noConsecutiveBlankLinesRuleAssertThat(code)
++                .withEditorConfigOverride(CODE_STYLE_PROPERTY to ktlint_official)
++                .hasNoLintViolations()
++        }
+     }
+ 
+     @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRuleTest.kt
+index e813f919cb..ff59f97677 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRuleTest.kt
+@@ -462,6 +462,19 @@ class ParameterListSpacingRuleTest {
+             .hasNoLintViolations()
+     }
+ 
++    @Test
++    fun `Given a class with a parameter having an annotated type on a separate line then do not report a violation`() {
++        val code =
++            """
++            data class Foo(
++                val bar:
++                    @FooBar("foobar")
++                    Bar,
++            )
++            """.trimIndent()
++        parameterListSpacingRuleAssertThat(code).hasNoLintViolations()
++    }
++
+     private companion object {
+         const val TOO_MANY_SPACES = "  "
+     }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyNamingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyNamingRuleTest.kt
+index e65cdf5c56..0081183fe8 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyNamingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyNamingRuleTest.kt
+@@ -42,12 +42,9 @@ class PropertyNamingRuleTest {
+             const val FOO_BAR_2 = "foo-bar-2"
+             const val ŸÈŠ_THÎS_IS_ALLOWED_123 = "Yes this is allowed"
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         propertyNamingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                11,
+-                "Property name should use the screaming snake case notation when the value can not be changed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 11, "Property name should use the screaming snake case notation when the value can not be changed")
+     }
+ 
+     @Test
+@@ -57,12 +54,9 @@ class PropertyNamingRuleTest {
+             val foo = Foo()
+             val FOO_BAR = FooBar()
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         propertyNamingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                1,
+-                5,
+-                "Property name should use the screaming snake case notation when the value can not be changed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(1, 5, "Property name should use the screaming snake case notation when the value can not be changed")
+     }
+ 
+     @Test
+@@ -76,12 +70,9 @@ class PropertyNamingRuleTest {
+                 }
+             }
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         propertyNamingRuleAssertThat(code)
+-            .hasLintViolationWithoutAutoCorrect(
+-                3,
+-                13,
+-                "Property name should use the screaming snake case notation when the value can not be changed",
+-            )
++            .hasLintViolationWithoutAutoCorrect(3, 13, "Property name should use the screaming snake case notation when the value can not be changed")
+     }
+ 
+     @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRuleTest.kt
+index 50da2e33d9..df326e4904 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRuleTest.kt
+@@ -201,49 +201,12 @@ class TypeParameterListSpacingRuleTest {
+             """.trimIndent()
+         typeParameterListSpacingRuleAssertThat(code)
+             .hasLintViolations(
+-                LintViolation(1, 16, "Expected a single space"),
+-                LintViolation(2, 16, "Expected a single space"),
+-                LintViolation(3, 16, "Expected a single space"),
+-                LintViolation(4, 16, "Expected a single space"),
+-                LintViolation(5, 16, "Expected a single space"),
+-                LintViolation(6, 16, "Expected a single space"),
+-            ).isFormattedAs(formattedCode)
+-    }
+-
+-    @Test
+-    fun `Given a class definition with a type parameter list followed by newlines and a compound constructor then replace with single space`() {
+-        val code =
+-            """
+-            class Foo1<Bar>
+-                constructor() {}
+-            class Foo2<Bar>
+-                actual constructor() {}
+-            class Foo3<Bar>
+-                private constructor() {}
+-            class Foo4<Bar>
+-                internal constructor() {}
+-            class Foo5<Bar>
+-                @FooBar constructor() {}
+-            class Foo6<Bar>
+-                @FooBar internal constructor() {}
+-            """.trimIndent()
+-        val formattedCode =
+-            """
+-            class Foo1<Bar> constructor() {}
+-            class Foo2<Bar> actual constructor() {}
+-            class Foo3<Bar> private constructor() {}
+-            class Foo4<Bar> internal constructor() {}
+-            class Foo5<Bar> @FooBar constructor() {}
+-            class Foo6<Bar> @FooBar internal constructor() {}
+-            """.trimIndent()
+-        typeParameterListSpacingRuleAssertThat(code)
+-            .hasLintViolations(
+-                LintViolation(1, 16, "Expected a single space instead of newline"),
+-                LintViolation(3, 16, "Expected a single space instead of newline"),
+-                LintViolation(5, 16, "Expected a single space instead of newline"),
+-                LintViolation(7, 16, "Expected a single space instead of newline"),
+-                LintViolation(9, 16, "Expected a single space instead of newline"),
+-                LintViolation(11, 16, "Expected a single space instead of newline"),
++                LintViolation(1, 16, "Expected a single space or newline (with indent)"),
++                LintViolation(2, 16, "Expected a single space or newline (with indent)"),
++                LintViolation(3, 16, "Expected a single space or newline (with indent)"),
++                LintViolation(4, 16, "Expected a single space or newline (with indent)"),
++                LintViolation(5, 16, "Expected a single space or newline (with indent)"),
++                LintViolation(6, 16, "Expected a single space or newline (with indent)"),
+             ).isFormattedAs(formattedCode)
+     }
+ 
+@@ -331,4 +294,26 @@ class TypeParameterListSpacingRuleTest {
+         typeParameterListSpacingRuleAssertThat(code)
+             .hasNoLintViolations()
+     }
++
++    @Test
++    fun `Given a class with an annotated constructor on a separate line then do not report a violation`() {
++        val code =
++            """
++            class Foo<out T>
++                @Bar
++                constructor(val value: T?) : FooBar<T>()
++            """.trimIndent()
++        typeParameterListSpacingRuleAssertThat(code)
++            .hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given a class with an annotated constructor on same line as parameter type list then do not report a violation`() {
++        val code =
++            """
++            class Foo<out T> @Bar constructor(val value: T?) : FooBar<T>()
++            """.trimIndent()
++        typeParameterListSpacingRuleAssertThat(code)
++            .hasNoLintViolations()
++    }
+ }

@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "sharkdp__bat-1892"
+description = "# sharkdp__bat-1892"
+keywords = ["rust", "bug_fix", "multilingual"]
+
+[metadata]
+source = "multilingual"
+repo = "sharkdp/bat"
+base_commit = "59d4cfb75c1a17a26b2b38956ee08d8c53f04e04"
+created_at = "2021-10-09 19:15:07"
+language = "rust"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "32K"
+composite_score = "8"
+graph_distance = "3"
+afferent_coupling = "0"
+efferent_coupling = "6"
+change_entropy = "1.9586119694552624"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

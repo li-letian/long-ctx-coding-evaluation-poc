@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "prettier__prettier-5657"
+description = "# prettier__prettier-5657"
+keywords = ["javascript", "bug_fix", "polybench"]
+
+[metadata]
+source = "polybench"
+repo = "prettier/prettier"
+base_commit = "f94f63b040f881e182c0ffe5efcf7ba3e1053090"
+created_at = "2018-12-18 14:52:56+00:00"
+language = "javascript"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "32K"
+composite_score = "9"
+graph_distance = "4"
+afferent_coupling = "7"
+efferent_coupling = "12"
+change_entropy = "1.3902910212334516"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

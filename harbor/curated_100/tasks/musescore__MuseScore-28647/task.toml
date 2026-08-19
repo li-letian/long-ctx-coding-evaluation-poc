@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "musescore__MuseScore-28647"
+description = "# musescore__MuseScore-28647"
+keywords = ["c++", "bug_fix", "swe_bench_live_multilang"]
+
+[metadata]
+source = "swe_bench_live_multilang"
+repo = "musescore/MuseScore"
+base_commit = "88888d883e903bc45f7e75c199a02447e5c509f3"
+created_at = "2025-07-01T17:09:44Z"
+language = "c++"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "5"
+afferent_coupling = "0"
+efferent_coupling = "6"
+change_entropy = "1.2410627013101372"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "feature"
+tags = [ "java", "library", "osgi",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_java__mockito__mockito-1850"
+source_benchmark = "swe_gen_java"
+repo = "mockito/mockito"
+base_commit = "204f9c169aa81f613334dc4301e0a062627565a5"
+language = "java"
+task_type = "bug_fix"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 69
+change_entropy = 2.976018438472751
+probe_hard = true

@@ -1,0 +1,1690 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index e86c1d9467..534063da33 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -61,11 +61,15 @@ The `.editorconfig` properties `disabled_rules` and `ktlint_disabled_rules` are
+ 
+ #### 'Ktlint Official` code style and renaming of existing code styles
+ 
+-A new code style with name `ktlint_offical` has been added. This code style combines the best elements from the Kotlin Coding conventions (https://kotlinlang.org/docs/coding-conventions.html) and Android's Kotlin styleguide (https://developer.android.com/kotlin/style-guide). This codestyle also provides additional formatting on topics which are not (explicitly) mentioned in the before mentioned styleguides. But do note that this code style sometimes formats code in a way which is not accepted by the default code formatters in IntelliJ IDEA and Android Studio. The formatters of those editors produce nicely formatted code in the vast majority of cases. But in a number of edge cases, the formatting contains bugs which are waiting to be fixed for several years. The new code style formats code in a way which is compatible with the default formatting of the editors whenever possible. When using this codestyle, it is best to disable (e.g. not use) code formatting in the editor. In the long run, this code style becomes the default code style provided by KtLint.
++A new code style `ktlint_official` is introduced. This code style is work in progress but will become the default code style in the `1.0` release. Please try out the new code style and provide your feedback via the [issue tracker](https://github.com/pinterest/ktlint/issues).
+ 
+-The `official` code style has been renamed to `intellij_idea`. Code formatted with this code style aims to be compatible with default formatter of IntelliJ IDEA. This code style is based on Kotlin Coding conventions (https://kotlinlang.org/docs/coding-conventions.html). If `.editorconfig` property `ktlint_code_style` has been set to then do not forget to change the value of that property to `intellij_idea`. When not set, this is still the default code style of ktlint. Note that in the long run, the default code style is changed to `ktlint_official`.
++This `ktlint_official` code style combines the best elements from the [Kotlin Coding conventions](https://kotlinlang.org/docs/coding-conventions.html) and [Android's Kotlin styleguide](https://developer.android.com/kotlin/style-guide). This code style also provides additional formatting on topics which are not (explicitly) mentioned in those conventions and style guide. But do note that this code style sometimes formats code in a way which is not accepted by the default code formatters in IntelliJ IDEA and Android Studio. The formatters of those editors produce nicely formatted code in the vast majority of cases. But in a number of edge cases, the formatting contains bugs which are waiting to be fixed for several years. The new code style formats code in a way which is compatible with the default formatting of the editors whenever possible. When using this codestyle, it is best to disable (e.g. not use) code formatting in the editor.
+ 
+-Code style `android` has been renamed to `android_studio`. Code formatted with this code style aims to be compatible with default formatter of Android Studio. This code style is based on Android's Kotlin styleguide (https://developer.android.com/kotlin/style-guide). If `.editorconfig` property `ktlint_code_style` has been set to then do not forget to change the value of that property to `android_studio`.
++The existing code styles have been renamed to make more clear what the basis of the code style is.
++
++The `official` code style has been renamed to `intellij_idea`. Code formatted with this code style aims to be compatible with default formatter of IntelliJ IDEA. This code style is based on [Kotlin Coding conventions](https://kotlinlang.org/docs/coding-conventions.html). If `.editorconfig` property `ktlint_code_style` has been set to `android` then do not forget to change the value of that property to `intellij_idea`. When not set, this is still the default code style of ktlint `0.49`. Note that the default code style will be changed to `ktlint_official` in the `1.0` release.
++
++Code style `android` has been renamed to `android_studio`. Code formatted with this code style aims to be compatible with default formatter of Android Studio. This code style is based on [Android's Kotlin styleguide](https://developer.android.com/kotlin/style-guide). If `.editorconfig` property `ktlint_code_style` has been set to `android` then do not forget to change the value of that property to `android_studio`.
+ 
+ #### Package restructuring and class relocation
+ 
+@@ -258,16 +262,18 @@ if (node.isRoot()) {
+ 
+ ### Added
+ 
+-* Add new experimental rule `no-empty-first-line-in-class-body` for `ktlint_official` code style. This rule disallows a class to start with a blank line. This rule can also be run for other code styles, but then it needs to be enabled explicitly.
+-* Add new experimental rule `if-else-bracing` for `ktlint_official` code style. This rules enforces consistent usage of braces in all branches of a single if, if-else or if-else-if statement. This rule can also be run for other code styles, but then it needs to be enabled explicitly.
+-* Add new experimental rule `no-consecutive-comments` for `ktlint_official` code style. This rule disallows consecutive comments except EOL comments. This rule can also be run for other code styles, but then it needs to be enabled explicitly.
+-* Add new experimental rule `try-catch-finally-spacing` for `ktlint_official` code style. This rule enforces consistent spacing in try-catch, try-finally and try-catch-finally statement. This rule can also be run for other code styles, but then it needs to be enabled explicitly.
++* Add new code style `ktlint_offical`. The code style is work in progress and should be considered a preview. It is intended to become the default code style in the next release. Please try it out and give your feedback. See [code styles](https://pinterest.github.io/ktlint/rules/code-styles/) for more information. The following rules have been added to the `ktlint_official` code style (the rules can also be run for other code styles when enabled explicitly):
++  * Add new experimental rule `no-empty-first-line-in-class-body`. This rule disallows a class to start with a blank line.
++  * Add new experimental rule `if-else-bracing`. This rules enforces consistent usage of braces in all branches of a single if, if-else or if-else-if statement.
++  * Add new experimental rule `no-consecutive-comments`. This rule disallows consecutive comments except EOL comments (see [examples](See https://pinterest.github.io/ktlint/rules/experimental/#disallow-consecutive-comments)).
++  * Add new experimental rule `try-catch-finally-spacing`. This rule enforces consistent spacing in try-catch, try-finally and try-catch-finally statement. This rule can also be run for other code styles, but then it needs to be enabled explicitly.
++  * Add new experimental rule `no-blank-line-in-list`. This rule disallows blank lines to be used in super type lists, type argument lists, type constraint lists, type parameter lists, value argument lists, and value parameter lists. ([#1224](https://github.com/pinterest/ktlint/issues/1224))
++  * Add new experimental rule `multiline-expression-wrapping`. This forces a multiline expression as value in an assignment to start on a separate line. ([#1217](https://github.com/pinterest/ktlint/issues/1217))
++  * Add new experimental rule `string-template-indent`. This forces multiline string templates which are post-fixed with `.trimIndent()` to be formatted consistently. The opening and closing `"""` are placed on separate lines and the indentation of the content of the template is aligned with the `"""`. ([#925](https://github.com/pinterest/ktlint/issues/925))
++  * Add new experimental rule `if-else-wrapping`. This enforces that a single line if-statement is kept simple. A single line if-statement may contain no more than one else-branch. The branches a single line if-statement may not be wrapped in a block. ([#812](https://github.com/pinterest/ktlint/issues/812))
+ * Wrap the type or value of a function or class parameter in case the maximum line length is exceeded `parameter-wrapping` ([#1846](https://github.com/pinterest/ktlint/pull/1846))
+ * Wrap the type or value of a property in case the maximum line length is exceeded `property-wrapping` ([#1846](https://github.com/pinterest/ktlint/pull/1846))
+ * Recognize Kotlin Script when linting and formatting code from `stdin` with KtLint CLI ([#1832](https://github.com/pinterest/ktlint/issues/1832))
+-* Add new experimental rule `no-blank-line-in-list` for `ktlint_official` code style. This rule disallows blank lines to be used in super type lists, type argument lists, type constraint lists, type parameter lists, value argument lists, and value parameter lists. This rule can also be run for other code styles, but then it needs to be enabled explicitly. ([#1224](https://github.com/pinterest/ktlint/issues/1224))
+-* Add new experimental rule `multiline-expression-wrapping` for `ktlint_official` code style. This forces a multiline expression as value in an assignment to start on a separate line. This rule can also be run for other code styles, but then it needs to be enabled explicitly. ([#1217](https://github.com/pinterest/ktlint/issues/1217))
+-* Add new experimental rule `string-template-indent` for `ktlint_official` code style. This forces multiline string templates which are post-fixed with `.trimIndent()` to be formatted consistently. The opening and closing `"""` are placed on separate lines and the indentation of the content of the template is aligned with the `"""`. This rule can also be run for other code styles, but then it needs to be enabled explicitly. ([#925](https://github.com/pinterest/ktlint/issues/925))
+ * Support Bill of Materials (BOM), now you can integrate Ktlint in your `build.gradle` like:
+   ```kotlin
+   dependencies {
+@@ -278,7 +284,6 @@ if (node.isRoot()) {
+       ...
+   }
+   ```
+-* Add new experimental rule `if-else-wrapping` for `ktlint_official` code style. This enforces that a single line if-statement is kept simple. A single line if-statement may contain no more than one else-branch. The branches a single line if-statement may not be wrapped in a block. This rule can also be run for other code styles, but then it needs to be enabled explicitly. ([#812](https://github.com/pinterest/ktlint/issues/812))
+ * Add new experimental rule `enum-wrapping` for all code styles. An enum should either be a single line, or each enum entry should be defined on a separate line. ([#1903](https://github.com/pinterest/ktlint/issues/1903))
+ 
+ ### Removed
+@@ -330,6 +335,8 @@ if (node.isRoot()) {
+ * Update Kotlin development version to `1.8.20` and Kotlin version to `1.8.20`.
+ * Revert to matrix build to speed up build, especially for the Windows related build ([#1787](https://github.com/pinterest/ktlint/pull/1787))
+ * For the new code style `ktlint_official`, do not allow wildcard imports `java.util` and `kotlinx.android.synthetic` by default. Important: `.editorconfig` property `ij_kotlin_packages_to_use_import_on_demand` needs to be set to value `unset` in order to enforce IntelliJ IDEA default formatter to not generate wildcard imports `no-wildcard-imports` ([#1797](https://github.com/pinterest/ktlint/issues/1797))
++* Convert a single line block comment to an EOL comment if not preceded or followed by another code element on the same line `comment-wrapping` ([#1941](https://github.com/pinterest/ktlint/issues/1941))
++* Ignore a block comment inside a single line block `comment-wrapping` ([#1942](https://github.com/pinterest/ktlint/issues/1942))
+ 
+ ## [0.48.2] - 2023-01-21
+ 
+diff --git a/build-logic/src/main/kotlin/ktlint-kotlin-common.gradle.kts b/build-logic/src/main/kotlin/ktlint-kotlin-common.gradle.kts
+index 5bb9faf2b2..c612c0a9dd 100644
+--- a/build-logic/src/main/kotlin/ktlint-kotlin-common.gradle.kts
++++ b/build-logic/src/main/kotlin/ktlint-kotlin-common.gradle.kts
+@@ -31,12 +31,13 @@ tasks.withType<Test>().configureEach {
+         logger.warn("Skipping tests for task '$name' as system property 'skipTests=$skipTests'")
+     }
+ 
+-    maxParallelForks = if (System.getenv("CI") != null) {
+-        Runtime.getRuntime().availableProcessors()
+-    } else {
+-        // https://docs.gradle.org/8.0/userguide/performance.html#execute_tests_in_parallel
+-        (Runtime.getRuntime().availableProcessors() / 2).takeIf { it > 0 } ?: 1
+-    }
++    maxParallelForks =
++        if (System.getenv("CI") != null) {
++            Runtime.getRuntime().availableProcessors()
++        } else {
++            // https://docs.gradle.org/8.0/userguide/performance.html#execute_tests_in_parallel
++            (Runtime.getRuntime().availableProcessors() / 2).takeIf { it > 0 } ?: 1
++        }
+ 
+     if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_16)) {
+         // https://docs.gradle.org/7.5/userguide/upgrading_version_7.html#removes_implicit_add_opens_for_test_workers
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 21032208b8..ed20fdeb1d 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -43,6 +43,7 @@ tasks.register<JavaExec>("ktlintFormat") {
+ }
+ 
+ tasks.wrapper {
+-    distributionSha256Sum = URL("$distributionUrl.sha256")
+-        .openStream().use { it.reader().readText().trim() }
++    distributionSha256Sum =
++        URL("$distributionUrl.sha256")
++            .openStream().use { it.reader().readText().trim() }
+ }
+diff --git a/docs/index.md b/docs/index.md
+index 67389cc599..85e6cecc62 100644
+--- a/docs/index.md
++++ b/docs/index.md
+@@ -18,7 +18,7 @@
+ ## Features
+ 
+ - **No configuration required**  
+- `ktlint` aims to capture the [official Kotlin coding conventions](https://kotlinlang.org/docs/reference/coding-conventions.html) and [Android Kotlin Style Guide](https://android.github.io/kotlin-guides/style.html). In some aspects `ktlint` is a bit more strict[*](https://github.com/pinterest/ktlint/issues/284#issuecomment-425177186).
++ `ktlint` aims to capture the [Kotlin coding conventions](https://kotlinlang.org/docs/reference/coding-conventions.html) and [Android Kotlin Style Guide](https://android.github.io/kotlin-guides/style.html). In some aspects `ktlint` is a bit more strict[*](https://github.com/pinterest/ktlint/issues/284#issuecomment-425177186).
+ - **Rule sets**  
+   `ktlint` offers a `standard` rule set. Next to this, it is easy to provide [custom rule sets](api/custom-rule-set/).
+ - **.editorconfig**  
+diff --git a/docs/rules/code-styles.md b/docs/rules/code-styles.md
+new file mode 100644
+index 0000000000..bf41a58463
+--- /dev/null
++++ b/docs/rules/code-styles.md
+@@ -0,0 +1,17 @@
++In ktlint `0.49` the new code style `ktlint_official` is introduced. This code style is work in progress but will become the default code style in the `1.0` release. Please try out the new code style and provide your feedback via the [issue tracker](https://github.com/pinterest/ktlint/issues).
++
++```ini
++[*.{kt,kts}]
++ktlint_code_style = ktlint_official
++```
++
++This `ktlint_official` code style combines the best elements from the [Kotlin Coding conventions](https://kotlinlang.org/docs/coding-conventions.html) and [Android's Kotlin styleguide](https://developer.android.com/kotlin/style-guide). This code style also provides additional formatting on topics which are not (explicitly) mentioned in those conventions and style guide.
++
++!!! note
++    Be aware that this code style in some cases formats code in a way which is not accepted by the default code formatters in IntelliJ IDEA and Android Studio. The formatters of those editors produce nicely formatted code in the vast majority of cases. But in a number of edge cases, the formatting contains bugs which are waiting to be fixed for several years. The new code style formats code in a way which is compatible with the default formatting of the editors whenever possible. When using this codestyle, it is best to disable (e.g. not use) code formatting in the editor.
++
++The existing code styles have been renamed to make more clear what the basis of the code style is.
++
++* The `official` code style has been renamed to `intellij_idea`. Code formatted with this code style aims to be compatible with default formatter of IntelliJ IDEA. This code style is based on [Kotlin Coding conventions](https://kotlinlang.org/docs/coding-conventions.html). If `.editorconfig` property `ktlint_code_style` has been set to `official` then do not forget to change the value of that property to `intellij_idea`. When not set, this is still the default code style of ktlint `0.49`. Be aware that the default code style will be changed to `ktlint_official` in the `1.0` release.
++
++* Code style `android` has been renamed to `android_studio`. Code formatted with this code style aims to be compatible with default formatter of Android Studio. This code style is based on [Android's Kotlin styleguide](https://developer.android.com/kotlin/style-guide). If `.editorconfig` property `ktlint_code_style` has been set to `android` then do not forget to change the value of that property to `android_studio`.
+diff --git a/docs/rules/configuration-ktlint.md b/docs/rules/configuration-ktlint.md
+index 1084faf6fb..891d08843a 100644
+--- a/docs/rules/configuration-ktlint.md
++++ b/docs/rules/configuration-ktlint.md
+@@ -6,13 +6,16 @@ Ktlint uses a limited set of `.editorconfig` properties for additional configura
+ 
+ ## Code style
+ 
+-By default, the `offical` Kotlin code style is applied. Alternatively, the code style can be set to `android`.
++By default, the `intellij_idea` Kotlin code style is applied. Alternatively, the code style can be set to `ktlint_official` or `android`.
+ 
+ ```ini
+ [*.{kt,kts}]
+-ktlint_code_style = official
++ktlint_code_style = ktlint_official
+ ```
+ 
++!!! note
++    The default code style will be changed to `ktlint_official` in the `1.0` version of ktlint.
++
+ ## Disabled rules
+ 
+ !!! note
+@@ -175,7 +178,7 @@ This setting only takes effect when rule `no-wildcard-imports` is enabled.
+ 
+ ## Indent size & style
+ 
+-By default, indenting is done with 4 spaces per indent level in `official` Kotlin code style while a single tab is used by default in the `android` code style.
++By default, indenting is done with 4 spaces per indent level. Code style `android_studio` uses a tab per indent level.
+ 
+ ```ini
+ [*.{kt,kts}]
+diff --git a/docs/rules/experimental.md b/docs/rules/experimental.md
+index dd6873a4c4..7aa9f1dd3a 100644
+--- a/docs/rules/experimental.md
++++ b/docs/rules/experimental.md
+@@ -50,7 +50,12 @@ Rule id: `no-empty-first-line-in-class-body`
+ 
+ ## Disallow consecutive comments
+ 
+-Disallow consecutive comments (EOL comments, block comments or KDoc) except EOL comments. Comments need to be separated by at least one code element.
++Consecutive comments are disallowed in following cases:
++- Any mix of a consecutive kdoc, a block comment or an EOL comment unless separated by a blank line in between
++- Consecutive KDocs (even when separated by a blank line)
++- Consecutive block comments (even when separated by a blank line)
++
++Consecutive EOL comments are always allowed as they are often used instead of a block comment.
+ 
+ === "[:material-heart:](#) Ktlint"
+ 
+@@ -58,16 +63,36 @@ Disallow consecutive comments (EOL comments, block comments or KDoc) except EOL
+     // An EOL comment
+     // may be followed by another EOL comment
+     val foo = "foo"
++
++    // Different comment types (including KDoc) may be consecutive ..
++
++    /*
++     * ... but do need to be separated by a blank line ...
++     */
++
++    /**
++      * ... but a KDoc can not be followed by an EOL or a block comment or another KDoc
++      */
++    fun bar() = "bar"
++
+     ```
+ 
+ === "[:material-heart:](#) Disallowed"
+ 
+     ```kotlin
+-    // An EOL comment
+-    /* followed by a block comment */
+-    /** or a KDoc */
+-    // is not allowed
++    /*
++     * Block comments can not be consecutive ...
++     */
++    /*
++     * ... even not when separated by a new line.
++     */
+     val bar = "bar" 
++
++    /**
++      * A KDoc can not be followed by a block comment or an EOL comment or another KDOC
++      */
++
++    // ... even not when separated by a new line.
+     ```
+ 
+ Rule id: `no-consecutive-comments`
+diff --git a/docs/rules/standard.md b/docs/rules/standard.md
+index d0653e8e63..12ff505919 100644
+--- a/docs/rules/standard.md
++++ b/docs/rules/standard.md
+@@ -875,6 +875,7 @@ A block comment should start and end on a line that does not contain any other e
+     /* Some comment 1 */
+     val foo1 = "foo1"
+     val foo2 = "foo" // Some comment
++    val foo3 = { /* no-op */ } 
+     ```
+ === "[:material-heart-off-outline:](#) Disallowed"
+ 
+diff --git a/ktlint-cli/src/main/kotlin/com/pinterest/ktlint/cli/internal/KtlintCommandLine.kt b/ktlint-cli/src/main/kotlin/com/pinterest/ktlint/cli/internal/KtlintCommandLine.kt
+index 743b9112d0..8360f72981 100644
+--- a/ktlint-cli/src/main/kotlin/com/pinterest/ktlint/cli/internal/KtlintCommandLine.kt
++++ b/ktlint-cli/src/main/kotlin/com/pinterest/ktlint/cli/internal/KtlintCommandLine.kt
+@@ -381,12 +381,13 @@ internal class KtlintCommandLine {
+ 
+     // Do not convert to "val" as the function depends on PicoCli options which are not fully instantiated until the "run" method is started
+     internal fun configureLogger() {
+-        logger = KotlinLogging
+-            .logger {}
+-            .setDefaultLoggerModifier { logger ->
+-                (logger.underlyingLogger as Logger).level = minLogLevel
+-            }
+-            .initKtLintKLogger()
++        logger =
++            KotlinLogging
++                .logger {}
++                .setDefaultLoggerModifier { logger ->
++                    (logger.underlyingLogger as Logger).level = minLogLevel
++                }
++                .initKtLintKLogger()
+     }
+ 
+     private fun assertStdinAndPatternsFromStdinOptionsMutuallyExclusive() {
+@@ -411,11 +412,12 @@ internal class KtlintCommandLine {
+             .map { file ->
+                 val fileName = file.toPath().absolutePathString()
+                 Callable {
+-                    fileName to process(
+-                        ktLintRuleEngine = ktLintRuleEngine,
+-                        code = Code.fromFile(file),
+-                        baselineLintErrors = lintErrorsPerFile.getOrDefault(fileName, emptyList()),
+-                    )
++                    fileName to
++                        process(
++                            ktLintRuleEngine = ktLintRuleEngine,
++                            code = Code.fromFile(file),
++                            baselineLintErrors = lintErrorsPerFile.getOrDefault(fileName, emptyList()),
++                        )
+                 }
+             }.parallel({ (fileName, errList) -> report(Paths.get(fileName).relativeRoute, errList, reporter) })
+     }
+@@ -590,20 +592,15 @@ internal class KtlintCommandLine {
+                         status = KOTLIN_PARSE_EXCEPTION,
+                     )
+                 is KtLintRuleException -> {
+-                    val codeSource =
+-                        if (code.isStdIn) {
+-                            "code"
+-                        } else {
+-                            "file '${code.fileName}'"
+-                        }
+-                    logger.debug("Internal Error (${e.ruleId}) in $codeSource at position '${e.line}:${e.col}", e)
++                    logger.debug("Internal Error (${e.ruleId}) in ${code.fileNameOrStdin()} at position '${e.line}:${e.col}", e)
+                     KtlintCliError(
+                         line = e.line,
+                         col = e.col,
+                         ruleId = "",
+                         detail =
+-                            "Internal Error (rule '${e.ruleId}') in $codeSource at position '${e.line}:${e.col}. Please create a ticket " +
+-                                "at https://github.com/pinterest/ktlint/issues and provide the source code that triggered an error.\n" +
++                            "Internal Error (rule '${e.ruleId}') in ${code.fileNameOrStdin()} at position '${e.line}:${e.col}. Please " +
++                                "create a ticket at https://github.com/pinterest/ktlint/issues and provide the source code that " +
++                                "triggered an error.\n" +
+                                 e.stackTraceToString(),
+                         status = KTLINT_RULE_ENGINE_EXCEPTION,
+                     )
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
+index 69b347a7fb..98f113c34a 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
+@@ -1,5 +1,6 @@
+ package com.pinterest.ktlint.rule.engine.api
+ 
++import com.pinterest.ktlint.rule.engine.api.KtLintRuleEngine.Companion.STDIN_FILE
+ import org.jetbrains.kotlin.konan.file.file
+ import java.io.File
+ import java.nio.file.Path
+@@ -15,6 +16,13 @@ public class Code private constructor(
+     public val script: Boolean,
+     public val isStdIn: Boolean,
+ ) {
++    public fun fileNameOrStdin(): String =
++        if (isStdIn) {
++            STDIN_FILE
++        } else {
++            fileName.orEmpty()
++        }
++
+     public companion object {
+         /**
+          * Create [Code] from a [file] containing valid Kotlin code or script. The '.editorconfig' files on the path to [file] are taken
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
+index db30d6517f..5f01c9142e 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
+@@ -89,7 +89,7 @@ public class KtLintRuleEngine(
+         code: Code,
+         callback: (LintError) -> Unit = { },
+     ) {
+-        LOGGER.debug { "Starting with linting file '${code.fileName}'" }
++        LOGGER.debug { "Starting with linting file '${code.fileNameOrStdin()}'" }
+ 
+         val ruleExecutionContext = createRuleExecutionContext(this, code)
+         val errors = mutableListOf<LintError>()
+@@ -107,7 +107,7 @@ public class KtLintRuleEngine(
+             .sortedWith { l, r -> if (l.line != r.line) l.line - r.line else l.col - r.col }
+             .forEach { e -> callback(e) }
+ 
+-        LOGGER.debug { "Finished with linting file '${code.fileName}'" }
++        LOGGER.debug { "Finished with linting file '${code.fileNameOrStdin()}'" }
+     }
+ 
+     /**
+@@ -121,7 +121,7 @@ public class KtLintRuleEngine(
+         code: Code,
+         callback: (LintError, Boolean) -> Unit = { _, _ -> },
+     ): String {
+-        LOGGER.debug { "Starting with formatting file '${code.fileName}'" }
++        LOGGER.debug { "Starting with formatting file '${code.fileNameOrStdin()}'" }
+ 
+         val hasUTF8BOM = code.content.startsWith(UTF8_BOM)
+         val ruleExecutionContext = createRuleExecutionContext(this, code)
+@@ -193,7 +193,7 @@ public class KtLintRuleEngine(
+         } else {
+             formattedCode
+         }.also {
+-            LOGGER.debug("Finished with formatting file '${code.fileName}'")
++            LOGGER.debug("Finished with formatting file '${code.fileNameOrStdin()}'")
+         }
+     }
+ 
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/RuleExecutionContext.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/RuleExecutionContext.kt
+index 88e0bdf226..3edcea80e9 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/RuleExecutionContext.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/RuleExecutionContext.kt
+@@ -66,7 +66,7 @@ internal class RuleExecutionContext private constructor(
+                 e.col,
+                 e.rule.ruleId.value,
+                 """
+-                Rule '${e.rule.ruleId.value}' throws exception in file '${code.fileName}' at position (${e.line}:${e.col})
++                Rule '${e.rule.ruleId.value}' throws exception in file '${code.fileNameOrStdin()}' at position (${e.line}:${e.col})
+                    Rule maintainer: ${e.rule.about.maintainer}
+                    Issue tracker  : ${e.rule.about.issueTrackerUrl}
+                    Repository     : ${e.rule.about.repositoryUrl}
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/rulefilter/RunAfterRuleFilter.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/rulefilter/RunAfterRuleFilter.kt
+index 56dd55c782..1271978c37 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/rulefilter/RunAfterRuleFilter.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/internal/rulefilter/RunAfterRuleFilter.kt
+@@ -123,10 +123,6 @@ internal class RunAfterRuleFilter : RuleFilter {
+                     }
+ 
+                     runAfterRule.mode == ONLY_WHEN_RUN_AFTER_RULE_IS_LOADED_AND_ENABLED -> {
+-                        LOGGER.warn {
+-                            "Skipping rule with id '${ruleProvider.ruleId.value}' as it requires that the rule with id " +
+-                                "'${runAfterRule.ruleId.value}' is loaded. However, no rule with this id is loaded."
+-                        }
+                         requiredButMissingRuleIds.add(
+                             RunAfterRuleRequiredButNotLoaded(
+                                 ruleProvider.ruleId,
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRule.kt
+index 7dbe0f6a16..9433678983 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRule.kt
+@@ -3,7 +3,6 @@ package com.pinterest.ktlint.ruleset.standard.rules
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ANNOTATED_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ANNOTATION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ANNOTATION_ENTRY
+-import com.pinterest.ktlint.rule.engine.core.api.ElementType.BLOCK
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.CONSTRUCTOR_KEYWORD
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FILE_ANNOTATION_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.GT
+@@ -31,7 +30,6 @@ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+ import com.pinterest.ktlint.rule.engine.core.api.lastChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.nextCodeLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.nextCodeSibling
+-import com.pinterest.ktlint.rule.engine.core.api.nextSibling
+ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+@@ -94,10 +92,11 @@ public class AnnotationRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         codeStyle = editorConfig[CODE_STYLE_PROPERTY]
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+@@ -189,15 +188,15 @@ public class AnnotationRule :
+ 
+             node
+                 .takeIf { it.elementType == ANNOTATED_EXPRESSION }
+-                ?.treeParent
+-                ?.takeIf { it.elementType == BLOCK }
+-                ?.nextSibling()
+-                ?.let { nextSibling ->
++                ?.lastChildLeafOrSelf()
++                ?.nextCodeLeaf()
++                ?.prevLeaf()
++                ?.let { leaf ->
+                     // Let the indentation rule determine the exact indentation and only report and fix when the line needs to be wrapped
+-                    if (!nextSibling.textContains('\n')) {
+-                        emit(nextSibling.startOffset, "Expected newline", true)
++                    if (!leaf.textContains('\n')) {
++                        emit(leaf.startOffset, "Expected newline", true)
+                         if (autoCorrect) {
+-                            nextSibling.upsertWhitespaceBeforeMe(node.indent())
++                            leaf.upsertWhitespaceBeforeMe(node.indent())
+                         }
+                     }
+                 }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
+index 55e8ce2d22..02e2043f4d 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
+@@ -61,10 +61,11 @@ public class ArgumentListWrappingRule :
+     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY.defaultValue
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        editorConfigIndent = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        editorConfigIndent =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ChainWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ChainWrappingRule.kt
+index c5809c767a..1560b134a2 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ChainWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ChainWrappingRule.kt
+@@ -57,10 +57,11 @@ public class ChainWrappingRule :
+     private var indentConfig = DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRule.kt
+index 49da940c45..d08f75668d 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/CommentWrappingRule.kt
+@@ -2,12 +2,17 @@ package com.pinterest.ktlint.ruleset.standard.rules
+ 
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.BLOCK_COMMENT
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.EOL_COMMENT
+-import com.pinterest.ktlint.rule.engine.core.api.ElementType.WHITE_SPACE
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.LBRACE
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.RBRACE
+ import com.pinterest.ktlint.rule.engine.core.api.RuleId
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_SIZE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPERTY
++import com.pinterest.ktlint.rule.engine.core.api.firstChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.hasNewLineInClosedRange
+ import com.pinterest.ktlint.rule.engine.core.api.indent
++import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
++import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
++import com.pinterest.ktlint.rule.engine.core.api.lastChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+@@ -15,6 +20,7 @@ import com.pinterest.ktlint.ruleset.standard.StandardRule
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafPsiElement
+ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.PsiCommentImpl
++import org.jetbrains.kotlin.psi.psiUtil.leaves
+ 
+ /**
+  * Checks external wrapping of block comments. Wrapping inside the comment is not altered. A block comment following another element on the
+@@ -35,19 +41,34 @@ public class CommentWrappingRule :
+         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+     ) {
+         if (node.elementType == BLOCK_COMMENT) {
+-            val nonIndentLeafOnSameLinePrecedingBlockComment =
++            val beforeBlockComment =
+                 node
+-                    .prevLeaf()
+-                    ?.takeIf { isNonIndentLeafOnSameLine(it) }
+-            val nonIndentLeafOnSameLineFollowingBlockComment =
++                    .leaves(false)
++                    .takeWhile { it.isWhiteSpace() && !it.textContains('\n') }
++                    .firstOrNull()
++                    ?: node.firstChildLeafOrSelf()
++            val afterBlockComment =
+                 node
+-                    .nextLeaf()
+-                    ?.takeIf { isNonIndentLeafOnSameLine(it) }
++                    .leaves()
++                    .takeWhile { it.isWhiteSpace() && !it.textContains('\n') }
++                    .firstOrNull()
++                    ?: node.lastChildLeafOrSelf()
+ 
+-            if (nonIndentLeafOnSameLinePrecedingBlockComment != null &&
+-                nonIndentLeafOnSameLineFollowingBlockComment != null
++            if (!node.textContains('\n') &&
++                !node.isKtlintSuppressionDirective() &&
++                beforeBlockComment.prevLeaf().isWhitespaceWithNewlineOrNull() &&
++                afterBlockComment.nextLeaf().isWhitespaceWithNewlineOrNull()
+             ) {
+-                if (hasNewLineInClosedRange(nonIndentLeafOnSameLinePrecedingBlockComment, nonIndentLeafOnSameLineFollowingBlockComment)) {
++                emit(node.startOffset, "A single line block comment must be replaced with an EOL comment", true)
++                if (autoCorrect) {
++                    node.replaceWithEndOfLineComment()
++                }
++            }
++
++            if (!beforeBlockComment.prevLeaf().isWhitespaceWithNewlineOrNull() &&
++                !afterBlockComment.nextLeaf().isWhitespaceWithNewlineOrNull()
++            ) {
++                if (hasNewLineInClosedRange(beforeBlockComment, afterBlockComment)) {
+                     // Do not try to fix constructs like below:
+                     //    val foo = "foo" /*
+                     //    some comment
+@@ -58,48 +79,57 @@ public class CommentWrappingRule :
+                             "disallowed",
+                         false,
+                     )
++                } else if (beforeBlockComment.prevLeaf()?.elementType == LBRACE &&
++                    afterBlockComment.nextLeaf()?.elementType == RBRACE
++                ) {
++                    // Allow single line blocks containing a block comment
++                    //   val foo = { /* no-op */ }
++                    return
+                 } else {
+                     // Do not try to fix constructs like below:
+                     //    val foo /* some comment */ = "foo"
+-                    emit(
+-                        node.startOffset,
+-                        "A block comment in between other elements on the same line is disallowed",
+-                        false,
+-                    )
++                    emit(node.startOffset, "A block comment in between other elements on the same line is disallowed", false)
+                 }
+                 return
+             }
+ 
+-            nonIndentLeafOnSameLinePrecedingBlockComment
+-                ?.precedesBlockCommentOnSameLine(node, emit, autoCorrect)
+-
+-            nonIndentLeafOnSameLineFollowingBlockComment
+-                ?.followsBlockCommentOnSameLine(node, emit, autoCorrect)
+-        }
+-    }
++            beforeBlockComment
++                .prevLeaf()
++                .takeIf { !it.isWhitespaceWithNewlineOrNull() }
++                ?.let {
++                    if (node.textContains('\n')) {
++                        // It can not be autocorrected as it might depend on the situation and code style what is preferred.
++                        emit(
++                            node.startOffset,
++                            "A block comment after any other element on the same line must be separated by a new line",
++                            false,
++                        )
++                    } else {
++                        emit(
++                            node.startOffset,
++                            "A single line block comment after a code element on the same line must be replaced with an EOL comment",
++                            true,
++                        )
++                        if (autoCorrect) {
++                            node.upsertWhitespaceBeforeMe(" ")
++                            node.replaceWithEndOfLineComment()
++                        }
++                    }
++                }
+ 
+-    private fun ASTNode.precedesBlockCommentOnSameLine(
+-        blockCommentNode: ASTNode,
+-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+-        autoCorrect: Boolean,
+-    ) {
+-        val leafAfterBlockComment = blockCommentNode.nextLeaf()
+-        if (!blockCommentNode.textContains('\n') && leafAfterBlockComment.isLastElementOnLine()) {
+-            emit(
+-                startOffset,
+-                "A single line block comment after a code element on the same line must be replaced with an EOL comment",
+-                true,
+-            )
+-            if (autoCorrect) {
+-                blockCommentNode.replaceWithEndOfLineComment()
+-            }
+-        } else {
+-            // It can not be autocorrected as it might depend on the situation and code style what is preferred.
+-            emit(
+-                blockCommentNode.startOffset,
+-                "A block comment after any other element on the same line must be separated by a new line",
+-                false,
+-            )
++            afterBlockComment
++                .nextLeaf()
++                .takeIf { !it.isWhitespaceWithNewlineOrNull() }
++                ?.let { nextLeaf ->
++                    emit(
++                        nextLeaf.startOffset,
++                        "A block comment may not be followed by any other element on that same line",
++                        true,
++                    )
++                    if (autoCorrect) {
++                        nextLeaf.upsertWhitespaceBeforeMe(node.indent())
++                    }
++                }
+         }
+     }
+ 
+@@ -110,20 +140,17 @@ public class CommentWrappingRule :
+         rawRemove()
+     }
+ 
+-    private fun ASTNode.followsBlockCommentOnSameLine(
+-        blockCommentNode: ASTNode,
+-        emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+-        autoCorrect: Boolean,
+-    ) {
+-        emit(startOffset, "A block comment may not be followed by any other element on that same line", true)
+-        if (autoCorrect) {
+-            this.upsertWhitespaceBeforeMe(blockCommentNode.indent())
+-        }
+-    }
+-
+-    private fun isNonIndentLeafOnSameLine(it: ASTNode) = it.elementType != WHITE_SPACE || !it.textContains('\n')
++    private fun ASTNode?.isWhitespaceWithNewlineOrNull() = this == null || this.isWhiteSpaceWithNewline()
+ 
+-    private fun ASTNode?.isLastElementOnLine() = this == null || (elementType == WHITE_SPACE && textContains('\n'))
++    // TODO: Remove when ktlint suppression directive in comments are no longer supported
++    private fun ASTNode?.isKtlintSuppressionDirective() =
++        this
++            ?.text
++            ?.removePrefix("/*")
++            ?.removeSuffix("*/")
++            ?.trim()
++            ?.let { it.startsWith("ktlint-enable") || it.startsWith("ktlint-disable") }
++            ?: false
+ }
+ 
+ public val COMMENT_WRAPPING_RULE_ID: RuleId = CommentWrappingRule().ruleId
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ContextReceiverWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ContextReceiverWrappingRule.kt
+index 4966641856..d8243bf38b 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ContextReceiverWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ContextReceiverWrappingRule.kt
+@@ -48,10 +48,11 @@ public class ContextReceiverWrappingRule :
+     private var maxLineLength = MAX_LINE_LENGTH_PROPERTY.defaultValue
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumWrappingRule.kt
+index 48bec3a9fc..0a03345a44 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/EnumWrappingRule.kt
+@@ -42,10 +42,11 @@ public class EnumWrappingRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionSignatureRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionSignatureRule.kt
+index 4b2eb8a844..35af2368b5 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionSignatureRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/FunctionSignatureRule.kt
+@@ -76,14 +76,13 @@ public class FunctionSignatureRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         codeStyle = editorConfig[CODE_STYLE_PROPERTY]
+-        functionSignatureWrappingMinimumParameters = editorConfig[
+-            FORCE_MULTILINE_WHEN_PARAMETER_COUNT_GREATER_OR_EQUAL_THAN_PROPERTY,
+-        ]
++        functionSignatureWrappingMinimumParameters = editorConfig[FORCE_MULTILINE_WHEN_PARAMETER_COUNT_GREATER_OR_EQUAL_THAN_PROPERTY]
+         functionBodyExpressionWrapping = editorConfig[FUNCTION_BODY_EXPRESSION_WRAPPING_PROPERTY]
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+@@ -275,14 +274,15 @@ public class FunctionSignatureRule :
+                 .children()
+                 .firstOrNull { it.elementType == VALUE_PARAMETER }
+ 
+-        whiteSpaceCorrection += if (firstParameterInList == null) {
+-            // handle empty parameter list
+-            fixWhiteSpacesInEmptyValueParameterList(node, emit, autoCorrect, dryRun)
+-        } else {
+-            fixWhiteSpacesBeforeFirstParameterInValueParameterList(node, emit, autoCorrect, multiline, dryRun) +
+-                fixWhiteSpacesBetweenParametersInValueParameterList(node, emit, autoCorrect, multiline, dryRun) +
+-                fixWhiteSpaceBeforeClosingParenthesis(node, emit, autoCorrect, multiline, dryRun)
+-        }
++        whiteSpaceCorrection +=
++            if (firstParameterInList == null) {
++                // handle empty parameter list
++                fixWhiteSpacesInEmptyValueParameterList(node, emit, autoCorrect, dryRun)
++            } else {
++                fixWhiteSpacesBeforeFirstParameterInValueParameterList(node, emit, autoCorrect, multiline, dryRun) +
++                    fixWhiteSpacesBetweenParametersInValueParameterList(node, emit, autoCorrect, multiline, dryRun) +
++                    fixWhiteSpaceBeforeClosingParenthesis(node, emit, autoCorrect, multiline, dryRun)
++            }
+ 
+         return whiteSpaceCorrection
+     }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseBracingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseBracingRule.kt
+index 765c62c1ed..83aaf36752 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseBracingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseBracingRule.kt
+@@ -45,10 +45,11 @@ public class IfElseBracingRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
+index e20ed2b62b..9fe2288275 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
+@@ -46,10 +46,11 @@ public class IfElseWrappingRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRule.kt
+index b91c6b6bb2..81142c414f 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IndentationRule.kt
+@@ -55,6 +55,7 @@ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RBRACE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RBRACKET
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.REFERENCE_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.REGULAR_STRING_PART
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.RETURN_KEYWORD
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RPAR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.SAFE_ACCESS_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.SECONDARY_CONSTRUCTOR
+@@ -93,6 +94,7 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_SIZE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.firstChildLeafOrSelf
++import com.pinterest.ktlint.rule.engine.core.api.indent
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
+ import com.pinterest.ktlint.rule.engine.core.api.isRoot
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+@@ -105,6 +107,7 @@ import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.nextSibling
+ import com.pinterest.ktlint.rule.engine.core.api.parent
+ import com.pinterest.ktlint.rule.engine.core.api.prevCodeLeaf
++import com.pinterest.ktlint.rule.engine.core.api.prevCodeSibling
+ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.prevSibling
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+@@ -157,10 +160,11 @@ public class IndentationRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         codeStyle = editorConfig[CODE_STYLE_PROPERTY]
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         if (indentConfig.disabled) {
+             stopTraversalOfAST()
+         }
+@@ -280,6 +284,8 @@ public class IndentationRule :
+                         fromAstNode = node.treeParent,
+                         toAstNode = node.treeParent.treeParent.lastChildLeafOrSelf(),
+                     )
++                } else if (node.prevCodeSibling().isElvisOperator()) {
++                    startIndentContext(node)
+                 } else if (node.treeParent.elementType in CHAINABLE_EXPRESSION) {
+                     // Multiple dot qualified expressions and/or safe expression on the same line should not increase the indent level
+                 } else {
+@@ -376,10 +382,11 @@ public class IndentationRule :
+         node
+             .findChildByType(ELSE)
+             ?.let { fromAstNode ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = fromAstNode,
+-                    toAstNode = nextToAstNode,
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = fromAstNode,
++                        toAstNode = nextToAstNode,
++                    ).prevCodeLeaf()
+             }
+ 
+         node
+@@ -387,20 +394,22 @@ public class IndentationRule :
+             ?.lastChildLeafOrSelf()
+             ?.nextLeaf()
+             ?.let { nodeAfterThenBlock ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = nodeAfterThenBlock,
+-                    toAstNode = nextToAstNode,
+-                    childIndent = "",
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = nodeAfterThenBlock,
++                        toAstNode = nextToAstNode,
++                        childIndent = "",
++                    ).prevCodeLeaf()
+             }
+         node
+             .findChildByType(RPAR)
+             ?.nextCodeLeaf()
+             ?.let { nodeAfterConditionBlock ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = nodeAfterConditionBlock,
+-                    toAstNode = nextToAstNode,
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = nodeAfterConditionBlock,
++                        toAstNode = nextToAstNode,
++                    ).prevCodeLeaf()
+             }
+         startIndentContext(
+             fromAstNode = node,
+@@ -489,10 +498,11 @@ public class IndentationRule :
+         node
+             .findChildByType(EQ)
+             ?.let { fromAstNode ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = fromAstNode,
+-                    toAstNode = nextToAstNode,
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = fromAstNode,
++                        toAstNode = nextToAstNode,
++                    ).prevCodeLeaf()
+             }
+ 
+         if (codeStyle == ktlint_official) {
+@@ -504,10 +514,11 @@ public class IndentationRule :
+             node
+                 .findChildByType(COLON)
+                 ?.let { fromAstNode ->
+-                    nextToAstNode = startIndentContext(
+-                        fromAstNode = fromAstNode,
+-                        toAstNode = nextToAstNode,
+-                    ).prevCodeLeaf()
++                    nextToAstNode =
++                        startIndentContext(
++                            fromAstNode = fromAstNode,
++                            toAstNode = nextToAstNode,
++                        ).prevCodeLeaf()
+                 }
+         }
+ 
+@@ -537,19 +548,21 @@ public class IndentationRule :
+             node.findChildByType(EQ)
+                 ?: node.findChildByType(BLOCK)
+         eqOrBlock?.let {
+-            nextToAstNode = startIndentContext(
+-                fromAstNode = eqOrBlock,
+-                toAstNode = nextToAstNode,
+-            ).prevCodeLeaf()
++            nextToAstNode =
++                startIndentContext(
++                    fromAstNode = eqOrBlock,
++                    toAstNode = nextToAstNode,
++                ).prevCodeLeaf()
+         }
+ 
+         node
+             .findChildByType(TYPE_REFERENCE)
+             ?.let { typeReference ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = typeReference.getPrecedingLeadingCommentsAndWhitespaces(),
+-                    toAstNode = nextToAstNode,
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = typeReference.getPrecedingLeadingCommentsAndWhitespaces(),
++                        toAstNode = nextToAstNode,
++                    ).prevCodeLeaf()
+             }
+ 
+         // Leading annotations and comments should be indented at same level as function itself
+@@ -573,27 +586,30 @@ public class IndentationRule :
+                 require(
+                     typeConstraintList.elementType == TYPE_CONSTRAINT_LIST,
+                 ) { "Code sibling after WHERE in CLASS is not a TYPE_CONSTRAINT_LIST" }
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = where.getPrecedingLeadingCommentsAndWhitespaces(),
+-                    toAstNode = typeConstraintList.lastChildLeafOrSelf(),
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = where.getPrecedingLeadingCommentsAndWhitespaces(),
++                        toAstNode = typeConstraintList.lastChildLeafOrSelf(),
++                    ).prevCodeLeaf()
+             }
+ 
+         val primaryConstructor = node.findChildByType(PRIMARY_CONSTRUCTOR)
+         if (codeStyle == ktlint_official && primaryConstructor != null) {
+             // Indent both constructor and super type list
+-            nextToAstNode = startIndentContext(
+-                fromAstNode = primaryConstructor.getPrecedingLeadingCommentsAndWhitespaces(),
+-                toAstNode = nextToAstNode,
+-            ).prevCodeLeaf()
++            nextToAstNode =
++                startIndentContext(
++                    fromAstNode = primaryConstructor.getPrecedingLeadingCommentsAndWhitespaces(),
++                    toAstNode = nextToAstNode,
++                ).prevCodeLeaf()
+         } else {
+             node
+                 .findChildByType(SUPER_TYPE_LIST)
+                 ?.let { superTypeList ->
+-                    nextToAstNode = startIndentContext(
+-                        fromAstNode = superTypeList.getPrecedingLeadingCommentsAndWhitespaces(),
+-                        toAstNode = superTypeList.lastChildLeafOrSelf(),
+-                    ).prevCodeLeaf()
++                    nextToAstNode =
++                        startIndentContext(
++                            fromAstNode = superTypeList.getPrecedingLeadingCommentsAndWhitespaces(),
++                            toAstNode = superTypeList.lastChildLeafOrSelf(),
++                        ).prevCodeLeaf()
+                 }
+         }
+ 
+@@ -611,10 +627,11 @@ public class IndentationRule :
+         node
+             .findChildByType(SUPER_TYPE_LIST)
+             ?.let { superTypeList ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = superTypeList.getPrecedingLeadingCommentsAndWhitespaces(),
+-                    toAstNode = superTypeList.lastChildLeafOrSelf(),
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = superTypeList.getPrecedingLeadingCommentsAndWhitespaces(),
++                        toAstNode = superTypeList.lastChildLeafOrSelf(),
++                    ).prevCodeLeaf()
+             }
+ 
+         // Leading annotations and comments should be indented at same level as class itself
+@@ -658,11 +675,12 @@ public class IndentationRule :
+         node
+             .findChildByType(LPAR)
+             ?.let { lpar ->
+-                nextToASTNode = startIndentContext(
+-                    fromAstNode = lpar,
+-                    toAstNode = node.findChildByType(RPAR)!!,
+-                    lastChildIndent = "",
+-                ).prevCodeLeaf()
++                nextToASTNode =
++                    startIndentContext(
++                        fromAstNode = lpar,
++                        toAstNode = node.findChildByType(RPAR)!!,
++                        lastChildIndent = "",
++                    ).prevCodeLeaf()
+             }
+         startIndentContext(
+             fromAstNode = node,
+@@ -720,10 +738,11 @@ public class IndentationRule :
+         node
+             .findChildByType(EQ)
+             ?.let { fromAstNode ->
+-                nextToASTNode = startIndentContext(
+-                    fromAstNode = fromAstNode,
+-                    toAstNode = node.lastChildLeafOrSelf(),
+-                ).prevCodeLeaf()
++                nextToASTNode =
++                    startIndentContext(
++                        fromAstNode = fromAstNode,
++                        toAstNode = node.lastChildLeafOrSelf(),
++                    ).prevCodeLeaf()
+             }
+         // No indent on preceding annotations and comments
+         startIndentContext(
+@@ -775,11 +794,12 @@ public class IndentationRule :
+         node
+             .findChildByType(RPAR)
+             ?.let { fromAstNode ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = fromAstNode,
+-                    toAstNode = nextToAstNode,
+-                    childIndent = "",
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = fromAstNode,
++                        toAstNode = nextToAstNode,
++                        childIndent = "",
++                    ).prevCodeLeaf()
+             }
+         startIndentContext(
+             fromAstNode = node,
+@@ -793,10 +813,11 @@ public class IndentationRule :
+         node
+             .findChildByType(EQ)
+             ?.let { eq ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = eq,
+-                    toAstNode = nextToAstNode,
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = eq,
++                        toAstNode = nextToAstNode,
++                    ).prevCodeLeaf()
+             }
+ 
+         node
+@@ -816,21 +837,23 @@ public class IndentationRule :
+         node
+             .findChildByType(FINALLY)
+             ?.let { finally ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = finally,
+-                    toAstNode = nextToAstNode,
+-                    childIndent = "",
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = finally,
++                        toAstNode = nextToAstNode,
++                        childIndent = "",
++                    ).prevCodeLeaf()
+             }
+ 
+         node
+             .findChildByType(CATCH)
+             ?.let { catch ->
+-                nextToAstNode = startIndentContext(
+-                    fromAstNode = catch,
+-                    toAstNode = nextToAstNode,
+-                    childIndent = "",
+-                ).prevCodeLeaf()
++                nextToAstNode =
++                    startIndentContext(
++                        fromAstNode = catch,
++                        toAstNode = nextToAstNode,
++                        childIndent = "",
++                    ).prevCodeLeaf()
+             }
+ 
+         startIndentContext(
+@@ -1065,6 +1088,11 @@ public class IndentationRule :
+         stringTemplateIndenter.visitClosingQuotes(currentIndent(), node.treeParent, autoCorrect, emit)
+     }
+ 
++    private fun ASTNode?.isElvisOperator() =
++        this != null &&
++            elementType == OPERATION_REFERENCE &&
++            firstChildNode.elementType == ELVIS
++
+     private fun ASTNode.acceptableTrailingSpaces(): String {
+         require(elementType == WHITE_SPACE)
+         val acceptableTrailingSpaces =
+@@ -1213,8 +1241,29 @@ private class StringTemplateIndenter(private val indentConfig: IndentConfig) {
+                 }
+ 
+                 val prefixLength = node.getCommonPrefixLength()
++                val prevLeaf = node.prevLeaf()
+                 val correctedExpectedIndent =
+-                    if (node.prevLeaf()?.text == "\n") {
++                    if (node.isRawStringLiteralReturnInFunctionBodyBlock()) {
++                        // Allow:
++                        //   fun foo(): String {
++                        //       return """
++                        //           some text
++                        //           """.trimIndent
++                        //   }
++                        node
++                            .indent(false)
++                            .plus(indentConfig.indent)
++                    } else if (node.isRawStringLiteralFunctionBodyExpression()) {
++                        // Allow:
++                        //   fun foo(
++                        //       bar: String
++                        //   ) = """
++                        //       $bar
++                        //       """.trimIndent
++                        node
++                            .indent(false)
++                            .plus(indentConfig.indent)
++                    } else if (prevLeaf?.text == "\n") {
+                         // In case the opening quotes are placed at the start of the line, then the closing quotes
+                         // should have no indent as well.
+                         ""
+@@ -1277,6 +1326,16 @@ private class StringTemplateIndenter(private val indentConfig: IndentConfig) {
+             }
+     }
+ 
++    private fun ASTNode.isRawStringLiteralFunctionBodyExpression() =
++        (prevLeaf()?.elementType != WHITE_SPACE || prevLeaf()?.text == " ") &&
++            FUN ==
++            prevCodeLeaf()
++                .takeIf { it?.elementType == EQ }
++                ?.treeParent
++                ?.elementType
++
++    private fun ASTNode.isRawStringLiteralReturnInFunctionBodyBlock() = RETURN_KEYWORD == prevCodeLeaf()?.elementType
++
+     /**
+      * Get the length of the indent which is shared by all lines inside the string template except for the indent of
+      * the closing quotes.
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultiLineIfElseRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultiLineIfElseRule.kt
+index 3fe1e6aee9..35c6745cfb 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultiLineIfElseRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultiLineIfElseRule.kt
+@@ -43,10 +43,11 @@ public class MultiLineIfElseRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrapping.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrapping.kt
+index 7da4fa6ddf..186cced277 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrapping.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/MultilineExpressionWrapping.kt
+@@ -14,6 +14,7 @@ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUN
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.IF
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.IS_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.OBJECT_LITERAL
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.OPERATION_REFERENCE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.PREFIX_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.REFERENCE_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RPAR
+@@ -31,8 +32,8 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPE
+ import com.pinterest.ktlint.rule.engine.core.api.firstChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.indent
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
+-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
++import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithoutNewline
+ import com.pinterest.ktlint.rule.engine.core.api.lastChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.leavesIncludingSelf
+ import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
+@@ -60,10 +61,11 @@ public class MultilineExpressionWrapping :
+     private var indentConfig = DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+@@ -72,7 +74,7 @@ public class MultilineExpressionWrapping :
+         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+     ) {
+         if (node.elementType in CHAINABLE_EXPRESSION &&
+-            node.treeParent.elementType !in CHAINABLE_EXPRESSION
++            (node.treeParent.elementType !in CHAINABLE_EXPRESSION || node.isRightHandSideOfBinaryExpression())
+         ) {
+             visitExpression(node, emit, autoCorrect)
+         }
+@@ -103,7 +105,8 @@ public class MultilineExpressionWrapping :
+                             )
+                             node
+                                 .lastChildLeafOrSelf()
+-                                .nextLeaf { !it.isWhiteSpace() && it.elementType != COMMA }
++                                .nextLeaf { !it.isWhiteSpaceWithoutNewline() && !it.isPartOfComment() && it.elementType != COMMA }
++                                ?.takeIf { !it.isWhiteSpaceWithNewline() }
+                                 ?.upsertWhitespaceBeforeMe(node.treeParent.indent())
+                         }
+                     }
+@@ -132,13 +135,19 @@ public class MultilineExpressionWrapping :
+     private fun ASTNode.isValueInAnAssignment() =
+         null !=
+             prevCodeSibling()
+-                ?.takeIf { it.elementType == EQ }
++                ?.takeIf { it.elementType == EQ || it.elementType == OPERATION_REFERENCE }
++                ?.takeUnless { it.isElvisOperator() }
+                 ?.takeUnless {
+                     it.closingParenthesisOfFunctionOrNull()
+                         ?.prevLeaf()
+                         .isWhiteSpaceWithNewline()
+                 }
+ 
++    private fun ASTNode?.isElvisOperator() =
++        this != null &&
++            elementType == OPERATION_REFERENCE &&
++            firstChildNode.elementType == ElementType.ELVIS
++
+     private fun ASTNode.closingParenthesisOfFunctionOrNull() =
+         takeIf { treeParent.elementType == FUN }
+             ?.prevCodeLeaf()
+@@ -160,6 +169,11 @@ public class MultilineExpressionWrapping :
+ 
+     private fun ASTNode.isAfterArrow() = prevCodeLeaf()?.elementType == ARROW
+ 
++    private fun ASTNode.isRightHandSideOfBinaryExpression() =
++        null !=
++            takeIf { it.treeParent.elementType == BINARY_EXPRESSION }
++                .takeIf { it?.prevCodeSibling()?.elementType == OPERATION_REFERENCE }
++
+     private companion object {
+         // Based  on https://kotlinlang.org/spec/expressions.html#expressions
+         val CHAINABLE_EXPRESSION =
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRule.kt
+index 4a8dc31ea4..660946e9a5 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoConsecutiveCommentsRule.kt
+@@ -11,6 +11,14 @@ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+ 
++/**
++ * Consecutive comments should be disallowed in following cases:
++ *   - Any mix of a consecutive kdoc, a block comment or an EOL comment unless separated by a blank line in between
++ *   - Consecutive KDocs (even when separated by a blank line)
++ *   - Consecutive block comments (even when separated by a blank line)
++ *
++ * Consecutive EOL comments are always allowed as they are often used instead of a block comment.
++ */
+ public class NoConsecutiveCommentsRule :
+     StandardRule("no-consecutive-comments"),
+     Rule.Experimental,
+@@ -20,21 +28,91 @@ public class NoConsecutiveCommentsRule :
+         autoCorrect: Boolean,
+         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+     ) {
+-        if (node.isStartOfComment()) {
+-            node
+-                .prevLeaf { !it.isWhiteSpace() }
+-                ?.takeIf { previousNonWhiteSpace -> previousNonWhiteSpace.isEndOfComment() }
+-                ?.takeUnless { previousNonWhiteSpace ->
+-                    // In is not uncommon that consecutive EOL comments are used instead of a block comment
+-                    previousNonWhiteSpace.elementType == EOL_COMMENT && node.elementType == EOL_COMMENT
+-                }?.let { previousNonWhiteSpace ->
+-                    emit(
+-                        node.startOffset,
+-                        "${node.commentType()} may not be preceded by ${previousNonWhiteSpace.commentType()}",
+-                        false,
+-                    )
++        node
++            .takeIf { it.isStartOfComment() }
++            ?.prevLeaf { !it.isWhiteSpace() }
++            ?.takeIf { previousNonWhiteSpace -> previousNonWhiteSpace.isEndOfComment() }
++            ?.let { previousComment ->
++                when {
++                    previousComment.elementType == KDOC_END && node.elementType == KDOC_START -> {
++                        // Disallow consecutive KDocs (even when separated by a blank line):
++                        //    /**
++                        //     * KDoc 1
++                        //     */
++                        //
++                        //    /**
++                        //     * KDoc 2
++                        //     */
++                        // Disallow block and eol comments preceded by a KDOC (even when separated by a blank line):
++                        //    /**
++                        //     * KDoc 1
++                        //     */
++                        //
++                        //    //
++                        emit(
++                            node.startOffset,
++                            "${node.commentType()} may not be preceded by ${previousComment.commentType()}",
++                            false,
++                        )
++                        true
++                    }
++
++                    previousComment.elementType == KDOC_END && node.elementType != KDOC_START -> {
++                        // Disallow block and eol comments preceded by a KDOC (even when separated by a blank line):
++                        //    /**
++                        //     * KDoc 1
++                        //     */
++                        //
++                        //    //
++                        emit(
++                            node.startOffset,
++                            "${node.commentType()} may not be preceded by ${previousComment.commentType()}. Reversed order is allowed " +
++                                "though when separated by a newline.",
++                            false,
++                        )
++                        true
++                    }
++
++                    previousComment.elementType == BLOCK_COMMENT && node.elementType == BLOCK_COMMENT -> {
++                        // Disallow consecutive block comments (even when separated by a blank line):
++                        //    /*
++                        //     * Block comment 1
++                        //     */
++                        //
++                        //    /**
++                        //     * Block comment 2
++                        //     */
++                        emit(
++                            node.startOffset,
++                            "${node.commentType()} may not be preceded by ${previousComment.commentType()}",
++                            false,
++                        )
++                    }
++
++                    previousComment.elementType == EOL_COMMENT && node.elementType == EOL_COMMENT -> {
++                        // Allow consecutive EOL-comments:
++                        //    // EOL-comment 1
++                        //    // EOL-comment 2
++                        false
++                    }
++
++                    previousComment.elementType != node.elementType && node.prevLeaf().takeIf { it.isWhiteSpace() }?.text.orEmpty()
++                        .count { it == '\n' } > 1 -> {
++                        // Allow different element types when separated by a blank line
++                        false
++                    }
++
++                    else -> {
++                        emit(
++                            node.startOffset,
++                            "${node.commentType()} may not be preceded by ${previousComment.commentType()} unless separated by a blank " +
++                                "line",
++                            false,
++                        )
++                    }
+                 }
+-        }
++            }
++            ?: false
+     }
+ 
+     private fun ASTNode?.isStartOfComment() =
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoEmptyFirstLineInClassBodyRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoEmptyFirstLineInClassBodyRule.kt
+index 08e8f2ae70..02e9108a87 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoEmptyFirstLineInClassBodyRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/NoEmptyFirstLineInClassBodyRule.kt
+@@ -28,10 +28,11 @@ public class NoEmptyFirstLineInClassBodyRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRule.kt
+index 23b114c87b..a16bd83ac5 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListSpacingRule.kt
+@@ -4,6 +4,7 @@ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ANNOTATION_ENTRY
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.COLON
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.COMMA
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.MODIFIER_LIST
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.TYPE_REFERENCE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_PARAMETER
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_PARAMETER_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.WHITE_SPACE
+@@ -190,8 +191,18 @@ public class ParameterListSpacingRule :
+             .let { whiteSpaceAfterColon ->
+                 if (whiteSpaceAfterColon == null) {
+                     addMissingWhiteSpaceAfterMe(colonNode, emit, autoCorrect)
+-                } else if (whiteSpaceAfterColon.isIndent() || whiteSpaceAfterColon.isNotSingleSpace()) {
+-                    replaceWithSingleSpace(whiteSpaceAfterColon, emit, autoCorrect)
++                } else {
++                    if (node.isTypeReferenceWithModifierList() && whiteSpaceAfterColon.isIndent()) {
++                        // Allow the type to be wrapped to the next line when it has a modifier:
++                        //   data class Foo(
++                        //       val bar:
++                        //           @FooBar("foobar")
++                        //           Bar,
++                        //   )
++                        Unit
++                    } else if (whiteSpaceAfterColon.isNotSingleSpace()) {
++                        replaceWithSingleSpace(whiteSpaceAfterColon, emit, autoCorrect)
++                    }
+                 }
+             }
+     }
+@@ -253,6 +264,12 @@ public class ParameterListSpacingRule :
+                 }
+             }
+     }
++
++    private fun ASTNode?.isTypeReferenceWithModifierList() =
++        null !=
++            this
++                ?.findChildByType(TYPE_REFERENCE)
++                ?.findChildByType(MODIFIER_LIST)
+ }
+ 
+ public val PARAMETER_LIST_SPACING_RULE_ID: RuleId = ParameterListSpacingRule().ruleId
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
+index fc45fa3ca6..840d0c48c1 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
+@@ -52,10 +52,11 @@ public class ParameterListWrappingRule :
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         codeStyle = editorConfig[CODE_STYLE_PROPERTY]
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         if (indentConfig.disabled) {
+             stopTraversalOfAST()
+         }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterWrappingRule.kt
+index 530f53ebc8..e61640ceff 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterWrappingRule.kt
+@@ -55,10 +55,11 @@ public class ParameterWrappingRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         line = 1
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyWrappingRule.kt
+index 227ec7e31b..9660b9391b 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/PropertyWrappingRule.kt
+@@ -53,10 +53,11 @@ public class PropertyWrappingRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         line = 1
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TryCatchFinallySpacingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TryCatchFinallySpacingRule.kt
+index f4aa7e89de..5539075dd4 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TryCatchFinallySpacingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TryCatchFinallySpacingRule.kt
+@@ -40,10 +40,11 @@ public class TryCatchFinallySpacingRule :
+     private var indentConfig = DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeArgumentListSpacingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeArgumentListSpacingRule.kt
+index 7cef327593..3254060451 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeArgumentListSpacingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeArgumentListSpacingRule.kt
+@@ -37,10 +37,11 @@ public class TypeArgumentListSpacingRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRule.kt
+index 776315edd2..982636b515 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/TypeParameterListSpacingRule.kt
+@@ -44,10 +44,11 @@ public class TypeParameterListSpacingRule :
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+     }
+ 
+     override fun beforeVisitChildNodes(
+@@ -87,11 +88,21 @@ public class TypeParameterListSpacingRule :
+             ?.takeIf { it.elementType == WHITE_SPACE && it.nextCodeSibling()?.elementType == PRIMARY_CONSTRUCTOR }
+             ?.let { whiteSpace ->
+                 if (whiteSpace.nextCodeSibling()?.findChildByType(CONSTRUCTOR_KEYWORD) != null) {
+-                    // Single space expect before (modifier list of) constructor
++                    // Single space or newline expected before (modifier list of) constructor
+                     //    class Bar<T> constructor(...)
+                     //    class Bar<T> actual constructor(...)
+                     //    class Bar<T> @SomeAnnotation constructor(...)
+-                    singleSpaceExpected(whiteSpace, autoCorrect, emit)
++                    if (whiteSpace.text != " " && whiteSpace.text != node.indent().plus(indentConfig.indent)) {
++                        emit(
++                            whiteSpace.startOffset,
++                            "Expected a single space or newline (with indent)",
++                            true,
++                        )
++                        if (autoCorrect) {
++                            // If line is to be wrapped this should have been done by other rules before running this rule
++                            whiteSpace.upsertWhitespaceBeforeMe(" ")
++                        }
++                    }
+                 } else {
+                     visitWhitespace(whiteSpace, autoCorrect, emit)
+                 }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
+index d4bdd6eaeb..7dd875e546 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
+@@ -114,10 +114,11 @@ public class WrappingRule :
+ 
+     override fun beforeFirstNode(editorConfig: EditorConfig) {
+         line = 1
+-        indentConfig = IndentConfig(
+-            indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
+-            tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
+-        )
++        indentConfig =
++            IndentConfig(
++                indentStyle = editorConfig[INDENT_STYLE_PROPERTY],
++                tabWidth = editorConfig[INDENT_SIZE_PROPERTY],
++            )
+         maxLineLength = editorConfig[MAX_LINE_LENGTH_PROPERTY]
+     }
+ 
+diff --git a/mkdocs.yml b/mkdocs.yml
+index a1860280f3..27b0cba4e6 100644
+--- a/mkdocs.yml
++++ b/mkdocs.yml
+@@ -38,6 +38,7 @@ nav:
+ #    - API: install/api.md  TODO: properly document
+     - Snapshot build: install/snapshot-build.md
+   - Rules:
++    - Code styles: rules/code-styles.md
+     - Standard rules: rules/standard.md
+     - Experimental rules: rules/experimental.md
+     - Dependencies: rules/dependencies.md

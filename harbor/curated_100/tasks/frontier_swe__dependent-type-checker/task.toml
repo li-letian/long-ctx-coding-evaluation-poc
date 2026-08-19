@@ -1,0 +1,41 @@
+version = "1.0"
+
+[metadata]
+difficulty = "frontier"
+category = "pl-systems"
+tags = ["rust", "type-theory", "dependent-types", "nbe", "mltt", "compiler", "inductive-families"]
+
+[agent]
+timeout_sec = 72000.0
+
+[verifier]
+timeout_sec = 86400.0
+
+[environment]
+docker_image = "ghcr.io/proximal-labs/frontier-swe/dependent-type-checker:v4"
+build_timeout_sec = 1200.0
+cpus = 8
+memory_mb = 32768
+storage_mb = 51200
+gpus = 0
+allow_internet = false
+mcp_servers = []
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "frontier_swe__dependent-type-checker"
+source_benchmark = "frontier_swe"
+repo = "harbor-native/frontier_swe"
+base_commit = ""
+language = "rust"
+task_type = "architecture_change"
+context_bracket = "64K"
+composite_score = 11
+graph_distance = 3
+afferent_coupling = 5
+efferent_coupling = 5
+change_entropy = 1.5
+probe_hard = true

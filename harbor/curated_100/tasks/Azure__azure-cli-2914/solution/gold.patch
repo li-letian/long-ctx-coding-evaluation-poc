@@ -1,0 +1,621 @@
+diff --git a/azure-cli.pyproj b/azure-cli.pyproj
+index 39b535e11..cadb46c8f 100644
+--- a/azure-cli.pyproj
++++ b/azure-cli.pyproj
+@@ -43,7 +43,17 @@
+     <Compile Include="azure-cli-core\azure\cli\core\extensions\__init__.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\help_files.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\parser.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\profiles\_shared.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\profiles\_shared.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\profiles\__init__.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\profiles\__init__.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\prompting.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\util.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\util.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\validators.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\validators.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\__init__.py" />
++    <Compile Include="azure-cli-core\azure\cli\core\sdk\__init__.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\telemetry_upload.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\test_utils\vcr_test_base.py" />
+     <Compile Include="azure-cli-core\azure\cli\core\test_utils\__init__.py" />
+@@ -583,6 +593,8 @@
+     <Folder Include="azure-cli-core\azure\cli\core\" />
+     <Folder Include="azure-cli-core\azure\cli\core\commands\" />
+     <Folder Include="azure-cli-core\azure\cli\core\extensions\" />
++    <Folder Include="azure-cli-core\azure\cli\core\profiles\" />
++    <Folder Include="azure-cli-core\azure\cli\core\sdk\" />
+     <Folder Include="azure-cli-core\azure\cli\core\test_utils\" />
+     <Folder Include="azure-cli-core\tests\" />
+     <Folder Include="azure-cli-core\tests\__pycache__\" />
+diff --git a/doc/sphinx/azhelpgen/azhelpgen.py b/doc/sphinx/azhelpgen/azhelpgen.py
+index 0d98b5e04..969e84530 100644
+--- a/doc/sphinx/azhelpgen/azhelpgen.py
++++ b/doc/sphinx/azhelpgen/azhelpgen.py
+@@ -10,10 +10,10 @@ from docutils.statemachine import ViewList
+ from sphinx.util.compat import Directive
+ from sphinx.util.nodes import nested_parse_with_titles
+ 
+-from azure.cli.core.application import APPLICATION, Configuration
++from azure.cli.core.application import Application, Configuration
+ import azure.cli.core._help as _help
+ 
+-app = APPLICATION
++app = Application(Configuration())
+ for cmd in app.configuration.get_command_table():
+     try:
+         app.execute(cmd.split() + ['-h'])
+@@ -30,8 +30,11 @@ class AzHelpGenDirective(Directive):
+ 
+         help_files = []
+         for cmd, parser in parser_dict.items():
+-            help_file = _help.GroupHelpFile(cmd, parser) if _is_group(parser) else _help.CommandHelpFile(cmd, parser) 
+-            help_file.load(parser)
++            help_file = _help.GroupHelpFile(cmd, parser) if _is_group(parser) else _help.CommandHelpFile(cmd, parser)
++            try:
++                help_file.load(parser)
++            catch Exception as ex:
++                print(ex)
+             help_files.append(help_file)
+         help_files = sorted(help_files, key=lambda x: x.command)
+ 
+diff --git a/src/azure-cli-core/azure/cli/core/commands/arm.py b/src/azure-cli-core/azure/cli/core/commands/arm.py
+index 958124117..5c90c8194 100644
+--- a/src/azure-cli-core/azure/cli/core/commands/arm.py
++++ b/src/azure-cli-core/azure/cli/core/commands/arm.py
+@@ -10,10 +10,13 @@ from six import string_types
+ from azure.cli.core.commands import (CliCommand,
+                                      get_op_handler,
+                                      command_table as main_command_table,
+-                                     command_module_map as main_command_module_map)
++                                     command_module_map as main_command_module_map,
++                                     CONFIRM_PARAM_NAME)
+ from azure.cli.core.commands._introspection import extract_args_from_signature
+ from azure.cli.core.commands.client_factory import get_mgmt_service_client
+ from azure.cli.core.application import APPLICATION, IterateValue
++from azure.cli.core.prompting import prompt_y_n, NoTTYException
++from azure.cli.core._config import az_config
+ import azure.cli.core.azlogging as azlogging
+ from azure.cli.core.util import CLIError, todict, shell_safe_json_parse
+ from azure.cli.core.profiles import ResourceType
+@@ -207,12 +210,25 @@ def _get_child(parent, collection_name, item_name, collection_key):
+         return result
+ 
+ 
++def _user_confirmed(confirmation, command_args):
++    if callable(confirmation):
++        return confirmation(command_args)
++    try:
++        if isinstance(confirmation, string_types):
++            return prompt_y_n(confirmation)
++        return prompt_y_n('Are you sure you want to perform this operation?')
++    except NoTTYException:
++        logger.warning('Unable to prompt for confirmation as no tty available. Use --yes.')
++        return False
++
++
+ # pylint: disable=too-many-arguments
+ def cli_generic_update_command(module_name, name, getter_op, setter_op, factory=None,
+                                setter_arg_name='parameters', table_transformer=None,
+                                child_collection_prop_name=None, child_collection_key='name',
+                                child_arg_name='item_name', custom_function_op=None,
+-                               no_wait_param=None, transform=None):
++                               no_wait_param=None, transform=None, confirmation=None,
++                               exception_handler=None, formatter_class=None):
+     if not isinstance(getter_op, string_types):
+         raise ValueError("Getter operation must be a string. Got '{}'".format(getter_op))
+     if not isinstance(setter_op, string_types):
+@@ -246,6 +262,12 @@ def cli_generic_update_command(module_name, name, getter_op, setter_op, factory=
+     def handler(args):  # pylint: disable=too-many-branches,too-many-statements
+         from msrestazure.azure_operation import AzureOperationPoller
+ 
++        if confirmation \
++            and not args.items().get(CONFIRM_PARAM_NAME) \
++            and not az_config.getboolean('core', 'disable_confirm_prompt', fallback=False) \
++                and not _user_confirmed(confirmation, args.items()):
++            raise CLIError('Operation cancelled.')
++
+         ordered_arguments = args.pop('ordered_arguments', [])
+         for item in ['properties_to_add', 'properties_to_set', 'properties_to_remove']:
+             if args[item]:
+@@ -259,66 +281,73 @@ def cli_generic_update_command(module_name, name, getter_op, setter_op, factory=
+ 
+         getterargs = {key: val for key, val in args.items() if key in get_arguments_loader()}
+         getter = get_op_handler(getter_op)
+-        if child_collection_prop_name:
+-            parent = getter(client, **getterargs) if client else getter(**getterargs)
+-            instance = _get_child(
+-                parent,
+-                child_collection_prop_name,
+-                args.get(child_arg_name),
+-                child_collection_key
+-            )
+-        else:
+-            parent = None
+-            instance = getter(client, **getterargs) if client else getter(**getterargs)
+-
+-        # pass instance to the custom_function, if provided
+-        if custom_function_op:
+-            custom_function = get_op_handler(custom_function_op)
+-            custom_func_args = {k: v for k, v in args.items() if k in function_arguments_loader()}
++        try:
+             if child_collection_prop_name:
+-                parent = custom_function(instance, parent, **custom_func_args)
++                parent = getter(client, **getterargs) if client else getter(**getterargs)
++                instance = _get_child(
++                    parent,
++                    child_collection_prop_name,
++                    args.get(child_arg_name),
++                    child_collection_key
++                )
+             else:
+-                instance = custom_function(instance, **custom_func_args)
+-
+-        # apply generic updates after custom updates
+-        setterargs = {key: val for key, val in args.items() if key in set_arguments_loader()}
+-
+-        for arg in ordered_arguments:
+-            arg_type, arg_values = arg
+-            if arg_type == '--set':
+-                try:
+-                    for expression in arg_values:
+-                        set_properties(instance, expression)
+-                except ValueError:
+-                    raise CLIError('invalid syntax: {}'.format(set_usage))
+-            elif arg_type == '--add':
+-                try:
+-                    add_properties(instance, arg_values)
+-                except ValueError:
+-                    raise CLIError('invalid syntax: {}'.format(add_usage))
+-            elif arg_type == '--remove':
+-                try:
+-                    remove_properties(instance, arg_values)
+-                except ValueError:
+-                    raise CLIError('invalid syntax: {}'.format(remove_usage))
+-
+-        # Done... update the instance!
+-        setterargs[setter_arg_name] = parent if child_collection_prop_name else instance
+-        setter = get_op_handler(setter_op)
+-
+-        opres = setter(client, **setterargs) if client else setter(**setterargs)
+-
+-        if setterargs.get(no_wait_param, None):
+-            return None
++                parent = None
++                instance = getter(client, **getterargs) if client else getter(**getterargs)
+ 
+-        result = opres.result() if isinstance(opres, AzureOperationPoller) else opres
+-        if child_collection_prop_name:
+-            result = _get_child(
+-                result,
+-                child_collection_prop_name,
+-                args.get(child_arg_name),
+-                child_collection_key
+-            )
++            # pass instance to the custom_function, if provided
++            if custom_function_op:
++                custom_function = get_op_handler(custom_function_op)
++                custom_func_args = \
++                    {k: v for k, v in args.items() if k in function_arguments_loader()}
++                if child_collection_prop_name:
++                    parent = custom_function(instance, parent, **custom_func_args)
++                else:
++                    instance = custom_function(instance, **custom_func_args)
++
++            # apply generic updates after custom updates
++            setterargs = {key: val for key, val in args.items() if key in set_arguments_loader()}
++
++            for arg in ordered_arguments:
++                arg_type, arg_values = arg
++                if arg_type == '--set':
++                    try:
++                        for expression in arg_values:
++                            set_properties(instance, expression)
++                    except ValueError:
++                        raise CLIError('invalid syntax: {}'.format(set_usage))
++                elif arg_type == '--add':
++                    try:
++                        add_properties(instance, arg_values)
++                    except ValueError:
++                        raise CLIError('invalid syntax: {}'.format(add_usage))
++                elif arg_type == '--remove':
++                    try:
++                        remove_properties(instance, arg_values)
++                    except ValueError:
++                        raise CLIError('invalid syntax: {}'.format(remove_usage))
++
++            # Done... update the instance!
++            setterargs[setter_arg_name] = parent if child_collection_prop_name else instance
++            setter = get_op_handler(setter_op)
++
++            opres = setter(client, **setterargs) if client else setter(**setterargs)
++
++            if setterargs.get(no_wait_param, None):
++                return None
++
++            result = opres.result() if isinstance(opres, AzureOperationPoller) else opres
++            if child_collection_prop_name:
++                result = _get_child(
++                    result,
++                    child_collection_prop_name,
++                    args.get(child_arg_name),
++                    child_collection_key
++                )
++        except Exception as ex:  # pylint: disable=broad-except
++            if exception_handler:
++                result = exception_handler(ex)
++            else:
++                raise ex
+ 
+         # apply results transform if specified
+         if transform:
+@@ -334,7 +363,7 @@ def cli_generic_update_command(module_name, name, getter_op, setter_op, factory=
+             namespace.ordered_arguments.append((option_string, values))
+ 
+     cmd = CliCommand(name, handler, table_transformer=table_transformer,
+-                     arguments_loader=arguments_loader)
++                     arguments_loader=arguments_loader, formatter_class=formatter_class)
+     group_name = 'Generic Update'
+     cmd.add_argument('properties_to_set', '--set', nargs='+', action=OrderedArgsAction, default=[],
+                      help='Update an object by specifying a property path and value to set.'
+@@ -352,7 +381,7 @@ def cli_generic_update_command(module_name, name, getter_op, setter_op, factory=
+     main_command_module_map[name] = module_name
+ 
+ 
+-def cli_generic_wait_command(module_name, name, getter_op, factory=None):
++def cli_generic_wait_command(module_name, name, getter_op, factory=None, exception_handler=None):
+ 
+     if not isinstance(getter_op, string_types):
+         raise ValueError("Getter operation must be a string. Got '{}'".format(type(getter_op)))
+@@ -374,6 +403,12 @@ def cli_generic_wait_command(module_name, name, getter_op, factory=None):
+                 provisioning_state = getattr(properties, 'provisioning_state', None)
+         return provisioning_state
+ 
++    def _handle_exception(ex):
++        if exception_handler:
++            return exception_handler(ex)
++        else:
++            raise ex
++
+     def handler(args):
+         from msrest.exceptions import ClientException
+         import time
+@@ -418,9 +453,11 @@ def cli_generic_wait_command(module_name, name, getter_op, factory=None):
+                     if wait_for_deleted:
+                         return
+                     if not any([wait_for_created, wait_for_exists, custom_condition]):
+-                        raise
++                        _handle_exception(ex)
+                 else:
+-                    raise
++                    _handle_exception(ex)
++            except Exception as ex:  # pylint: disable=broad-except
++                _handle_exception(ex)
+ 
+             time.sleep(interval)
+ 
+diff --git a/src/command_modules/azure-cli-redis/azure/cli/command_modules/redis/commands.py b/src/command_modules/azure-cli-redis/azure/cli/command_modules/redis/commands.py
+index 453f4d32c..ff1891f51 100644
+--- a/src/command_modules/azure-cli-redis/azure/cli/command_modules/redis/commands.py
++++ b/src/command_modules/azure-cli-redis/azure/cli/command_modules/redis/commands.py
+@@ -9,6 +9,8 @@ from azure.cli.core.commands import cli_command
+ from azure.cli.core.commands.arm import cli_generic_update_command
+ from azure.cli.command_modules.redis._client_factory import (cf_redis, cf_patch_schedules)
+ 
++from azure.cli.command_modules.redis.custom import wrong_vmsize_argument_exception_handler
++
+ cli_command(__name__, 'redis create', 'azure.cli.command_modules.redis.custom#cli_redis_create', cf_redis)
+ cli_command(__name__, 'redis delete', 'azure.mgmt.redis.operations.redis_operations#RedisOperations.delete', cf_redis)
+ cli_command(__name__, 'redis export', 'azure.cli.command_modules.redis.custom#cli_redis_export', cf_redis)
+@@ -21,11 +23,12 @@ cli_command(__name__, 'redis regenerate-keys', 'azure.mgmt.redis.operations.redi
+ cli_command(__name__, 'redis show', 'azure.mgmt.redis.operations.redis_operations#RedisOperations.get', cf_redis)
+ cli_command(__name__, 'redis update-settings', 'azure.cli.command_modules.redis.custom#cli_redis_update_settings', cf_redis)
+ 
+-cli_generic_update_command(__name__, 'redis update', 'azure.mgmt.redis.operations.redis_operations#RedisOperations.get',
+-						                     'azure.mgmt.redis.operations.redis_operations#RedisOperations.create_or_update',
+-						                     cf_redis, custom_function_op='azure.cli.command_modules.redis.custom#cli_redis_update')
++cli_generic_update_command(__name__, 'redis update',
++                           'azure.mgmt.redis.operations.redis_operations#RedisOperations.get',
++                           'azure.mgmt.redis.operations.redis_operations#RedisOperations.create_or_update', cf_redis,
++                           custom_function_op='azure.cli.command_modules.redis.custom#cli_redis_update',
++                           exception_handler=wrong_vmsize_argument_exception_handler)
+ 
+ cli_command(__name__, 'redis patch-schedule set', 'azure.mgmt.redis.operations.patch_schedules_operations#PatchSchedulesOperations.create_or_update', cf_patch_schedules)
+ cli_command(__name__, 'redis patch-schedule delete', 'azure.mgmt.redis.operations.patch_schedules_operations#PatchSchedulesOperations.delete', cf_patch_schedules)
+ cli_command(__name__, 'redis patch-schedule show', 'azure.mgmt.redis.operations.patch_schedules_operations#PatchSchedulesOperations.get', cf_patch_schedules)
+-
+diff --git a/src/command_modules/azure-cli-resource/HISTORY.rst b/src/command_modules/azure-cli-resource/HISTORY.rst
+index 4e6a4b0f5..1cb011440 100644
+--- a/src/command_modules/azure-cli-resource/HISTORY.rst
++++ b/src/command_modules/azure-cli-resource/HISTORY.rst
+@@ -2,8 +2,8 @@
+ 
+ Release History
+ ===============
+-2.0.3 (unreleased)
+-
++2.0.4 (unreleased)
++* Support 'provider operation' commands (#2908)
+ * Support generic resource create (#2606)
+ 
+ 2.0.3 (2017-04-17)
+diff --git a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_client_factory.py b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_client_factory.py
+index 120dbaf54..9aa5c14ba 100644
+--- a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_client_factory.py
++++ b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_client_factory.py
+@@ -28,6 +28,12 @@ def _resource_links_client_factory(**_):
+     from azure.cli.core.profiles import ResourceType
+     return get_mgmt_service_client(ResourceType.MGMT_RESOURCE_LINKS)
+ 
++def _authorization_management_client(**_):
++    from azure.cli.core.commands.client_factory import get_mgmt_service_client
++    from azure.mgmt.authorization import AuthorizationManagementClient
++    return get_mgmt_service_client(AuthorizationManagementClient)
++
++
+ def cf_resource_groups(_):
+     return _resource_client_factory().resource_groups
+ 
+diff --git a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_help.py b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_help.py
+index 02da799e6..728f0febe 100644
+--- a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_help.py
++++ b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_help.py
+@@ -274,6 +274,18 @@ helps['provider unregister'] = """
+     type: command
+     short-summary: Unregister a provider.
+ """
++helps['provider operation'] = """
++    type: group
++    short-summary: Get provider operations metadatas.
++"""
++helps['provider operation show'] = """
++    type: command
++    short-summary: Get an individual provider's operations.
++"""
++helps['provider operation list'] = """
++    type: command
++    short-summary: Get operations from all providers.
++"""
+ helps['tag'] = """
+     type: group
+     short-summary: Manage resource tags.
+diff --git a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_params.py b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_params.py
+index f6c2b4aae..80c6063b0 100644
+--- a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_params.py
++++ b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/_params.py
+@@ -46,6 +46,8 @@ register_cli_argument('resource create', 'is_full_object', action='store_true',
+ register_cli_argument('provider', 'top', ignore_type)
+ register_cli_argument('provider', 'resource_provider_namespace', options_list=('--namespace', '-n'), completer=get_providers_completion_list,
+                       help=_PROVIDER_HELP_TEXT)
++register_cli_argument('provider operation', 'api_version', help="The api version of the 'Microsoft.Authorization/providerOperations' resource (omit for latest)")
++
+ 
+ register_cli_argument('feature', 'resource_provider_namespace', options_list=('--namespace',), required=True, help=_PROVIDER_HELP_TEXT)
+ register_cli_argument('feature list', 'resource_provider_namespace', options_list=('--namespace',), required=False, help=_PROVIDER_HELP_TEXT)
+diff --git a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/commands.py b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/commands.py
+index 2321dea4a..bb23b2197 100644
+--- a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/commands.py
++++ b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/commands.py
+@@ -59,7 +59,8 @@ cli_command(__name__, 'provider list', 'azure.mgmt.resource.resources.operations
+ cli_command(__name__, 'provider show', 'azure.mgmt.resource.resources.operations.providers_operations#ProvidersOperations.get', cf_providers, exception_handler=empty_on_404)
+ cli_command(__name__, 'provider register', 'azure.cli.command_modules.resource.custom#register_provider')
+ cli_command(__name__, 'provider unregister', 'azure.cli.command_modules.resource.custom#unregister_provider')
+-
++cli_command(__name__, 'provider operation list', 'azure.cli.command_modules.resource.custom#list_provider_operations')
++cli_command(__name__, 'provider operation show', 'azure.cli.command_modules.resource.custom#show_provider_operations')
+ # Resource feature commands
+ cli_command(__name__, 'feature list', 'azure.cli.command_modules.resource.custom#list_features', cf_features)
+ cli_command(__name__, 'feature show', 'azure.mgmt.resource.features.operations.features_operations#FeaturesOperations.get', cf_features, exception_handler=empty_on_404)
+diff --git a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/custom.py b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/custom.py
+index 348c44447..38329f140 100644
+--- a/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/custom.py
++++ b/src/command_modules/azure-cli-resource/azure/cli/command_modules/resource/custom.py
+@@ -27,7 +27,8 @@ from azure.cli.core.profiles import get_sdk, ResourceType
+ from ._client_factory import (_resource_client_factory,
+                               _resource_policy_client_factory,
+                               _resource_lock_client_factory,
+-                              _resource_links_client_factory)
++                              _resource_links_client_factory,
++                              _authorization_management_client)
+ 
+ logger = azlogging.get_az_logger(__name__)
+ 
+@@ -352,6 +353,26 @@ def _update_provider(namespace, registering):
+     msg_template = '%s is still on-going. You can monitor using \'az provider show -n %s\''
+     logger.warning(msg_template, action, namespace)
+ 
++
++def list_provider_operations(api_version=None):
++    api_version = api_version or _get_auth_provider_latest_api_version()
++    auth_client = _authorization_management_client()
++    return auth_client.provider_operations_metadata.list(api_version)
++
++
++def show_provider_operations(resource_provider_namespace, api_version=None):
++    api_version = api_version or _get_auth_provider_latest_api_version()
++    auth_client = _authorization_management_client()
++    return auth_client.provider_operations_metadata.get(resource_provider_namespace, api_version)
++
++
++def _get_auth_provider_latest_api_version():
++    rcf = _resource_client_factory()
++    api_version = _ResourceUtils.resolve_api_version(rcf, 'Microsoft.Authorization',
++                                                     None, 'providerOperations')
++    return api_version
++
++
+ def move_resource(ids, destination_group, destination_subscription_id=None):
+     '''Moves resources from one resource group to another(can be under different subscription)
+ 
+@@ -536,6 +557,63 @@ def list_locks(resource_group_name=None, resource_provider_namespace=None,
+         resource_group_name, resource_provider_namespace, parent_resource_path, resource_type,
+         resource_name, filter=filter_string)
+ 
++def _validate_lock_params_match_lock(
++        lock_client, name, resource_group_name, resource_provider_namespace,
++        parent_resource_path, resource_type, resource_name):
++    '''
++    Locks are scoped to subscription, resource group or resource.
++    However, the az list command returns all locks for the current scopes
++    and all lower scopes (e.g. resource group level also includes resource locks).
++    This can lead to a confusing user experience where the user specifies a lock
++    name and assumes that it will work, even if they haven't given the right
++    scope. This function attempts to validate the parameters and help the
++    user find the right scope, by first finding the lock, and then infering
++    what it's parameters should be.
++    '''
++    locks = lock_client.management_locks.list_at_subscription_level()
++    found_count = 0 # locks at different levels can have the same name
++    lock_resource_id = None
++    for lock in locks:
++        if lock.name == name:
++            found_count = found_count + 1
++            lock_resource_id = lock.id
++    if found_count == 1:
++        # If we only found one lock, let's validate that the parameters are correct,
++        # if we found more than one, we'll assume the user knows what they're doing
++        # TODO: Add validation for that case too?
++        resource = parse_resource_id(lock_resource_id)
++        _resource_group = resource.get('resource_group', None)
++        _resource_namespace = resource.get('namespace', None)
++        if _resource_group is None:
++            return
++        if resource_group_name != _resource_group:
++            raise CLIError(
++                'Unexpected --resource-group for lock {}, expected {}'.format(
++                    name, _resource_group))
++        if _resource_namespace is None:
++            return
++        if resource_provider_namespace != _resource_namespace:
++            raise CLIError(
++                'Unexpected --namespace for lock {}, expected {}'.format(name, _resource_namespace))
++        if resource.get('grandchild_type', None) is None:
++            _resource_type = resource.get('type', None)
++            _resource_name = resource.get('name', None)
++        else:
++            _resource_type = resource.get('child_type', None)
++            _resource_name = resource.get('child_name', None)
++            parent = (resource['type'] + '/' +  resource['name'])
++            if parent != parent_resource_path:
++                raise CLIError(
++                    'Unexpected --parent for lock {}, expected {}'.format(
++                        name, parent))
++        if resource_type != _resource_type:
++            raise CLIError('Unexpected --resource-type for lock {}, expected {}'.format(
++                name, _resource_type))
++        if resource_name != _resource_name:
++            raise CLIError('Unexpected --resource-name for lock {}, expected {}'.format(
++                name, _resource_name))
++
++
+ def get_lock(name, resource_group_name=None):
+     '''
+     :param name: Name of the lock.
+@@ -563,11 +641,16 @@ def delete_lock(name, resource_group_name=None, resource_provider_namespace=None
+     lock_client = _resource_lock_client_factory()
+     lock_resource = _validate_lock_params(resource_group_name, resource_provider_namespace,
+                                           parent_resource_path, resource_type, resource_name)
++    _validate_lock_params_match_lock(lock_client, name, resource_group_name,
++                                     resource_provider_namespace, parent_resource_path,
++                                     resource_type, resource_name)
++
+     resource_group_name = lock_resource[0]
+     resource_name = lock_resource[1]
+     resource_provider_namespace = lock_resource[2]
+     resource_type = lock_resource[3]
+ 
++
+     if resource_group_name is None:
+         return lock_client.management_locks.delete_at_subscription_level(name)
+     if resource_name is None:
+@@ -632,7 +715,7 @@ def create_lock(name, resource_group_name=None, resource_provider_namespace=None
+     :type notes: str
+     '''
+     if level != 'ReadOnly' and level != 'CanNotDelete':
+-        raise CLIError('--level must be one of "ReadOnly" or "CanNotDelete"')
++        raise CLIError('--lock-type must be one of "ReadOnly" or "CanNotDelete"')
+     parameters = ManagementLockObject(level=level, notes=notes, name=name)
+ 
+     lock_client = _resource_lock_client_factory()
+@@ -742,10 +825,10 @@ class _ResourceUtils(object): #pylint: disable=too-many-instance-attributes
+             else:
+                 _validate_resource_inputs(resource_group_name, resource_provider_namespace,
+                                           resource_type, resource_name)
+-                api_version = _ResourceUtils._resolve_api_version(self.rcf,
+-                                                                  resource_provider_namespace,
+-                                                                  parent_resource_path,
+-                                                                  resource_type)
++                api_version = _ResourceUtils.resolve_api_version(self.rcf,
++                                                                 resource_provider_namespace,
++                                                                 parent_resource_path,
++                                                                 resource_type)
+ 
+         self.resource_group_name = resource_group_name
+         self.resource_provider_namespace = resource_provider_namespace
+@@ -847,7 +930,7 @@ class _ResourceUtils(object): #pylint: disable=too-many-instance-attributes
+                 parameters)
+ 
+     @staticmethod
+-    def _resolve_api_version(rcf, resource_provider_namespace, parent_resource_path, resource_type):
++    def resolve_api_version(rcf, resource_provider_namespace, parent_resource_path, resource_type):
+         provider = rcf.providers.get(resource_provider_namespace)
+ 
+         #If available, we will use parent resource's api-version
+@@ -887,4 +970,4 @@ class _ResourceUtils(object): #pylint: disable=too-many-instance-attributes
+             parent = None
+             resource_type = parts['type']
+ 
+-        return _ResourceUtils._resolve_api_version(rcf, namespace, parent, resource_type)
++        return _ResourceUtils.resolve_api_version(rcf, namespace, parent, resource_type)
+diff --git a/src/command_modules/azure-cli-resource/setup.py b/src/command_modules/azure-cli-resource/setup.py
+index a9529b998..b87b9128a 100644
+--- a/src/command_modules/azure-cli-resource/setup.py
++++ b/src/command_modules/azure-cli-resource/setup.py
+@@ -27,6 +27,7 @@ CLASSIFIERS = [
+ DEPENDENCIES = [
+     'azure-mgmt-resource==1.0.0rc1',
+     'azure-cli-core',
++    'azure-mgmt-authorization==0.30.0rc6'
+ ]
+ 
+ with open('README.rst', 'r', encoding='utf-8') as f:
+diff --git a/src/command_modules/azure-cli-vm/HISTORY.rst b/src/command_modules/azure-cli-vm/HISTORY.rst
+index 4dbdb183b..62dac3bfd 100644
+--- a/src/command_modules/azure-cli-vm/HISTORY.rst
++++ b/src/command_modules/azure-cli-vm/HISTORY.rst
+@@ -2,6 +2,9 @@
+ 
+ Release History
+ ===============
++2.0.4 (unreleased)
++++++++++++++++++++
++* vm/vmss: improve the warning text when generates ssh key pairs
+ 
+ 2.0.3 (2017-04-17)
+ ++++++++++++++++++
+diff --git a/src/command_modules/azure-cli-vm/azure/cli/command_modules/vm/_validators.py b/src/command_modules/azure-cli-vm/azure/cli/command_modules/vm/_validators.py
+index 747cef9db..f88ee11c8 100644
+--- a/src/command_modules/azure-cli-vm/azure/cli/command_modules/vm/_validators.py
++++ b/src/command_modules/azure-cli-vm/azure/cli/command_modules/vm/_validators.py
+@@ -665,7 +665,7 @@ def _validate_admin_password(password, os_type):
+ 
+ def validate_ssh_key(namespace):
+     string_or_file = (namespace.ssh_key_value or
+-                      os.path.join(os.path.expanduser('~'), '.ssh/id_rsa.pub'))
++                      os.path.join(os.path.expanduser('~'), '.ssh', 'id_rsa.pub'))
+     content = string_or_file
+     if os.path.exists(string_or_file):
+         logger.info('Use existing SSH public key file: %s', string_or_file)
+@@ -681,7 +681,10 @@ def validate_ssh_key(namespace):
+             else:
+                 private_key_filepath = public_key_filepath + '.private'
+             content = _generate_ssh_keys(private_key_filepath, public_key_filepath)
+-            logger.warning('Created SSH key files: %s,%s',
++            logger.warning("SSH key files '%s' and '%s' have been generated under ~/.ssh to "
++                           "allow SSH access to the VM. If using machines without "
++                           "permanent storage like Azure Cloud Shell without an attached "
++                           "file share, back up your keys to a safe location",
+                            private_key_filepath, public_key_filepath)
+         else:
+             raise CLIError('An RSA key file or key value must be supplied to SSH Key Value. '

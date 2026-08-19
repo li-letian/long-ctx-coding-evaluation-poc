@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "pinterest__ktlint-1944"
+description = "# pinterest__ktlint-1944"
+keywords = ["kotlin", "bug_fix", "kotlin_bench"]
+
+[metadata]
+source = "kotlin_bench"
+repo = "pinterest/ktlint"
+base_commit = "542da50fc2e641af7282dc29f82bbf432c1135d7"
+created_at = "2023-04-16T14:36:48Z"
+language = "kotlin"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "273"
+change_entropy = "3.710622546761998"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

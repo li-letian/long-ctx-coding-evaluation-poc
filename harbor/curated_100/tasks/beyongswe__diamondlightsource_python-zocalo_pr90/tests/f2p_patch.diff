@@ -1,0 +1,525 @@
+diff --git a/tests/configuration/test_configuration.py b/tests/configuration/test_configuration.py
+new file mode 100644
+index 0000000..e93c443
+--- /dev/null
++++ b/tests/configuration/test_configuration.py
+@@ -0,0 +1,294 @@
++import logging
++import os
++from unittest import mock
++
++import pytest
++
++import zocalo.configuration
++
++sample_configuration = """
++version: 1
++
++graylog:
++  plugin: graylog
++  protocol: UDP
++  host: localhost
++  port: 12201
++
++constants:
++  plugin: storage
++  order:
++    - cream
++    - jam
++  oxford_comma: undecided
++
++sane-constants:
++  plugin: storage
++  oxford_comma: yes
++  units: metric
++
++environments:
++  live:
++    plugins:
++      - constants
++      - sane-constants
++  partial:
++    plugins:
++      - constants
++  part-2:
++    - sane-constants
++  empty: {}
++"""
++
++
++def _assert_configuration_is_empty(zc):
++    assert zc.environments == frozenset({})
++    assert "0 environments" in str(zc)
++    assert "0 plugin configurations" in str(zc)
++
++
++def test_return_empty_configuration_if_no_path_specified():
++    with mock.patch.dict(os.environ, {"ZOCALO_CONFIG": ""}):
++        zc = zocalo.configuration.from_file()
++    _assert_configuration_is_empty(zc)
++
++
++def test_loading_minimal_valid_configuration():
++    zc = zocalo.configuration.from_string("version: 1")
++    _assert_configuration_is_empty(zc)
++
++
++def test_cannot_load_unversioned_yaml_files():
++    with pytest.raises(zocalo.ConfigurationError, match="Invalid configuration"):
++        zocalo.configuration.from_string("value: 1")
++
++
++def test_cannot_load_unknown_configuration_file_versions():
++    with pytest.raises(zocalo.ConfigurationError, match="not understand"):
++        zocalo.configuration.from_string("version: 0")
++
++
++def test_loading_minimal_valid_configuration_from_file(tmp_path):
++    config_file = tmp_path.joinpath("config.yml")
++    config_file.write_text("version: 1")
++    zc = zocalo.configuration.from_file(os.fspath(config_file))
++    _assert_configuration_is_empty(zc)
++    zc = zocalo.configuration.from_file(config_file)
++    _assert_configuration_is_empty(zc)
++    with mock.patch.dict(os.environ, {"ZOCALO_CONFIG": os.fspath(config_file)}):
++        zc = zocalo.configuration.from_file()
++    _assert_configuration_is_empty(zc)
++
++
++def test_cannot_load_missing_file(tmp_path):
++    with pytest.raises(zocalo.ConfigurationError, match="not found"):
++        zocalo.configuration.from_file(tmp_path / "missing.yml")
++
++
++def test_cannot_load_invalid_file(tmp_path):
++    config = tmp_path / "invalid.yml"
++    config.write_text("x: y: z:")
++    with pytest.raises(zocalo.ConfigurationError, match="invalid.yml"):
++        zocalo.configuration.from_file(config)
++
++
++def test_loading_sample_configuration():
++    zc = zocalo.configuration.from_string(sample_configuration)
++
++    assert zc.environments == frozenset({"live", "partial", "part-2", "empty"})
++    assert "4 environments" in str(zc)
++    assert "3 plugin configurations" in str(zc)
++
++
++def test_cannot_load_inconsistent_configuration():
++    with pytest.raises(zocalo.ConfigurationError):
++        zocalo.configuration.from_string(
++            """
++            version: 1
++            environments:
++              failure:
++                - unreferenced-plugin
++            """
++        )
++
++
++def test_cannot_load_configuration_where_environments_specifies_plugin_as_string():
++    with pytest.raises(zocalo.ConfigurationError, match="invalid-spec"):
++        zocalo.configuration.from_string(
++            """
++            version: 1
++            environments:
++              invalid-spec: constants
++            constants:
++              plugin: storage
++            """
++        )
++
++
++def test_cannot_activate_missing_environment():
++    zc = zocalo.configuration.from_string("version: 1")
++    with pytest.raises(ValueError):
++        zc.activate_environment("live")
++    assert zc.active_environments == ()
++    assert "live" not in str(zc)
++
++
++def test_activate_an_empty_environment():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("empty")
++    assert zc.active_environments == ("empty",)
++    assert "empty" in str(zc)
++
++
++def test_activate_one_environment():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("live")
++    assert zc.active_environments == ("live",)
++    with pytest.raises(AttributeError):
++        zc.active_environments = ("this-should-not-be-writeable",)
++    assert "live" in str(zc)
++
++
++def test_activate_multiple_environments():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("partial")
++    zc.activate_environment("part-2")
++    assert zc.active_environments == ("partial", "part-2")
++    assert "partial" in str(zc)
++    assert "part-2" in str(zc)
++
++
++@pytest.mark.parametrize("name", ("include", "environments", "version"))
++def test_environment_can_not_reference_reserved_name(name):
++    with pytest.raises(zocalo.ConfigurationError, match="reserved"):
++        zocalo.configuration.from_string(
++            f"""
++            version: 1
++            environments:
++              test:
++                - {name}
++            """
++        )
++
++
++def test_unknown_plugin_definition_triggers_a_warning(caplog):
++    unique_plugin_name = "testcase_for_an_unknown_plugin"
++    with caplog.at_level(logging.WARNING):
++        zc = zocalo.configuration.from_string(
++            f"""
++            version: 1
++            undefined-plugin:
++              plugin: {unique_plugin_name}
++            """
++        )
++    assert unique_plugin_name in caplog.text
++    assert not hasattr(zc, unique_plugin_name)
++
++
++def test_configuration_can_specify_a_missing_resolution_file(tmp_path):
++    zocalo.configuration.from_string(
++        f"""
++        version: 1
++        unused-plugin:
++          {tmp_path / 'missing_file'}
++        """
++    )
++
++
++@mock.patch("pathlib.io.open")
++def test_configuration_can_specify_an_unreadable_resolution_file(mock_open, tmp_path):
++    mock_open.side_effect = PermissionError("Access denied to mock file")
++    zc = zocalo.configuration.from_string(
++        f"""
++        version: 1
++        forbidden-plugin:
++          {tmp_path / 'forbidden_file'}
++        environments:
++         forbidden:
++           - forbidden-plugin
++        """
++    )
++    with pytest.raises(PermissionError):
++        zc.activate_environment("forbidden")
++
++
++def test_plugins_can_be_configured_in_an_external_file(tmp_path):
++    external_plugin = tmp_path / "external.yml"
++    external_plugin.write_text(
++        """
++        plugin: storage
++        value: sentinel
++        """
++    )
++    zc = zocalo.configuration.from_string(
++        f"""
++        version: 1
++        external:
++          {tmp_path / 'external.yml'}
++        environments:
++          ext:
++            - external
++        """
++    )
++    assert "1 of" in str(zc)
++    zc.activate_environment("ext")
++    assert "1 of" not in str(zc)
++    assert zc.storage["value"] == "sentinel"
++
++
++@pytest.mark.xfail(raises=NotImplementedError, strict=True)
++def test_loading_modular_configuration_from_string(tmp_path):
++    secondary_file = tmp_path / "config.yml"
++    secondary_file.write_text(sample_configuration)
++
++    zc = zocalo.configuration.from_string(
++        f"""
++        version: 1
++        include:
++          - {secondary_file}
++        """
++    )
++    assert zc.environments
++
++
++@pytest.mark.xfail(raises=NotImplementedError, strict=True)
++def test_loading_modular_configuration_from_file(tmp_path):
++    secondary_file = tmp_path / "config.yml"
++    secondary_file.write_text(sample_configuration)
++    primary_file = tmp_path / "primary.yml"
++    primary_file.write_text(
++        f"""
++        version: 1
++        include:
++          - config.yml
++        """
++    )
++
++    zc = zocalo.configuration.from_file(primary_file)
++    assert zc.environments
++
++
++def test_cannot_load_modular_configuration_with_missing_reference(tmp_path):
++    secondary_file = tmp_path / "non-existing-file.yml"
++
++    with pytest.raises(FileNotFoundError):
++        zocalo.configuration.from_string(
++            f"""
++            version: 1
++            include:
++              - {secondary_file}
++            """
++        )
++
++
++def test_cannot_load_modular_configuration_with_broken_reference(tmp_path):
++    secondary_file = tmp_path / "invalid.yml"
++    secondary_file.write_text("x: y: z:")
++    with pytest.raises(zocalo.ConfigurationError, match="invalid.yml"):
++        zocalo.configuration.from_string(
++            f"""
++            version: 1
++            include:
++              - {secondary_file}
++            """
++        )
+diff --git a/tests/configuration/test_plugin_graylog.py b/tests/configuration/test_plugin_graylog.py
+new file mode 100644
+index 0000000..e41fd40
+--- /dev/null
++++ b/tests/configuration/test_plugin_graylog.py
+@@ -0,0 +1,48 @@
++from unittest import mock
++
++import pytest
++
++import zocalo.configuration
++
++sample_configuration = """
++version: 1
++
++graylog:
++  plugin: graylog
++  protocol: UDP
++  host: localhost
++  port: 12201
++
++environments:
++  live:
++    - graylog
++"""
++
++
++@mock.patch("zocalo.configuration.plugin_graylog.graypy")
++@mock.patch("zocalo.configuration.plugin_graylog.graypy.handler")
++@mock.patch("zocalo.configuration.plugin_graylog.logging")
++def test_plugin_sets_up_logging(logging, handler, graypy):
++    zc = zocalo.configuration.from_string(sample_configuration)
++    graypy.GELFUDPHandler.assert_not_called()
++    logging.getLogger.return_value.addHandler.assert_not_called()
++
++    zc.activate_environment("live")
++    graypy.GELFUDPHandler.assert_called_once_with("127.0.0.1", 12201, level_names=True)
++    relevant_handler = graypy.GELFUDPHandler.return_value
++    logging.getLogger.return_value.addHandler.assert_called_once_with(relevant_handler)
++    assert zc.graylog == relevant_handler
++
++
++def test_invalid_configuration_is_rejected():
++    with pytest.raises(zocalo.ConfigurationError, match="TCP"):
++        zocalo.configuration.from_string(sample_configuration.replace("UDP", "banana"))
++
++    with pytest.raises(zocalo.ConfigurationError, match="host"):
++        zocalo.configuration.from_string(
++            """
++            version: 1
++            graylog:
++              plugin: graylog
++            """
++        )
+diff --git a/tests/configuration/test_plugin_jmx.py b/tests/configuration/test_plugin_jmx.py
+new file mode 100644
+index 0000000..d900d83
+--- /dev/null
++++ b/tests/configuration/test_plugin_jmx.py
+@@ -0,0 +1,41 @@
++import pytest
++
++import zocalo.configuration
++
++sample_configuration = """
++version: 1
++
++example:
++  plugin: jmx
++  host: localhost
++  port: 8080
++  base_url: /somewhere
++  username: admin
++  password: admin
++
++environments:
++  live:
++    - example
++"""
++
++
++def test_plugin_makes_jmx_config_available():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    assert zc.jmx is None
++    zc.activate_environment("live")
++    assert isinstance(zc.jmx, dict)
++    assert zc.jmx["host"] == "localhost"
++
++
++def test_invalid_configuration_is_rejected():
++    with pytest.raises(zocalo.ConfigurationError, match="integer"):
++        zocalo.configuration.from_string(sample_configuration.replace("8080", "banana"))
++
++    with pytest.raises(zocalo.ConfigurationError, match="username"):
++        zocalo.configuration.from_string(
++            """
++            version: 1
++            failure:
++              plugin: jmx
++            """
++        )
+diff --git a/tests/configuration/test_plugin_storage.py b/tests/configuration/test_plugin_storage.py
+new file mode 100644
+index 0000000..18fbbd7
+--- /dev/null
++++ b/tests/configuration/test_plugin_storage.py
+@@ -0,0 +1,66 @@
++import zocalo.configuration
++
++sample_configuration = """
++version: 1
++
++some-constants:
++  plugin: storage
++  this: that
++  one: other
++
++empty-plugin:
++  plugin: storage
++
++environments:
++  some:
++    - some-constants
++  empty:
++    - empty-plugin
++  overwrite:
++    plugins:
++      - constants
++      - sane-constants
++  nothing: {}
++
++constants:
++  plugin: storage
++  order:
++    - cream
++    - jam
++  oxford_comma: undecided
++
++sane-constants:
++  plugin: storage
++  oxford_comma: yes
++  units: metric
++"""
++
++
++def test_assert_plain_configuration_object_does_not_have_storage_attribute():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    assert zc.storage is None
++    zc.activate_environment("nothing")
++    assert zc.storage is None
++
++
++def test_plugin_is_available():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("empty")
++    assert zc.storage is not None
++
++
++def test_simple_plugin_usage():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("some")
++
++    assert zc.storage["this"] == "that"
++    assert zc.storage["one"] == "other"
++
++
++def test_multi_plugin_usage():
++    zc = zocalo.configuration.from_string(sample_configuration)
++    zc.activate_environment("overwrite")
++
++    assert len(zc.storage["order"]) == 2
++    assert zc.storage["units"] == "metric"
++    assert zc.storage["oxford_comma"] is True
+diff --git a/tests/test_graylog.py b/tests/test_graylog.py
+index ab16d24..e8f073e 100644
+--- a/tests/test_graylog.py
++++ b/tests/test_graylog.py
+@@ -3,13 +3,16 @@
+ 
+ from unittest import mock
+ 
++import pytest
++
+ import zocalo
+ 
+ 
+ @mock.patch("zocalo.logging")
+ @mock.patch("zocalo.graypy")
+ def test_that_graypy_is_correctly_initialised(graypy, logging):
+-    zocalo.enable_graylog(host="127.0.0.2", port=mock.sentinel.port)
++    with pytest.deprecated_call():
++        zocalo.enable_graylog(host="127.0.0.2", port=mock.sentinel.port)
+     logging.getLogger.return_value.addHandler.assert_called_once_with(
+         graypy.GELFUDPHandler.return_value
+     )
+@@ -20,7 +23,8 @@ def test_that_graypy_is_correctly_initialised(graypy, logging):
+ @mock.patch("zocalo.logging")
+ @mock.patch("zocalo.graypy")
+ def test_that_graypy_is_using_sensible_defaults(graypy, logging):
+-    zocalo.enable_graylog(cache_dns=False)
++    with pytest.deprecated_call():
++        zocalo.enable_graylog(cache_dns=False)
+     graypy.GELFUDPHandler.assert_called_once()
+     call_args = graypy.GELFUDPHandler.call_args[0]
+     assert len(call_args) == 2
+@@ -31,7 +35,8 @@ def test_that_graypy_is_using_sensible_defaults(graypy, logging):
+ @mock.patch("zocalo.logging")
+ @mock.patch("zocalo.graypy")
+ def test_that_the_hostname_is_resolved(graypy, logging):
+-    zocalo.enable_graylog(host="github.com")
++    with pytest.deprecated_call():
++        zocalo.enable_graylog(host="github.com")
+     graypy.GELFUDPHandler.assert_called_once()
+     call_args = graypy.GELFUDPHandler.call_args[0]
+     assert len(call_args) == 2
+@@ -41,7 +46,8 @@ def test_that_the_hostname_is_resolved(graypy, logging):
+ @mock.patch("zocalo.logging")
+ @mock.patch("zocalo.graypy")
+ def test_that_python_log_levels_are_translated_to_graylog_levels(graypy, logging):
+-    zocalo.enable_graylog(cache_dns=False)
++    with pytest.deprecated_call():
++        zocalo.enable_graylog(cache_dns=False)
+     assert graypy.handler.SYSLOG_LEVELS.get(10, None) == 7
+     assert graypy.handler.SYSLOG_LEVELS.get(42, 20) == 3
+     assert graypy.handler.SYSLOG_LEVELS.get(100, "banana") == 1

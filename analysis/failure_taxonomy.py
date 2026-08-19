@@ -1,6 +1,6 @@
 """Failure mode classification based on agent trajectories.
 
-Taxonomy (from TRAE Coding Agent experience):
+Taxonomy (derived from production coding-agent failure modes):
 - Context Selection: Agent failed to locate or read the relevant files
 - Reasoning Chain Break: Agent found correct files but reasoned incorrectly
 - Tool Misuse: Wrong tool chosen or incorrect parameters

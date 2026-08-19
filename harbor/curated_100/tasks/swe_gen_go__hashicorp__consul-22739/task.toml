@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "feature"
+tags = [ "go", "backend", "http",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_go__hashicorp__consul-22739"
+source_benchmark = "swe_gen_go"
+repo = "hashicorp/consul"
+base_commit = "2bc54320927ffbc0069eed01e7f8ade8696221bc"
+language = "go"
+task_type = "feature_integration"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 53
+change_entropy = 2.373652506661144
+probe_hard = true

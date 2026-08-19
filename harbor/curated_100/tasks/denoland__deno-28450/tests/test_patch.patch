@@ -1,0 +1,92 @@
+diff --git a/tests/specs/node/types_req_export/__test__.jsonc b/tests/specs/node/types_req_export/__test__.jsonc
+new file mode 100644
+index 00000000000000..25b1a7c3249506
+--- /dev/null
++++ b/tests/specs/node/types_req_export/__test__.jsonc
+@@ -0,0 +1,5 @@
++{
++  "args": "check main.ts",
++  "output": "check.out",
++  "exitCode": 1
++}
+diff --git a/tests/specs/node/types_req_export/check.out b/tests/specs/node/types_req_export/check.out
+new file mode 100644
+index 00000000000000..cbb969606a3ae2
+--- /dev/null
++++ b/tests/specs/node/types_req_export/check.out
+@@ -0,0 +1,7 @@
++Check file:///[WILDLINE]/main.ts
++TS2322 [ERROR]: Type '"expected"' is not assignable to type '"not"'.
++const local: "not" = value;
++      ~~~~~
++    at file:///[WILDLINE]/main.ts:4:7
++
++error: Type checking failed.
+diff --git a/tests/specs/node/types_req_export/main.ts b/tests/specs/node/types_req_export/main.ts
+new file mode 100644
+index 00000000000000..1ffc61edfdaa10
+--- /dev/null
++++ b/tests/specs/node/types_req_export/main.ts
+@@ -0,0 +1,5 @@
++import { value } from "package";
++
++// should cause a type error where the type of value is "expected"
++const local: "not" = value;
++console.log(local);
+diff --git a/tests/specs/node/types_req_export/node_modules/package/index.js b/tests/specs/node/types_req_export/node_modules/package/index.js
+new file mode 100644
+index 00000000000000..19aed86bb54969
+--- /dev/null
++++ b/tests/specs/node/types_req_export/node_modules/package/index.js
+@@ -0,0 +1,1 @@
++module.exports.value = 5;
+diff --git a/tests/specs/node/types_req_export/node_modules/package/package.json b/tests/specs/node/types_req_export/node_modules/package/package.json
+new file mode 100644
+index 00000000000000..5b33862c7ab40a
+--- /dev/null
++++ b/tests/specs/node/types_req_export/node_modules/package/package.json
+@@ -0,0 +1,10 @@
++{
++  "exports": {
++    ".": {
++      "types@<4.8": "./types-4.8.d.ts",
++      "types@>5.0": "./types-expected.d.ts",
++      "types": "./types-fallback.d.ts",
++      "import": "./index.js"
++    }
++  }
++}
+\ No newline at end of file
+diff --git a/tests/specs/node/types_req_export/node_modules/package/types-4.8.d.ts b/tests/specs/node/types_req_export/node_modules/package/types-4.8.d.ts
+new file mode 100644
+index 00000000000000..098a2e94335522
+--- /dev/null
++++ b/tests/specs/node/types_req_export/node_modules/package/types-4.8.d.ts
+@@ -0,0 +1,1 @@
++export const value: "4.8";
+diff --git a/tests/specs/node/types_req_export/node_modules/package/types-expected.d.ts b/tests/specs/node/types_req_export/node_modules/package/types-expected.d.ts
+new file mode 100644
+index 00000000000000..fda199512c3a27
+--- /dev/null
++++ b/tests/specs/node/types_req_export/node_modules/package/types-expected.d.ts
+@@ -0,0 +1,1 @@
++export const value: "expected";
+\ No newline at end of file
+diff --git a/tests/specs/node/types_req_export/node_modules/package/types-fallback.d.ts b/tests/specs/node/types_req_export/node_modules/package/types-fallback.d.ts
+new file mode 100644
+index 00000000000000..db0f4d8602a505
+--- /dev/null
++++ b/tests/specs/node/types_req_export/node_modules/package/types-fallback.d.ts
+@@ -0,0 +1,1 @@
++export const value: "fallback";
+diff --git a/tests/specs/node/types_req_export/package.json b/tests/specs/node/types_req_export/package.json
+new file mode 100644
+index 00000000000000..f0b3ee21dd5975
+--- /dev/null
++++ b/tests/specs/node/types_req_export/package.json
+@@ -0,0 +1,5 @@
++{
++  "dependencies": {
++    "package": "*"
++  }
++}

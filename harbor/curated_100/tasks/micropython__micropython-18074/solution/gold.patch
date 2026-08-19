@@ -1,0 +1,109 @@
+diff --git a/ports/unix/variants/minimal/mpconfigvariant.h b/ports/unix/variants/minimal/mpconfigvariant.h
+index 2edac41c7fd12..0e280a8f73058 100644
+--- a/ports/unix/variants/minimal/mpconfigvariant.h
++++ b/ports/unix/variants/minimal/mpconfigvariant.h
+@@ -49,6 +49,7 @@
+ #define MICROPY_COMP_DOUBLE_TUPLE_ASSIGN (1)
+ #define MICROPY_ENABLE_COMPILER (1)
+ #define MICROPY_ENABLE_EXTERNAL_IMPORT (1)
++#define MICROPY_STACK_CHECK (1)
+ #define MICROPY_FULL_CHECKS (1)
+ #define MICROPY_HELPER_REPL (1)
+ #define MICROPY_KBD_EXCEPTION (1)
+diff --git a/ports/zephyr/mpconfigport.h b/ports/zephyr/mpconfigport.h
+index f6b78e64f0c5c..6f55b0d788072 100644
+--- a/ports/zephyr/mpconfigport.h
++++ b/ports/zephyr/mpconfigport.h
+@@ -61,6 +61,7 @@
+ #define MICROPY_PY_BUILTINS_HELP_TEXT zephyr_help_text
+ #define MICROPY_PY_ARRAY_SLICE_ASSIGN (1)
+ #define MICROPY_PY_MICROPYTHON_MEM_INFO (1)
++#define MICROPY_PY_MATH_POW_FIX_NAN (1)
+ #define MICROPY_PY_MACHINE          (1)
+ #define MICROPY_PY_MACHINE_INCLUDEFILE "ports/zephyr/modmachine.c"
+ #define MICROPY_PY_MACHINE_I2C      (1)
+diff --git a/ports/zephyr/mpconfigport_minimal.h b/ports/zephyr/mpconfigport_minimal.h
+index c802ba5254042..2744119204443 100644
+--- a/ports/zephyr/mpconfigport_minimal.h
++++ b/ports/zephyr/mpconfigport_minimal.h
+@@ -50,6 +50,7 @@
+ #define MICROPY_LONGINT_IMPL (MICROPY_LONGINT_IMPL_LONGLONG)
+ #define MICROPY_FLOAT_IMPL (MICROPY_FLOAT_IMPL_FLOAT)
+ #define MICROPY_PY_BUILTINS_COMPLEX (0)
++#define MICROPY_PY_MATH_POW_FIX_NAN (1)
+ 
+ // These features are enabled to get the test suite passing.
+ #define MICROPY_FULL_CHECKS         (1)
+diff --git a/py/modmath.c b/py/modmath.c
+index 919a8ccd9d3c0..045c842150e44 100644
+--- a/py/modmath.c
++++ b/py/modmath.c
+@@ -99,12 +99,16 @@ mp_float_t MICROPY_FLOAT_C_FUN(log2)(mp_float_t x) {
+ MATH_FUN_1(sqrt, sqrt)
+ // pow(x, y): returns x to the power of y
+ #if MICROPY_PY_MATH_POW_FIX_NAN
+-mp_float_t pow_func(mp_float_t x, mp_float_t y) {
++mp_float_t MICROPY_FLOAT_C_FUN(pow_func)(mp_float_t x, mp_float_t y) {
+     // pow(base, 0) returns 1 for any base, even when base is NaN
+     // pow(+1, exponent) returns 1 for any exponent, even when exponent is NaN
+     if (x == MICROPY_FLOAT_CONST(1.0) || y == MICROPY_FLOAT_CONST(0.0)) {
+         return MICROPY_FLOAT_CONST(1.0);
+     }
++    // pow(base, NaN) returns NaN for any other value of base
++    if (isnan(y)) {
++        return y;
++    }
+     return MICROPY_FLOAT_C_FUN(pow)(x, y);
+ }
+ MATH_FUN_2(pow, pow_func)
+diff --git a/py/mpconfig.h b/py/mpconfig.h
+index 45178034ac91e..a6a21dd1c0899 100644
+--- a/py/mpconfig.h
++++ b/py/mpconfig.h
+@@ -1559,6 +1559,7 @@ typedef time_t mp_timestamp_t;
+ #endif
+ 
+ // Whether to provide fix for pow(1, NaN) and pow(NaN, 0), which both should be 1 not NaN.
++// Also fixes pow(base, NaN) to return NaN for other values of base.
+ #ifndef MICROPY_PY_MATH_POW_FIX_NAN
+ #define MICROPY_PY_MATH_POW_FIX_NAN (0)
+ #endif
+diff --git a/py/objfloat.c b/py/objfloat.c
+index 125b576fb61c3..b0ad70de4a3e8 100644
+--- a/py/objfloat.c
++++ b/py/objfloat.c
+@@ -301,6 +301,10 @@ mp_obj_t mp_obj_float_binary_op(mp_binary_op_t op, mp_float_t lhs_val, mp_obj_t
+                 lhs_val = MICROPY_FLOAT_CONST(1.0);
+                 break;
+             }
++            if (isnan(rhs_val)) {
++                lhs_val = rhs_val;
++                break;
++            }
+             #endif
+             lhs_val = MICROPY_FLOAT_C_FUN(pow)(lhs_val, rhs_val);
+             break;
+diff --git a/tools/ci.sh b/tools/ci.sh
+index f55b004c45c15..a5555647bd7bb 100755
+--- a/tools/ci.sh
++++ b/tools/ci.sh
+@@ -631,7 +631,7 @@ function ci_unix_minimal_build {
+ }
+ 
+ function ci_unix_minimal_run_tests {
+-    (cd tests && MICROPY_CPYTHON3=python3 MICROPY_MICROPYTHON=../ports/unix/build-minimal/micropython ./run-tests.py -e exception_chain -e self_type_check -e subclass_native_init -d basics)
++    make -C ports/unix VARIANT=minimal test
+ }
+ 
+ function ci_unix_standard_build {
+@@ -983,9 +983,7 @@ function ci_zephyr_build {
+ 
+ function ci_zephyr_run_tests {
+     docker exec zephyr-ci west build -p auto -b qemu_cortex_m3 -- -DCONF_FILE=prj_minimal.conf
+-    # Issues with zephyr tests:
+-    # - inf_nan_arith fails pow(-1, nan) test
+-    (cd tests && ./run-tests.py -t execpty:"qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -nographic -monitor null -serial pty -kernel ../ports/zephyr/build/zephyr/zephyr.elf" -d basics float --exclude inf_nan_arith)
++    (cd tests && ./run-tests.py -t execpty:"qemu-system-arm -cpu cortex-m3 -machine lm3s6965evb -nographic -monitor null -serial pty -kernel ../ports/zephyr/build/zephyr/zephyr.elf")
+ }
+ 
+ ########################################################################################

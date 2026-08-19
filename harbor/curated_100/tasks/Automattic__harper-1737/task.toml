@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "Automattic__harper-1737"
+description = "# Automattic__harper-1737"
+keywords = ["rust", "bug_fix", "swe_bench_live_multilang"]
+
+[metadata]
+source = "swe_bench_live_multilang"
+repo = "Automattic/harper"
+base_commit = "0ab72bdd0860471f4d88ac86e7b97c09eefc6ad4"
+created_at = "2025-08-13T03:22:40Z"
+language = "rust"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "11"
+graph_distance = "3"
+afferent_coupling = "0"
+efferent_coupling = "20"
+change_entropy = "1.6579857726441367"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

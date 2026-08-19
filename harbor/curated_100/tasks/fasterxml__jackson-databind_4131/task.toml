@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "fasterxml__jackson-databind_4131"
+description = "# fasterxml__jackson-databind_4131"
+keywords = ["java", "bug_fix", "omni_code"]
+
+[metadata]
+source = "omni_code"
+repo = "fasterxml/jackson-databind"
+base_commit = "ebf2a82760fda04fdfd20cb1c3f3e7adf9f6b3b2"
+created_at = ""
+language = "java"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "9"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "21"
+change_entropy = "1.1119773483951354"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

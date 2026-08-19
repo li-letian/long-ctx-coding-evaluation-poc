@@ -1,0 +1,35 @@
+version = "1.0"
+
+[metadata]
+author_name = "beyondswe"
+difficulty = "medium"
+category = "debugging"
+tags = ["beyondswe", "depmigrate"]
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = true
+
+[metadata.ahlhbench]
+instance_id = "beyongswe__jerryjliu_llama_index_pr7316"
+source_benchmark = "beyond_swe"
+repo = "jerryjliu/llama_index"
+base_commit = "dc5f07d5e831dc88bcc4f7fc7d991b93a0bacf10"
+language = "python"
+task_type = "architecture_change"
+context_bracket = "32K"
+composite_score = 9
+graph_distance = 3
+afferent_coupling = 28
+efferent_coupling = 14
+change_entropy = 3.3972410919684664
+probe_hard = true

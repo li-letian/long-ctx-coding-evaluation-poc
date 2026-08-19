@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "bugfix"
+tags = [ "go", "backend", "s3",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_go__minio__minio-21229"
+source_benchmark = "swe_gen_go"
+repo = "minio/minio"
+base_commit = "b7540169a243351082d986bfc12e72e5d568b477"
+language = "go"
+task_type = "bug_fix"
+context_bracket = "256K"
+composite_score = 11
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 35
+change_entropy = 2.205143999243206
+probe_hard = true

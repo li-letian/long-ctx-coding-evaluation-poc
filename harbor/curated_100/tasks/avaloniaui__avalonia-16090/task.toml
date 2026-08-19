@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "avaloniaui__avalonia-16090"
+description = "# avaloniaui__avalonia-16090"
+keywords = ["c#", "feature_integration", "swe_sharp_bench"]
+
+[metadata]
+source = "swe_sharp_bench"
+repo = "AvaloniaUI/Avalonia"
+base_commit = "34558f25e0489e4c231c6217dfcf0c949b9ac5c6"
+created_at = "2024-06-23T00:55:39Z"
+language = "c#"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "10"
+graph_distance = "3"
+afferent_coupling = "0"
+efferent_coupling = "49"
+change_entropy = "4.186414409059683"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

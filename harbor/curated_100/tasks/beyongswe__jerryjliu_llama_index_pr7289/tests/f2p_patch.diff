@@ -1,0 +1,69 @@
+diff --git a/tests/agent/react/test_react_agent.py b/tests/agent/react/test_react_agent.py
+index b7a728d6d..f3a342646 100644
+--- a/tests/agent/react/test_react_agent.py
++++ b/tests/agent/react/test_react_agent.py
+@@ -1,3 +1,4 @@
++from pydantic import PrivateAttr
+ from typing import Any, List, Sequence
+ 
+ import pytest
+@@ -24,6 +25,9 @@ def add_tool() -> FunctionTool:
+ 
+ 
+ class MockChatLLM(MockLLM):
++    _i: int = PrivateAttr()
++    _responses: List[ChatMessage] = PrivateAttr()
++
+     def __init__(self, responses: List[ChatMessage]) -> None:
+         self._i = 0  # call counter, determines which response to return
+         self._responses = responses  # list of responses to return
+@@ -127,6 +131,9 @@ async def test_achat_basic(
+ 
+ 
+ class MockStreamChatLLM(MockLLM):
++    _i: int = PrivateAttr()
++    _responses: List[ChatMessage] = PrivateAttr()
++
+     def __init__(self, responses: List[ChatMessage]) -> None:
+         self._i = 0  # call counter, determines which response to return
+         self._responses = responses  # list of responses to return
+diff --git a/tests/llms/test_xinference.py b/tests/llms/test_xinference.py
+index d4315ed70..ec393cc4d 100644
+--- a/tests/llms/test_xinference.py
++++ b/tests/llms/test_xinference.py
+@@ -1,4 +1,4 @@
+-from typing import List, Dict, Any, Union, Iterator, Generator, Mapping, Sequence
++from typing import List, Dict, Any, Union, Iterator, Generator, Mapping, Sequence, Tuple
+ 
+ import pytest
+ from llama_index.llms.base import (
+@@ -104,11 +104,17 @@ class MockRESTfulClient:
+ 
+ 
+ class MockXinference(Xinference):
+-    def load(self) -> None:
+-        self._client = MockRESTfulClient()  # type: ignore[assignment]
++    def load_model(
++        self,
++        model_uid: str,
++        endpoint: str,
++    ) -> Tuple[Any, int, Dict[Any, Any]]:
++        client = MockRESTfulClient()  # type: ignore[assignment]
++
++        assert client is not None
++        generator = client.get_model()
+ 
+-        assert self._client is not None
+-        self._generator = self._client.get_model()
++        return generator, 256, {}
+ 
+ 
+ def test_init() -> None:
+@@ -118,7 +124,6 @@ def test_init() -> None:
+     )
+     assert dummy.model_uid == "uid"
+     assert dummy.endpoint == "endpoint"
+-    assert isinstance(dummy._client, MockRESTfulClient)
+ 
+ 
+ @pytest.mark.parametrize("chat_history", [mock_chat_history, tuple(mock_chat_history)])

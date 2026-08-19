@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "instance_qutebrowser__qutebrowser-e5340c449f23608803c286da0563b62f58ba25b0-v059c6fdc75567943479b23ebca7c07b5e9a7f34c"
+description = "# instance_qutebrowser__qutebrowser-e5340c449f23608803c286da0563b62f58ba25b0-v059c6fdc75567943479b23ebca7c07b5e9a7f34c"
+keywords = ["python", "bug_fix", "pro"]
+
+[metadata]
+source = "pro"
+repo = "qutebrowser/qutebrowser"
+base_commit = "ae910113a7a52a81c4574a18937b7feba48b387d"
+created_at = ""
+language = "python"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "32K"
+composite_score = "8"
+graph_distance = "2"
+afferent_coupling = "3"
+efferent_coupling = "16"
+change_entropy = "2.3983592094221007"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

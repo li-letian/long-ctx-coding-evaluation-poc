@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "dtolnay__cxx-839"
+description = "# dtolnay__cxx-839"
+keywords = ["rust", "feature_integration", "swe_rebench_v2"]
+
+[metadata]
+source = "swe_rebench_v2"
+repo = "dtolnay/cxx"
+base_commit = "c5f472ef62f6307521cb1fe8a76a204438a6eee0"
+created_at = "2021-04-16 22:30:50"
+language = "rust"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "10"
+graph_distance = "3"
+afferent_coupling = "0"
+efferent_coupling = "23"
+change_entropy = "2.075082262277501"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

@@ -1,0 +1,83 @@
+diff --git a/src/DisallowedHelper.php b/src/DisallowedHelper.php
+index 3277138..0fb0f33 100644
+--- a/src/DisallowedHelper.php
++++ b/src/DisallowedHelper.php
+@@ -47,8 +47,7 @@ class DisallowedHelper
+ 			}
+ 		}
+ 		foreach ($disallowedCall->getAllowIn() as $allowedPath) {
+-			$file = $scope->getTraitReflection() ? $scope->getTraitReflection()->getFileName() : $scope->getFile();
+-			if ($file !== null && fnmatch($this->isAllowedFileHelper->absolutizePath($allowedPath), $file)) {
++			if ($this->isAllowedFileHelper->matches($scope, $allowedPath)) {
+ 				return $this->hasAllowedParamsInAllowed($scope, $node, $disallowedCall);
+ 			}
+ 		}
+@@ -207,7 +206,7 @@ class DisallowedHelper
+ 	private function isAllowedPath(Scope $scope, DisallowedConstant $disallowedConstant): bool
+ 	{
+ 		foreach ($disallowedConstant->getAllowIn() as $allowedPath) {
+-			if (fnmatch($this->isAllowedFileHelper->absolutizePath($allowedPath), $scope->getFile())) {
++			if ($this->isAllowedFileHelper->matches($scope, $allowedPath)) {
+ 				return true;
+ 			}
+ 		}
+diff --git a/src/DisallowedNamespaceHelper.php b/src/DisallowedNamespaceHelper.php
+index 8b464e5..db97643 100644
+--- a/src/DisallowedNamespaceHelper.php
++++ b/src/DisallowedNamespaceHelper.php
+@@ -28,8 +28,7 @@ class DisallowedNamespaceHelper
+ 	private function isAllowed(Scope $scope, DisallowedNamespace $disallowedNamespace): bool
+ 	{
+ 		foreach ($disallowedNamespace->getAllowIn() as $allowedPath) {
+-			$match = fnmatch($this->isAllowedFileHelper->absolutizePath($allowedPath), $scope->getFile());
+-			if ($match) {
++			if ($this->isAllowedFileHelper->matches($scope, $allowedPath)) {
+ 				return true;
+ 			}
+ 		}
+diff --git a/src/DisallowedSuperglobalHelper.php b/src/DisallowedSuperglobalHelper.php
+index aff711b..02e64a2 100644
+--- a/src/DisallowedSuperglobalHelper.php
++++ b/src/DisallowedSuperglobalHelper.php
+@@ -23,7 +23,7 @@ class DisallowedSuperglobalHelper
+ 	private function isAllowedPath(Scope $scope, DisallowedSuperglobal $disallowedSuperglobal): bool
+ 	{
+ 		foreach ($disallowedSuperglobal->getAllowIn() as $allowedPath) {
+-			if (fnmatch($this->isAllowedFileHelper->absolutizePath($allowedPath), $scope->getFile())) {
++			if ($this->isAllowedFileHelper->matches($scope, $allowedPath)) {
+ 				return true;
+ 			}
+ 		}
+diff --git a/src/IsAllowedFileHelper.php b/src/IsAllowedFileHelper.php
+index cc8ebc0..9308529 100644
+--- a/src/IsAllowedFileHelper.php
++++ b/src/IsAllowedFileHelper.php
+@@ -3,6 +3,7 @@ declare(strict_types = 1);
+ 
+ namespace Spaze\PHPStan\Rules\Disallowed;
+ 
++use PHPStan\Analyser\Scope;
+ use PHPStan\File\FileHelper;
+ 
+ class IsAllowedFileHelper
+@@ -28,7 +29,7 @@ class IsAllowedFileHelper
+ 	 * @param string $path
+ 	 * @return string
+ 	 */
+-	public function absolutizePath(string $path): string
++	private function absolutizePath(string $path): string
+ 	{
+ 		if (strpos($path, '*') === 0) {
+ 			return $path;
+@@ -40,4 +41,11 @@ class IsAllowedFileHelper
+ 		return $this->fileHelper->normalizePath($this->fileHelper->absolutizePath($path));
+ 	}
+ 
++
++	public function matches(Scope $scope, string $allowedPath): bool
++	{
++		$file = $scope->getTraitReflection() ? $scope->getTraitReflection()->getFileName() : $scope->getFile();
++		return $file !== null && fnmatch($this->absolutizePath($allowedPath), $file);
++	}
++
+ }

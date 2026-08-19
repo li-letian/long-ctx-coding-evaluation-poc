@@ -1,0 +1,2884 @@
+diff --git a/go.mod b/go.mod
+index 465b370d590b3..27630c7f99c5e 100644
+--- a/go.mod
++++ b/go.mod
+@@ -141,7 +141,7 @@ require (
+ 	github.com/prometheus/sigv4 v0.1.2
+ 	github.com/richardartoul/molecule v1.0.0
+ 	github.com/schollz/progressbar/v3 v3.18.0
+-	github.com/shirou/gopsutil/v4 v4.25.2
++	github.com/shirou/gopsutil/v4 v4.25.3
+ 	github.com/thanos-io/objstore v0.0.0-20250115091151-a54d0f04b42a
+ 	github.com/tjhop/slog-gokit v0.1.4
+ 	github.com/twmb/franz-go v1.18.1
+diff --git a/go.sum b/go.sum
+index 5c47626ea0d0f..c1f5391967c4e 100644
+--- a/go.sum
++++ b/go.sum
+@@ -1136,8 +1136,8 @@ github.com/segmentio/fasthash v1.0.3 h1:EI9+KE1EwvMLBWwjpRDc+fEM+prwxDYbslddQGtr
+ github.com/segmentio/fasthash v1.0.3/go.mod h1:waKX8l2N8yckOgmSsXJi7x1ZfdKZ4x7KRMzBtS3oedY=
+ github.com/sercand/kuberesolver/v5 v5.1.1 h1:CYH+d67G0sGBj7q5wLK61yzqJJ8gLLC8aeprPTHb6yY=
+ github.com/sercand/kuberesolver/v5 v5.1.1/go.mod h1:Fs1KbKhVRnB2aDWN12NjKCB+RgYMWZJ294T3BtmVCpQ=
+-github.com/shirou/gopsutil/v4 v4.25.2 h1:NMscG3l2CqtWFS86kj3vP7soOczqrQYIEhO/pMvvQkk=
+-github.com/shirou/gopsutil/v4 v4.25.2/go.mod h1:34gBYJzyqCDT11b6bMHP0XCvWeU3J61XRT7a2EmCRTA=
++github.com/shirou/gopsutil/v4 v4.25.3 h1:SeA68lsu8gLggyMbmCn8cmp97V1TI9ld9sVzAUcKcKE=
++github.com/shirou/gopsutil/v4 v4.25.3/go.mod h1:xbuxyoZj+UsgnZrENu3lQivsngRR5BdjbJwf2fv4szA=
+ github.com/shopspring/decimal v1.4.0 h1:bxl37RwXBklmTi0C79JfXCEBD1cqqHt0bbgBAGFp81k=
+ github.com/shopspring/decimal v1.4.0/go.mod h1:gawqmDU56v4yIKSwfBSFip1HdCCXN8/+DMd9qYNcwME=
+ github.com/shurcooL/httpfs v0.0.0-20230704072500-f1e31cf0ba5c h1:aqg5Vm5dwtvL+YgDpBcK1ITf3o96N/K7/wsRXQnUTEs=
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_aix_nocgo.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_aix_nocgo.go
+index 329ef8336669e..981e32e5121d1 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_aix_nocgo.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_aix_nocgo.go
+@@ -14,11 +14,11 @@ import (
+ func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
+ 	var ret []TimesStat
+ 	if percpu {
+-		per_out, err := invoke.CommandWithContext(ctx, "sar", "-u", "-P", "ALL", "10", "1")
++		perOut, err := invoke.CommandWithContext(ctx, "sar", "-u", "-P", "ALL", "10", "1")
+ 		if err != nil {
+ 			return nil, err
+ 		}
+-		lines := strings.Split(string(per_out), "\n")
++		lines := strings.Split(string(perOut), "\n")
+ 		if len(lines) < 6 {
+ 			return []TimesStat{}, common.ErrNotImplementedError
+ 		}
+@@ -105,14 +105,15 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 
+ 	ret := InfoStat{}
+ 	for _, line := range strings.Split(string(out), "\n") {
+-		if strings.HasPrefix(line, "Number Of Processors:") {
++		switch {
++		case strings.HasPrefix(line, "Number Of Processors:"):
+ 			p := strings.Fields(line)
+ 			if len(p) > 3 {
+ 				if t, err := strconv.ParseUint(p[3], 10, 64); err == nil {
+ 					ret.Cores = int32(t)
+ 				}
+ 			}
+-		} else if strings.HasPrefix(line, "Processor Clock Speed:") {
++		case strings.HasPrefix(line, "Processor Clock Speed:"):
+ 			p := strings.Fields(line)
+ 			if len(p) > 4 {
+ 				if t, err := strconv.ParseFloat(p[3], 64); err == nil {
+@@ -128,13 +129,12 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 					}
+ 				}
+ 			}
+-			break
+-		} else if strings.HasPrefix(line, "System Model:") {
++		case strings.HasPrefix(line, "System Model:"):
+ 			p := strings.Split(string(line), ":")
+ 			if p != nil {
+ 				ret.VendorID = strings.TrimSpace(p[1])
+ 			}
+-		} else if strings.HasPrefix(line, "Processor Type:") {
++		case strings.HasPrefix(line, "Processor Type:"):
+ 			p := strings.Split(string(line), ":")
+ 			if p != nil {
+ 				c := strings.Split(string(p[1]), "_")
+@@ -148,7 +148,7 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 	return []InfoStat{ret}, nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(ctx context.Context, _ bool) (int, error) {
+ 	info, err := InfoWithContext(ctx)
+ 	if err == nil {
+ 		return int(info[0].Cores), nil
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_darwin.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_darwin.go
+index b3e3a668de133..3ffca8d05d37f 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_darwin.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_darwin.go
+@@ -37,10 +37,10 @@ const (
+ 
+ // mach/processor_info.h
+ const (
+-	processorCpuLoadInfo = 2
++	processorCpuLoadInfo = 2 //nolint:revive //FIXME
+ )
+ 
+-type hostCpuLoadInfoData struct {
++type hostCpuLoadInfoData struct { //nolint:revive //FIXME
+ 	cpuTicks [cpuStateMax]uint32
+ }
+ 
+@@ -59,7 +59,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
++func TimesWithContext(_ context.Context, percpu bool) ([]TimesStat, error) {
+ 	lib, err := common.NewLibrary(common.System)
+ 	if err != nil {
+ 		return nil, err
+@@ -78,7 +78,7 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	var ret []InfoStat
+ 
+ 	c := InfoStat{}
+@@ -121,7 +121,7 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 	return append(ret, c), nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, logical bool) (int, error) {
+ 	var cpuArgument string
+ 	if logical {
+ 		cpuArgument = "hw.logicalcpu"
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_dragonfly.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_dragonfly.go
+index fb9b93736537b..8232c483ccbb8 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_dragonfly.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_dragonfly.go
+@@ -51,7 +51,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
++func TimesWithContext(_ context.Context, percpu bool) ([]TimesStat, error) {
+ 	if percpu {
+ 		buf, err := unix.SysctlRaw("kern.cp_times")
+ 		if err != nil {
+@@ -92,7 +92,7 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	const dmesgBoot = "/var/run/dmesg.boot"
+ 
+ 	c, err := parseDmesgBoot(dmesgBoot)
+@@ -153,6 +153,6 @@ func parseDmesgBoot(fileName string) (InfoStat, error) {
+ 	return c, nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_freebsd.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_freebsd.go
+index 5d17c7e977e28..107b574f8883a 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_freebsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_freebsd.go
+@@ -52,7 +52,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
++func TimesWithContext(_ context.Context, percpu bool) ([]TimesStat, error) {
+ 	if percpu {
+ 		buf, err := unix.SysctlRaw("kern.cp_times")
+ 		if err != nil {
+@@ -93,7 +93,7 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	const dmesgBoot = "/var/run/dmesg.boot"
+ 
+ 	c, num, err := parseDmesgBoot(dmesgBoot)
+@@ -165,6 +165,6 @@ func parseDmesgBoot(fileName string) (InfoStat, int, error) {
+ 	return c, cpuNum, nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_linux.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_linux.go
+index 5f595e7b3effd..a3c60ff06c141 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_linux.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_linux.go
+@@ -157,7 +157,7 @@ func finishCPUInfo(ctx context.Context, c *InfoStat) {
+ 	}
+ 	c.Mhz = value / 1000.0 // value is in kHz
+ 	if c.Mhz > 9999 {
+-		c.Mhz = c.Mhz / 1000.0 // value in Hz
++		c.Mhz /= 1000.0 // value in Hz
+ 	}
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_netbsd.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_netbsd.go
+index 7d807dc4376b7..cc7698598fdad 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_netbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_netbsd.go
+@@ -36,7 +36,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) (ret []TimesStat, err error) {
++func TimesWithContext(_ context.Context, percpu bool) (ret []TimesStat, err error) {
+ 	if !percpu {
+ 		mib := []int32{ctlKern, kernCpTime}
+ 		buf, _, err := common.CallSyscall(mib)
+@@ -87,7 +87,7 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	var ret []InfoStat
+ 	var err error
+ 
+@@ -115,6 +115,6 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 	return append(ret, c), nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_openbsd.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_openbsd.go
+index 30d87ac68c36d..9038a4d33c476 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_openbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_openbsd.go
+@@ -54,7 +54,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) (ret []TimesStat, err error) {
++func TimesWithContext(_ context.Context, percpu bool) (ret []TimesStat, err error) {
+ 	if !percpu {
+ 		mib := []int32{ctlKern, kernCpTime}
+ 		buf, _, err := common.CallSyscall(mib)
+@@ -108,7 +108,7 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	var ret []InfoStat
+ 	var err error
+ 
+@@ -133,6 +133,6 @@ func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
+ 	return append(ret, c), nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_plan9.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_plan9.go
+index d6f63ba1ef8a6..02ad3f747c8a4 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_plan9.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_plan9.go
+@@ -17,7 +17,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
++func TimesWithContext(ctx context.Context, _ bool) ([]TimesStat, error) {
+ 	// BUG: percpu flag is not supported yet.
+ 	root := os.Getenv("HOST_ROOT")
+ 	c, err := stats.ReadCPUType(ctx, stats.WithRootDir(root))
+@@ -42,10 +42,10 @@ func Info() ([]InfoStat, error) {
+ 	return InfoWithContext(context.Background())
+ }
+ 
+-func InfoWithContext(ctx context.Context) ([]InfoStat, error) {
++func InfoWithContext(_ context.Context) ([]InfoStat, error) {
+ 	return []InfoStat{}, common.ErrNotImplementedError
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_solaris.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_solaris.go
+index 91d41a9f863f7..1911c0fc8afff 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_solaris.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_solaris.go
+@@ -81,7 +81,7 @@ func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
+ 			if err != nil {
+ 				return nil, fmt.Errorf("cannot parse iowait: %w", err)
+ 			}
+-			//not sure how this translates, don't report, add to kernel, something else?
++			// not sure how this translates, don't report, add to kernel, something else?
+ 			/*case "swap":
+ 			swap[cpuNumber], err = strconv.ParseFloat(fields[4], 64)
+ 			if err != nil {
+@@ -265,6 +265,6 @@ func parseProcessorInfo(cmdOutput string) ([]InfoStat, error) {
+ 	return result, nil
+ }
+ 
+-func CountsWithContext(ctx context.Context, logical bool) (int, error) {
++func CountsWithContext(_ context.Context, _ bool) (int, error) {
+ 	return runtime.NumCPU(), nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_windows.go b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_windows.go
+index a71df97fea759..3ca828126e6a2 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_windows.go
++++ b/vendor/github.com/shirou/gopsutil/v4/cpu/cpu_windows.go
+@@ -17,7 +17,7 @@ import (
+ 
+ var procGetNativeSystemInfo = common.Modkernel32.NewProc("GetNativeSystemInfo")
+ 
+-type win32_Processor struct {
++type win32_Processor struct { //nolint:revive //FIXME
+ 	Family                    uint16
+ 	Manufacturer              string
+ 	Name                      string
+@@ -33,7 +33,7 @@ type win32_Processor struct {
+ // https://docs.microsoft.com/en-us/windows/desktop/api/winternl/nf-winternl-ntquerysysteminformation#system_processor_performance_information
+ // additional fields documented here
+ // https://www.geoffchappell.com/studies/windows/km/ntoskrnl/api/ex/sysinfo/processor_performance.htm
+-type win32_SystemProcessorPerformanceInformation struct {
++type win32_SystemProcessorPerformanceInformation struct { //nolint:revive //FIXME
+ 	IdleTime       int64 // idle time in 100ns (this is not a filetime).
+ 	KernelTime     int64 // kernel time in 100ns.  kernel time includes idle time. (this is not a filetime).
+ 	UserTime       int64 // usertime in 100ns (this is not a filetime).
+@@ -47,10 +47,10 @@ const (
+ 
+ 	// systemProcessorPerformanceInformationClass information class to query with NTQuerySystemInformation
+ 	// https://processhacker.sourceforge.io/doc/ntexapi_8h.html#ad5d815b48e8f4da1ef2eb7a2f18a54e0
+-	win32_SystemProcessorPerformanceInformationClass = 8
++	win32_SystemProcessorPerformanceInformationClass = 8 //nolint:revive //FIXME
+ 
+ 	// size of systemProcessorPerformanceInfoSize in memory
+-	win32_SystemProcessorPerformanceInfoSize = uint32(unsafe.Sizeof(win32_SystemProcessorPerformanceInformation{}))
++	win32_SystemProcessorPerformanceInfoSize = uint32(unsafe.Sizeof(win32_SystemProcessorPerformanceInformation{})) //nolint:revive //FIXME
+ )
+ 
+ // Times returns times stat per cpu and combined for all CPUs
+@@ -58,7 +58,7 @@ func Times(percpu bool) ([]TimesStat, error) {
+ 	return TimesWithContext(context.Background(), percpu)
+ }
+ 
+-func TimesWithContext(ctx context.Context, percpu bool) ([]TimesStat, error) {
++func TimesWithContext(_ context.Context, percpu bool) ([]TimesStat, error) {
+ 	if percpu {
+ 		return perCPUTimes()
+ 	}
+diff --git a/vendor/github.com/shirou/gopsutil/v4/internal/common/common.go b/vendor/github.com/shirou/gopsutil/v4/internal/common/common.go
+index 39816031cb992..4f9b2f7b96bc6 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/internal/common/common.go
++++ b/vendor/github.com/shirou/gopsutil/v4/internal/common/common.go
+@@ -31,8 +31,9 @@ import (
+ )
+ 
+ var (
+-	Timeout    = 3 * time.Second
+-	ErrTimeout = errors.New("command timed out")
++	Timeout                = 3 * time.Second
++	ErrNotImplementedError = errors.New("not implemented yet")
++	ErrTimeout             = errors.New("command timed out")
+ )
+ 
+ type Invoker interface {
+@@ -93,12 +94,10 @@ func (i FakeInvoke) Command(name string, arg ...string) ([]byte, error) {
+ 	return []byte{}, fmt.Errorf("could not find testdata: %s", fpath)
+ }
+ 
+-func (i FakeInvoke) CommandWithContext(ctx context.Context, name string, arg ...string) ([]byte, error) {
++func (i FakeInvoke) CommandWithContext(_ context.Context, name string, arg ...string) ([]byte, error) {
+ 	return i.Command(name, arg...)
+ }
+ 
+-var ErrNotImplementedError = errors.New("not implemented yet")
+-
+ // ReadFile reads contents from a file
+ func ReadFile(filename string) (string, error) {
+ 	content, err := os.ReadFile(filename)
+diff --git a/vendor/github.com/shirou/gopsutil/v4/internal/common/common_linux.go b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_linux.go
+index 277034f372848..04ec171583091 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/internal/common/common_linux.go
++++ b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_linux.go
+@@ -196,19 +196,20 @@ func VirtualizationWithContext(ctx context.Context) (string, string, error) {
+ 	if PathExists(filename) {
+ 		contents, err := ReadLines(filename)
+ 		if err == nil {
+-			if StringsContains(contents, "kvm") {
++			switch {
++			case StringsContains(contents, "kvm"):
+ 				system = "kvm"
+ 				role = "host"
+-			} else if StringsContains(contents, "hv_util") {
++			case StringsContains(contents, "hv_util"):
+ 				system = "hyperv"
+ 				role = "guest"
+-			} else if StringsContains(contents, "vboxdrv") {
++			case StringsContains(contents, "vboxdrv"):
+ 				system = "vbox"
+ 				role = "host"
+-			} else if StringsContains(contents, "vboxguest") {
++			case StringsContains(contents, "vboxguest"):
+ 				system = "vbox"
+ 				role = "guest"
+-			} else if StringsContains(contents, "vmware") {
++			case StringsContains(contents, "vmware"):
+ 				system = "vmware"
+ 				role = "guest"
+ 			}
+@@ -273,16 +274,17 @@ func VirtualizationWithContext(ctx context.Context) (string, string, error) {
+ 	if PathExists(filepath.Join(filename, "self", "cgroup")) {
+ 		contents, err := ReadLines(filepath.Join(filename, "self", "cgroup"))
+ 		if err == nil {
+-			if StringsContains(contents, "lxc") {
++			switch {
++			case StringsContains(contents, "lxc"):
+ 				system = "lxc"
+ 				role = "guest"
+-			} else if StringsContains(contents, "docker") {
++			case StringsContains(contents, "docker"):
+ 				system = "docker"
+ 				role = "guest"
+-			} else if StringsContains(contents, "machine-rkt") {
++			case StringsContains(contents, "machine-rkt"):
+ 				system = "rkt"
+ 				role = "guest"
+-			} else if PathExists("/usr/bin/lxc-version") {
++			case PathExists("/usr/bin/lxc-version"):
+ 				system = "lxc"
+ 				role = "host"
+ 			}
+diff --git a/vendor/github.com/shirou/gopsutil/v4/internal/common/common_windows.go b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_windows.go
+index 09ecf59827f2e..f3ec5a9864726 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/internal/common/common_windows.go
++++ b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_windows.go
+@@ -17,19 +17,19 @@ import (
+ )
+ 
+ // for double values
+-type PDH_FMT_COUNTERVALUE_DOUBLE struct {
++type PDH_FMT_COUNTERVALUE_DOUBLE struct { //nolint:revive //FIXME
+ 	CStatus     uint32
+ 	DoubleValue float64
+ }
+ 
+ // for 64 bit integer values
+-type PDH_FMT_COUNTERVALUE_LARGE struct {
++type PDH_FMT_COUNTERVALUE_LARGE struct { //nolint:revive //FIXME
+ 	CStatus    uint32
+ 	LargeValue int64
+ }
+ 
+ // for long values
+-type PDH_FMT_COUNTERVALUE_LONG struct {
++type PDH_FMT_COUNTERVALUE_LONG struct { //nolint:revive //FIXME
+ 	CStatus   uint32
+ 	LongValue int32
+ 	padding   [4]byte
+@@ -233,7 +233,7 @@ func ConvertDOSPath(p string) string {
+ 		ret, _, _ := procQueryDosDeviceW.Call(uintptr(unsafe.Pointer(syscall.StringToUTF16Ptr(szDeviceName))),
+ 			uintptr(unsafe.Pointer(&szTarget[0])),
+ 			uintptr(len(szTarget)))
+-		if ret != 0 && windows.UTF16ToString(szTarget[:]) == rawDrive {
++		if ret != 0 && windows.UTF16ToString(szTarget) == rawDrive {
+ 			return filepath.Join(szDeviceName, p[len(rawDrive):])
+ 		}
+ 	}
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_darwin.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_darwin.go
+index a4c15f6915d97..7d96a3bb09877 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_darwin.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_darwin.go
+@@ -35,7 +35,7 @@ func SwapMemory() (*SwapMemoryStat, error) {
+ 	return SwapMemoryWithContext(context.Background())
+ }
+ 
+-func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
++func SwapMemoryWithContext(_ context.Context) (*SwapMemoryStat, error) {
+ 	// https://github.com/yanllearnn/go-osstat/blob/ae8a279d26f52ec946a03698c7f50a26cfb427e3/memory/memory_darwin.go
+ 	var ret *SwapMemoryStat
+ 
+@@ -67,7 +67,7 @@ func SwapDevices() ([]*SwapDevice, error) {
+ 	return SwapDevicesWithContext(context.Background())
+ }
+ 
+-func SwapDevicesWithContext(ctx context.Context) ([]*SwapDevice, error) {
++func SwapDevicesWithContext(_ context.Context) ([]*SwapDevice, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -84,7 +84,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	machLib, err := common.NewLibrary(common.System)
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_fallback.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_fallback.go
+index ba882c8bee935..74283a2b5c6ce 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_fallback.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_fallback.go
+@@ -13,7 +13,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -21,7 +21,7 @@ func SwapMemory() (*SwapMemoryStat, error) {
+ 	return SwapMemoryWithContext(context.Background())
+ }
+ 
+-func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
++func SwapMemoryWithContext(_ context.Context) (*SwapMemoryStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -29,6 +29,6 @@ func SwapDevices() ([]*SwapDevice, error) {
+ 	return SwapDevicesWithContext(context.Background())
+ }
+ 
+-func SwapDevicesWithContext(ctx context.Context) ([]*SwapDevice, error) {
++func SwapDevicesWithContext(_ context.Context) ([]*SwapDevice, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_freebsd.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_freebsd.go
+index a6deddebdd832..dbe6d91999cd1 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_freebsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_freebsd.go
+@@ -17,7 +17,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	pageSize, err := common.SysctlUint("vm.stats.vm.v_page_size")
+ 	if err != nil {
+ 		return nil, err
+@@ -110,7 +110,7 @@ type xswdev11 struct {
+ 	Used    int32  // Used is the number of blocks used
+ }
+ 
+-func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
++func SwapMemoryWithContext(_ context.Context) (*SwapMemoryStat, error) {
+ 	// FreeBSD can have multiple swap devices so we total them up
+ 	i, err := common.SysctlUint("vm.nswapdev")
+ 	if err != nil {
+@@ -139,7 +139,8 @@ func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
+ 
+ 		// first, try to parse with version 2
+ 		xsw := (*xswdev)(unsafe.Pointer(&buf[0]))
+-		if xsw.Version == XSWDEV_VERSION11 {
++		switch {
++		case xsw.Version == XSWDEV_VERSION11:
+ 			// this is version 1, so try to parse again
+ 			xsw := (*xswdev11)(unsafe.Pointer(&buf[0]))
+ 			if xsw.Version != XSWDEV_VERSION11 {
+@@ -147,9 +148,9 @@ func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
+ 			}
+ 			s.Total += uint64(xsw.NBlks)
+ 			s.Used += uint64(xsw.Used)
+-		} else if xsw.Version != XSWDEV_VERSION {
++		case xsw.Version != XSWDEV_VERSION:
+ 			return nil, errors.New("xswdev version mismatch")
+-		} else {
++		default:
+ 			s.Total += uint64(xsw.NBlks)
+ 			s.Used += uint64(xsw.Used)
+ 		}
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_linux.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_linux.go
+index 05bfdaf4e1af6..3e6e4e3e4d246 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_linux.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_linux.go
+@@ -50,7 +50,7 @@ func fillFromMeminfoWithContext(ctx context.Context) (*VirtualMemoryStat, *ExVir
+ 		}
+ 		key := strings.TrimSpace(fields[0])
+ 		value := strings.TrimSpace(fields[1])
+-		value = strings.Replace(value, " kB", "", -1)
++		value = strings.ReplaceAll(value, " kB", "")
+ 
+ 		switch key {
+ 		case "MemTotal":
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_netbsd.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_netbsd.go
+index 0a41b3e340e5f..8ef539ca32192 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_netbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_netbsd.go
+@@ -15,7 +15,7 @@ func GetPageSize() (uint64, error) {
+ 	return GetPageSizeWithContext(context.Background())
+ }
+ 
+-func GetPageSizeWithContext(ctx context.Context) (uint64, error) {
++func GetPageSizeWithContext(_ context.Context) (uint64, error) {
+ 	uvmexp, err := unix.SysctlUvmexp("vm.uvmexp2")
+ 	if err != nil {
+ 		return 0, err
+@@ -27,7 +27,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	uvmexp, err := unix.SysctlUvmexp("vm.uvmexp2")
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_openbsd.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_openbsd.go
+index ade3a12704053..680cad12b32b4 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_openbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_openbsd.go
+@@ -19,7 +19,7 @@ func GetPageSize() (uint64, error) {
+ 	return GetPageSizeWithContext(context.Background())
+ }
+ 
+-func GetPageSizeWithContext(ctx context.Context) (uint64, error) {
++func GetPageSizeWithContext(_ context.Context) (uint64, error) {
+ 	uvmexp, err := unix.SysctlUvmexp("vm.uvmexp")
+ 	if err != nil {
+ 		return 0, err
+@@ -31,7 +31,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	uvmexp, err := unix.SysctlUvmexp("vm.uvmexp")
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_plan9.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_plan9.go
+index 4f1990c204c8c..0df0745c7976d 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_plan9.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_plan9.go
+@@ -64,6 +64,6 @@ func SwapDevices() ([]*SwapDevice, error) {
+ 	return SwapDevicesWithContext(context.Background())
+ }
+ 
+-func SwapDevicesWithContext(ctx context.Context) ([]*SwapDevice, error) {
++func SwapDevicesWithContext(_ context.Context) ([]*SwapDevice, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_solaris.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_solaris.go
+index ca5af4838db66..1a391dc4bec60 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_solaris.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_solaris.go
+@@ -25,13 +25,13 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
+ 	result := &VirtualMemoryStat{}
+ 
+-	zoneName, err := zoneName() //nolint:contextcheck //FIXME
++	zoneName, err := zoneName(ctx)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 
+ 	if zoneName == "global" {
+-		capacity, err := globalZoneMemoryCapacity() //nolint:contextcheck //FIXME
++		capacity, err := globalZoneMemoryCapacity(ctx)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+@@ -44,7 +44,7 @@ func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
+ 		result.Free = freemem
+ 		result.Used = result.Total - result.Free
+ 	} else {
+-		capacity, err := nonGlobalZoneMemoryCapacity() //nolint:contextcheck //FIXME
++		capacity, err := nonGlobalZoneMemoryCapacity(ctx)
+ 		if err != nil {
+ 			return nil, err
+ 		}
+@@ -58,12 +58,11 @@ func SwapMemory() (*SwapMemoryStat, error) {
+ 	return SwapMemoryWithContext(context.Background())
+ }
+ 
+-func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
++func SwapMemoryWithContext(_ context.Context) (*SwapMemoryStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func zoneName() (string, error) {
+-	ctx := context.Background()
++func zoneName(ctx context.Context) (string, error) {
+ 	out, err := invoke.CommandWithContext(ctx, "zonename")
+ 	if err != nil {
+ 		return "", err
+@@ -74,8 +73,7 @@ func zoneName() (string, error) {
+ 
+ var globalZoneMemoryCapacityMatch = regexp.MustCompile(`[Mm]emory size: (\d+) Megabytes`)
+ 
+-func globalZoneMemoryCapacity() (uint64, error) {
+-	ctx := context.Background()
++func globalZoneMemoryCapacity(ctx context.Context) (uint64, error) {
+ 	out, err := invoke.CommandWithContext(ctx, "prtconf")
+ 	if err != nil {
+ 		return 0, err
+@@ -115,8 +113,7 @@ func globalZoneFreeMemory(ctx context.Context) (uint64, error) {
+ 
+ var kstatMatch = regexp.MustCompile(`(\S+)\s+(\S*)`)
+ 
+-func nonGlobalZoneMemoryCapacity() (uint64, error) {
+-	ctx := context.Background()
++func nonGlobalZoneMemoryCapacity(ctx context.Context) (uint64, error) {
+ 	out, err := invoke.CommandWithContext(ctx, "kstat", "-p", "-c", "zone_memory_cap", "memory_cap:*:*:physcap")
+ 	if err != nil {
+ 		return 0, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/mem/mem_windows.go b/vendor/github.com/shirou/gopsutil/v4/mem/mem_windows.go
+index d7dcef4d75da7..015c1a19c6266 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/mem/mem_windows.go
++++ b/vendor/github.com/shirou/gopsutil/v4/mem/mem_windows.go
+@@ -37,7 +37,7 @@ func VirtualMemory() (*VirtualMemoryStat, error) {
+ 	return VirtualMemoryWithContext(context.Background())
+ }
+ 
+-func VirtualMemoryWithContext(ctx context.Context) (*VirtualMemoryStat, error) {
++func VirtualMemoryWithContext(_ context.Context) (*VirtualMemoryStat, error) {
+ 	var memInfo memoryStatusEx
+ 	memInfo.cbSize = uint32(unsafe.Sizeof(memInfo))
+ 	mem, _, _ := procGlobalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&memInfo)))
+@@ -77,7 +77,7 @@ func SwapMemory() (*SwapMemoryStat, error) {
+ 	return SwapMemoryWithContext(context.Background())
+ }
+ 
+-func SwapMemoryWithContext(ctx context.Context) (*SwapMemoryStat, error) {
++func SwapMemoryWithContext(_ context.Context) (*SwapMemoryStat, error) {
+ 	// Use the performance counter to get the swap usage percentage
+ 	counter, err := common.NewWin32PerformanceCounter("swap_percentage", `\Paging File(_Total)\% Usage`)
+ 	if err != nil {
+@@ -151,7 +151,7 @@ func SwapDevices() ([]*SwapDevice, error) {
+ 	return SwapDevicesWithContext(context.Background())
+ }
+ 
+-func SwapDevicesWithContext(ctx context.Context) ([]*SwapDevice, error) {
++func SwapDevicesWithContext(_ context.Context) ([]*SwapDevice, error) {
+ 	pageSizeOnce.Do(func() {
+ 		var sysInfo systemInfo
+ 		procGetNativeSystemInfo.Call(uintptr(unsafe.Pointer(&sysInfo)))
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net.go b/vendor/github.com/shirou/gopsutil/v4/net/net.go
+index e114fab445ecc..78798c5a30434 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net.go
+@@ -207,7 +207,7 @@ func Interfaces() (InterfaceStatList, error) {
+ 	return InterfacesWithContext(context.Background())
+ }
+ 
+-func InterfacesWithContext(ctx context.Context) (InterfaceStatList, error) {
++func InterfacesWithContext(_ context.Context) (InterfaceStatList, error) {
+ 	is, err := net.Interfaces()
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_aix.go b/vendor/github.com/shirou/gopsutil/v4/net/net_aix.go
+index 9df01e3180035..a5fa8811f99b8 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_aix.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_aix.go
+@@ -15,23 +15,23 @@ import (
+ )
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
+-	return IOCounters(pernic)
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
++	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -193,7 +193,8 @@ func parseNetstatA(output string, kind string) ([]ConnectionStat, error) {
+ 			continue
+ 		}
+ 
+-		if strings.HasPrefix(fields[0], "f1") {
++		switch {
++		case strings.HasPrefix(fields[0], "f1"):
+ 			// Unix lines
+ 			if len(fields) < 2 {
+ 				// every unix connections have two lines
+@@ -202,12 +203,12 @@ func parseNetstatA(output string, kind string) ([]ConnectionStat, error) {
+ 
+ 			c, err := parseNetstatUnixLine(fields)
+ 			if err != nil {
+-				return nil, fmt.Errorf("failed to parse Unix Address (%s): %s", line, err)
++				return nil, fmt.Errorf("failed to parse Unix Address (%s): %w", line, err)
+ 			}
+ 
+ 			ret = append(ret, c)
+ 
+-		} else if strings.HasPrefix(fields[0], "tcp") || strings.HasPrefix(fields[0], "udp") {
++		case strings.HasPrefix(fields[0], "tcp") || strings.HasPrefix(fields[0], "udp"):
+ 			// Inet lines
+ 			if !hasCorrectInetProto(kind, fields[0]) {
+ 				continue
+@@ -221,11 +222,11 @@ func parseNetstatA(output string, kind string) ([]ConnectionStat, error) {
+ 
+ 			c, err := parseNetstatNetLine(line)
+ 			if err != nil {
+-				return nil, fmt.Errorf("failed to parse Inet Address (%s): %s", line, err)
++				return nil, fmt.Errorf("failed to parse Inet Address (%s): %w", line, err)
+ 			}
+ 
+ 			ret = append(ret, c)
+-		} else {
++		default:
+ 			// Header lines
+ 			continue
+ 		}
+@@ -294,6 +295,6 @@ func ConnectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, p
+ 	return connectionsPidMaxWithoutUidsWithContext(ctx, kind, pid, maxConn, true)
+ }
+ 
+-func connectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, pid int32, maxConn int, skipUids bool) ([]ConnectionStat, error) {
++func connectionsPidMaxWithoutUidsWithContext(_ context.Context, _ string, _ int32, _ int, _ bool) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_aix_cgo.go b/vendor/github.com/shirou/gopsutil/v4/net/net_aix_cgo.go
+index a45a5b75cced8..f7da4ce1399d5 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_aix_cgo.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_aix_cgo.go
+@@ -29,8 +29,8 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 		}
+ 		iocounters = append(iocounters, n)
+ 	}
+-	if pernic == false {
+-		return getIOCountersAll(iocounters)
++	if !pernic {
++		return getIOCountersAll(iocounters), nil
+ 	}
+ 	return iocounters, nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_aix_nocgo.go b/vendor/github.com/shirou/gopsutil/v4/net/net_aix_nocgo.go
+index f63a21e73bca5..834534d34c4fc 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_aix_nocgo.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_aix_nocgo.go
+@@ -5,7 +5,7 @@ package net
+ 
+ import (
+ 	"context"
+-	"fmt"
++	"errors"
+ 	"strconv"
+ 	"strings"
+ 
+@@ -19,7 +19,7 @@ func parseNetstatI(output string) ([]IOCountersStat, error) {
+ 
+ 	// Check first line is header
+ 	if len(lines) > 0 && strings.Fields(lines[0])[0] != "Name" {
+-		return nil, fmt.Errorf("not a 'netstat -i' output")
++		return nil, errors.New("not a 'netstat -i' output")
+ 	}
+ 
+ 	for _, line := range lines[1:] {
+@@ -88,8 +88,8 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	if pernic == false {
+-		return getIOCountersAll(iocounters)
++	if !pernic {
++		return getIOCountersAll(iocounters), nil
+ 	}
+ 	return iocounters, nil
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_darwin.go b/vendor/github.com/shirou/gopsutil/v4/net/net_darwin.go
+index 08266fd9040d1..5814a54841e9d 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_darwin.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_darwin.go
+@@ -163,7 +163,7 @@ func (mapi mapInterfaceNameUsage) notTruncated() []string {
+ }
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -254,18 +254,18 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return ret, nil
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
+ 	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_fallback.go b/vendor/github.com/shirou/gopsutil/v4/net/net_fallback.go
+index 7d7596a86c333..29c2a148ef5d1 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_fallback.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_fallback.go
+@@ -9,32 +9,32 @@ import (
+ 	"github.com/shirou/gopsutil/v4/internal/common"
+ )
+ 
+-func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat, error) {
++func IOCountersWithContext(_ context.Context, _ bool) ([]IOCountersStat, error) {
+ 	return []IOCountersStat{}, common.ErrNotImplementedError
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
+ 	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConnectionsWithContext(ctx context.Context, kind string) ([]ConnectionStat, error) {
++func ConnectionsWithContext(_ context.Context, _ string) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_freebsd.go b/vendor/github.com/shirou/gopsutil/v4/net/net_freebsd.go
+index 33d0f7c639b5b..a72aa00a60223 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_freebsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_freebsd.go
+@@ -12,7 +12,7 @@ import (
+ )
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -91,18 +91,18 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return ret, nil
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
+ 	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_linux.go b/vendor/github.com/shirou/gopsutil/v4/net/net_linux.go
+index 6072965cbf34b..969752625f1e9 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_linux.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_linux.go
+@@ -27,16 +27,16 @@ const ( // Conntrack Column numbers
+ 	ctINVALID
+ 	ctIGNORE
+ 	ctDELETE
+-	ctDELETE_LIST
++	ctDELETE_LIST //nolint:revive //FIXME
+ 	ctINSERT
+-	ctINSERT_FAILED
++	ctINSERT_FAILED //nolint:revive //FIXME
+ 	ctDROP
+-	ctEARLY_DROP
+-	ctICMP_ERROR
+-	CT_EXPEctNEW
+-	ctEXPECT_CREATE
+-	CT_EXPEctDELETE
+-	ctSEARCH_RESTART
++	ctEARLY_DROP     //nolint:revive //FIXME
++	ctICMP_ERROR     //nolint:revive //FIXME
++	CT_EXPEctNEW     //nolint:revive //FIXME
++	ctEXPECT_CREATE  //nolint:revive //FIXME
++	CT_EXPEctDELETE  //nolint:revive //FIXME
++	ctSEARCH_RESTART //nolint:revive //FIXME
+ )
+ 
+ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat, error) {
+@@ -44,7 +44,7 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return IOCountersByFileWithContext(ctx, pernic, filename)
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
++func IOCountersByFileWithContext(_ context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
+ 	lines, err := common.ReadLines(filename)
+ 	if err != nil {
+ 		return nil, err
+@@ -571,8 +571,7 @@ func (p *process) fillFromStatus(ctx context.Context) error {
+ 			continue
+ 		}
+ 		value := tabParts[1]
+-		switch strings.TrimRight(tabParts[0], ":") {
+-		case "Uid":
++		if strings.TrimRight(tabParts[0], ":") == "Uid" {
+ 			p.uids = make([]int32, 0, 4)
+ 			for _, i := range strings.Split(value, "\t") {
+ 				v, err := strconv.ParseInt(i, 10, 32)
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_openbsd.go b/vendor/github.com/shirou/gopsutil/v4/net/net_openbsd.go
+index ed9c506d15bc3..41f0f46c43e05 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_openbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_openbsd.go
+@@ -107,7 +107,7 @@ func ParseNetstat(output string, mode string,
+ }
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -157,19 +157,19 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return ret, nil
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
+-	return IOCounters(pernic) //nolint:contextcheck //FIXME
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
++	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -310,15 +310,15 @@ func ConnectionsWithContext(ctx context.Context, kind string) ([]ConnectionStat,
+ 	return ret, nil
+ }
+ 
+-func ConnectionsPidWithContext(ctx context.Context, kind string, pid int32) ([]ConnectionStat, error) {
++func ConnectionsPidWithContext(_ context.Context, _ string, _ int32) ([]ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConnectionsMaxWithContext(ctx context.Context, kind string, maxConn int) ([]ConnectionStat, error) {
++func ConnectionsMaxWithContext(_ context.Context, _ string, _ int) ([]ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConnectionsPidMaxWithContext(ctx context.Context, kind string, pid int32, maxConn int) ([]ConnectionStat, error) {
++func ConnectionsPidMaxWithContext(_ context.Context, _ string, _ int32, _ int) ([]ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -338,6 +338,6 @@ func ConnectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, p
+ 	return connectionsPidMaxWithoutUidsWithContext(ctx, kind, pid, maxConn)
+ }
+ 
+-func connectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, pid int32, maxConn int) ([]ConnectionStat, error) {
++func connectionsPidMaxWithoutUidsWithContext(_ context.Context, _ string, _ int32, _ int) ([]ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_solaris.go b/vendor/github.com/shirou/gopsutil/v4/net/net_solaris.go
+index e44979d722c82..df067806c3c8d 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_solaris.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_solaris.go
+@@ -111,28 +111,28 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return ret, nil
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
+ 	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConnectionsWithContext(ctx context.Context, kind string) ([]ConnectionStat, error) {
++func ConnectionsWithContext(_ context.Context, _ string) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_unix.go b/vendor/github.com/shirou/gopsutil/v4/net/net_unix.go
+index 6eb7e2fc52102..ae7e9d81a5f43 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_unix.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_unix.go
+@@ -18,7 +18,7 @@ func ConnectionsWithContext(ctx context.Context, kind string) ([]ConnectionStat,
+ 	return ConnectionsPidWithContext(ctx, kind, 0)
+ }
+ 
+-func ConnectionsMaxWithContext(ctx context.Context, kind string, maxConn int) ([]ConnectionStat, error) {
++func ConnectionsMaxWithContext(_ context.Context, _ string, _ int) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+ 
+@@ -163,7 +163,7 @@ func parseNetAddr(line string) (laddr Addr, raddr Addr, err error) {
+ 	return laddr, raddr, err
+ }
+ 
+-func ConnectionsPidMaxWithContext(ctx context.Context, kind string, pid int32, maxConn int) ([]ConnectionStat, error) {
++func ConnectionsPidMaxWithContext(_ context.Context, _ string, _ int32, _ int) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+ 
+@@ -183,6 +183,6 @@ func ConnectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, p
+ 	return connectionsPidMaxWithoutUidsWithContext(ctx, kind, pid, maxConn)
+ }
+ 
+-func connectionsPidMaxWithoutUidsWithContext(ctx context.Context, kind string, pid int32, maxConn int) ([]ConnectionStat, error) {
++func connectionsPidMaxWithoutUidsWithContext(_ context.Context, _ string, _ int32, _ int) ([]ConnectionStat, error) {
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/net/net_windows.go b/vendor/github.com/shirou/gopsutil/v4/net/net_windows.go
+index d1029cfdd8543..9622896999fe9 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/net/net_windows.go
++++ b/vendor/github.com/shirou/gopsutil/v4/net/net_windows.go
+@@ -96,7 +96,7 @@ const (
+ type mibIfRow2 struct {
+ 	InterfaceLuid               uint64
+ 	InterfaceIndex              uint32
+-	InterfaceGuid               guid
++	InterfaceGuid               guid //nolint:revive //FIXME
+ 	Alias                       [maxStringSize + 1]uint16
+ 	Description                 [maxStringSize + 1]uint16
+ 	PhysicalAddressLength       uint32
+@@ -113,7 +113,7 @@ type mibIfRow2 struct {
+ 	OperStatus                  uint32
+ 	AdminStatus                 uint32
+ 	MediaConnectState           uint32
+-	NetworkGuid                 guid
++	NetworkGuid                 guid //nolint:revive //FIXME
+ 	ConnectionType              uint32
+ 	padding1                    [pad0for64_4for32]byte
+ 	TransmitLinkSpeed           uint64
+@@ -138,7 +138,7 @@ type mibIfRow2 struct {
+ 	OutQLen                     uint64
+ }
+ 
+-func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat, error) {
++func IOCountersWithContext(_ context.Context, pernic bool) ([]IOCountersStat, error) {
+ 	ifs, err := net.Interfaces()
+ 	if err != nil {
+ 		return nil, err
+@@ -198,15 +198,15 @@ func IOCountersWithContext(ctx context.Context, pernic bool) ([]IOCountersStat,
+ 	return counters, nil
+ }
+ 
+-func IOCountersByFileWithContext(ctx context.Context, pernic bool, filename string) ([]IOCountersStat, error) {
+-	return IOCounters(pernic) //nolint:contextcheck //FIXME
++func IOCountersByFileWithContext(ctx context.Context, pernic bool, _ string) ([]IOCountersStat, error) {
++	return IOCountersWithContext(ctx, pernic)
+ }
+ 
+ func ConnectionsWithContext(ctx context.Context, kind string) ([]ConnectionStat, error) {
+ 	return ConnectionsPidWithContext(ctx, kind, 0)
+ }
+ 
+-func ConnectionsPidWithContext(ctx context.Context, kind string, pid int32) ([]ConnectionStat, error) {
++func ConnectionsPidWithContext(_ context.Context, kind string, pid int32) ([]ConnectionStat, error) {
+ 	tmap, ok := netConnectionKindMap[kind]
+ 	if !ok {
+ 		return nil, fmt.Errorf("invalid kind, %s", kind)
+@@ -258,7 +258,7 @@ func getNetStatWithKind(kindType netConnectionKindType) ([]ConnectionStat, error
+ }
+ 
+ // Deprecated: use process.PidsWithContext instead
+-func PidsWithContext(ctx context.Context) ([]int32, error) {
++func PidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -290,15 +290,15 @@ func connectionsPidMaxWithoutUidsWithContext(_ context.Context, _ string, _ int3
+ 	return []ConnectionStat{}, common.ErrNotImplementedError
+ }
+ 
+-func FilterCountersWithContext(ctx context.Context) ([]FilterStat, error) {
++func FilterCountersWithContext(_ context.Context) ([]FilterStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ConntrackStatsWithContext(ctx context.Context, percpu bool) ([]ConntrackStat, error) {
++func ConntrackStatsWithContext(_ context.Context, _ bool) ([]ConntrackStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProtoCountersWithContext(ctx context.Context, protocols []string) ([]ProtoCountersStat, error) {
++func ProtoCountersWithContext(_ context.Context, _ []string) ([]ProtoCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -383,7 +383,7 @@ func getTCPConnections(family uint32) ([]ConnectionStat, error) {
+ 			}
+ 		}
+ 
+-		err := getExtendedTcpTable(p,
++		err := getExtendedTCPTable(p,
+ 			&size,
+ 			true,
+ 			family,
+@@ -464,7 +464,7 @@ func getUDPConnections(family uint32) ([]ConnectionStat, error) {
+ 			}
+ 		}
+ 
+-		err := getExtendedUdpTable(
++		err := getExtendedUDPTable(
+ 			p,
+ 			&size,
+ 			true,
+@@ -528,16 +528,16 @@ var tcpStatuses = map[mibTCPState]string{
+ 	12: "DELETE",
+ }
+ 
+-func getExtendedTcpTable(pTcpTable uintptr, pdwSize *uint32, bOrder bool, ulAf uint32, tableClass tcpTableClass, reserved uint32) (errcode error) {
+-	r1, _, _ := syscall.Syscall6(procGetExtendedTCPTable.Addr(), 6, pTcpTable, uintptr(unsafe.Pointer(pdwSize)), getUintptrFromBool(bOrder), uintptr(ulAf), uintptr(tableClass), uintptr(reserved))
++func getExtendedTCPTable(pTCPTable uintptr, pdwSize *uint32, bOrder bool, ulAf uint32, tableClass tcpTableClass, reserved uint32) (errcode error) {
++	r1, _, _ := syscall.Syscall6(procGetExtendedTCPTable.Addr(), 6, pTCPTable, uintptr(unsafe.Pointer(pdwSize)), getUintptrFromBool(bOrder), uintptr(ulAf), uintptr(tableClass), uintptr(reserved))
+ 	if r1 != 0 {
+ 		errcode = syscall.Errno(r1)
+ 	}
+ 	return
+ }
+ 
+-func getExtendedUdpTable(pUdpTable uintptr, pdwSize *uint32, bOrder bool, ulAf uint32, tableClass udpTableClass, reserved uint32) (errcode error) {
+-	r1, _, _ := syscall.Syscall6(procGetExtendedUDPTable.Addr(), 6, pUdpTable, uintptr(unsafe.Pointer(pdwSize)), getUintptrFromBool(bOrder), uintptr(ulAf), uintptr(tableClass), uintptr(reserved))
++func getExtendedUDPTable(pUDPTable uintptr, pdwSize *uint32, bOrder bool, ulAf uint32, tableClass udpTableClass, reserved uint32) (errcode error) {
++	r1, _, _ := syscall.Syscall6(procGetExtendedUDPTable.Addr(), 6, pUDPTable, uintptr(unsafe.Pointer(pdwSize)), getUintptrFromBool(bOrder), uintptr(ulAf), uintptr(tableClass), uintptr(reserved))
+ 	if r1 != 0 {
+ 		errcode = syscall.Errno(r1)
+ 	}
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process.go b/vendor/github.com/shirou/gopsutil/v4/process/process.go
+index ce08e889bf96b..0bd4d9e1a1026 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process.go
+@@ -269,13 +269,11 @@ func (p *Process) PercentWithContext(ctx context.Context, interval time.Duration
+ 		if err != nil {
+ 			return 0, err
+ 		}
+-	} else {
+-		if p.lastCPUTimes == nil {
+-			// invoked first time
+-			p.lastCPUTimes = cpuTimes
+-			p.lastCPUTime = now
+-			return 0, nil
+-		}
++	} else if p.lastCPUTimes == nil {
++		// invoked first time
++		p.lastCPUTimes = cpuTimes
++		p.lastCPUTime = now
++		return 0, nil
+ 	}
+ 
+ 	numcpu := runtime.NumCPU()
+@@ -326,12 +324,12 @@ func calculatePercent(t1, t2 *cpu.TimesStat, delta float64, numcpu int) float64
+ 		return 0
+ 	}
+ 	// https://github.com/giampaolo/psutil/blob/c034e6692cf736b5e87d14418a8153bb03f6cf42/psutil/__init__.py#L1064
+-	delta_proc := (t2.User - t1.User) + (t2.System - t1.System)
+-	if delta_proc <= 0 {
++	deltaProc := (t2.User - t1.User) + (t2.System - t1.System)
++	if deltaProc <= 0 {
+ 		return 0
+ 	}
+-	overall_percent := ((delta_proc / delta) * 100) * float64(numcpu)
+-	return overall_percent
++	overallPercent := ((deltaProc / delta) * 100) * float64(numcpu)
++	return overallPercent
+ }
+ 
+ // MemoryPercent returns how many percent of the total RAM this process uses
+@@ -361,7 +359,7 @@ func (p *Process) CPUPercent() (float64, error) {
+ }
+ 
+ func (p *Process) CPUPercentWithContext(ctx context.Context) (float64, error) {
+-	crt_time, err := p.createTimeWithContext(ctx)
++	createTime, err := p.createTimeWithContext(ctx)
+ 	if err != nil {
+ 		return 0, err
+ 	}
+@@ -371,7 +369,7 @@ func (p *Process) CPUPercentWithContext(ctx context.Context) (float64, error) {
+ 		return 0, err
+ 	}
+ 
+-	created := time.Unix(0, crt_time*int64(time.Millisecond))
++	created := time.Unix(0, createTime*int64(time.Millisecond))
+ 	totalTime := time.Since(created).Seconds()
+ 	if totalTime <= 0 {
+ 		return 0, nil
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_bsd.go b/vendor/github.com/shirou/gopsutil/v4/process/process_bsd.go
+index dcc056101a0a4..1a58c3eca30c6 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_bsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_bsd.go
+@@ -16,55 +16,55 @@ type MemoryInfoExStat struct{}
+ 
+ type MemoryMapsStat struct{}
+ 
+-func (p *Process) TgidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) TgidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitWithContext(ctx context.Context) ([]RlimitStat, error) {
++func (p *Process) RlimitWithContext(_ context.Context) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitUsageWithContext(ctx context.Context, gatherUsed bool) ([]RlimitStat, error) {
++func (p *Process) RlimitUsageWithContext(_ context.Context, _ bool) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumCtxSwitchesWithContext(ctx context.Context) (*NumCtxSwitchesStat, error) {
++func (p *Process) NumCtxSwitchesWithContext(_ context.Context) (*NumCtxSwitchesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumFDsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoExWithContext(ctx context.Context) (*MemoryInfoExStat, error) {
++func (p *Process) MemoryInfoExWithContext(_ context.Context) (*MemoryInfoExStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PageFaultsWithContext(ctx context.Context) (*PageFaultsStat, error) {
++func (p *Process) PageFaultsWithContext(_ context.Context) (*PageFaultsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) OpenFilesWithContext(ctx context.Context) ([]OpenFilesStat, error) {
++func (p *Process) OpenFilesWithContext(_ context.Context) ([]OpenFilesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryMapsWithContext(ctx context.Context, grouped bool) (*[]MemoryMapsStat, error) {
++func (p *Process) MemoryMapsWithContext(_ context.Context, _ bool) (*[]MemoryMapsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ThreadsWithContext(ctx context.Context) (map[int32]*cpu.TimesStat, error) {
++func (p *Process) ThreadsWithContext(_ context.Context) (map[int32]*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) EnvironWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) EnvironWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_darwin.go b/vendor/github.com/shirou/gopsutil/v4/process/process_darwin.go
+index 2c14f2e09fe39..5afafd8d004ca 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_darwin.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_darwin.go
+@@ -33,11 +33,11 @@ const (
+ 	KernProcPathname = 12 // path to executable
+ )
+ 
+-type _Ctype_struct___0 struct {
++type _Ctype_struct___0 struct { //nolint:revive //FIXME
+ 	Pad uint64
+ }
+ 
+-func pidsWithContext(ctx context.Context) ([]int32, error) {
++func pidsWithContext(_ context.Context) ([]int32, error) {
+ 	var ret []int32
+ 
+ 	kprocs, err := unix.SysctlKinfoProcSlice("kern.proc.all")
+@@ -52,7 +52,7 @@ func pidsWithContext(ctx context.Context) ([]int32, error) {
+ 	return ret, nil
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -85,7 +85,7 @@ func (p *Process) NameWithContext(ctx context.Context) (string, error) {
+ 	return name, nil
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -113,7 +113,7 @@ func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
+ 	return strings.IndexByte(string(out), '+') != -1, nil
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -125,7 +125,7 @@ func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return []uint32{userEffectiveUID}, nil
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -137,7 +137,7 @@ func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return gids, nil
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ 	// k, err := p.getKProc()
+ 	// if err != nil {
+@@ -152,7 +152,7 @@ func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
+ 	// return groups, nil
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ 	/*
+ 		k, err := p.getKProc()
+@@ -170,7 +170,7 @@ func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
+ 	*/
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -178,7 +178,7 @@ func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
+ 	return int32(k.Proc.P_nice), nil
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -240,11 +240,12 @@ func (p *Process) getKProc() (*unix.KinfoProc, error) {
+ // If passed arg pid is 0, get information from all process.
+ func callPsWithContext(ctx context.Context, arg string, pid int32, threadOption bool, nameOption bool) ([][]string, error) {
+ 	var cmd []string
+-	if pid == 0 { // will get from all processes.
++	switch {
++	case pid == 0: // will get from all processes.
+ 		cmd = []string{"-ax", "-o", arg}
+-	} else if threadOption {
++	case threadOption:
+ 		cmd = []string{"-x", "-o", arg, "-M", "-p", strconv.Itoa(int(pid))}
+-	} else {
++	default:
+ 		cmd = []string{"-x", "-o", arg, "-p", strconv.Itoa(int(pid))}
+ 	}
+ 	if nameOption {
+@@ -304,7 +305,7 @@ func getTimeScaleToNanoSeconds() float64 {
+ 	return float64(timeBaseInfo.Numer) / float64(timeBaseInfo.Denom)
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	lib, err := registerFuncs()
+ 	if err != nil {
+ 		return "", err
+@@ -333,7 +334,7 @@ type vnodePathInfo struct {
+ // EUID can access.  Otherwise "operation not permitted" will be returned as the
+ // error.
+ // Note: This might also work for other *BSD OSs.
+-func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
++func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	lib, err := registerFuncs()
+ 	if err != nil {
+ 		return "", err
+@@ -394,7 +395,7 @@ func (p *Process) cmdlineSlice() ([]string, error) {
+ 	// are the arguments. Everything else in the slice is then the environment
+ 	// of the process.
+ 	for _, arg := range args[1:] {
+-		argStr = string(arg[:])
++		argStr = string(arg)
+ 		if len(argStr) > 0 {
+ 			if nargs > 0 {
+ 				argSlice = append(argSlice, argStr)
+@@ -430,7 +431,7 @@ func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
+ 	return strings.Join(r, " "), err
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	lib, err := registerFuncs()
+ 	if err != nil {
+ 		return 0, err
+@@ -443,7 +444,7 @@ func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
+ 	return int32(ti.Threadnum), nil
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	lib, err := registerFuncs()
+ 	if err != nil {
+ 		return nil, err
+@@ -462,7 +463,7 @@ func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error)
+ 	return ret, nil
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	lib, err := registerFuncs()
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_fallback.go b/vendor/github.com/shirou/gopsutil/v4/process/process_fallback.go
+index e5410ea049c58..b0142973481b6 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_fallback.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_fallback.go
+@@ -30,174 +30,174 @@ type MemoryMapsStat struct {
+ 
+ type MemoryInfoExStat struct{}
+ 
+-func pidsWithContext(ctx context.Context) ([]int32, error) {
++func pidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProcessesWithContext(ctx context.Context) ([]*Process, error) {
++func ProcessesWithContext(_ context.Context) ([]*Process, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func PidExistsWithContext(ctx context.Context, pid int32) (bool, error) {
++func PidExistsWithContext(_ context.Context, _ int32) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NameWithContext(ctx context.Context) (string, error) {
++func (p *Process) NameWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TgidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) TgidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
++func (p *Process) CmdlineWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) CmdlineSliceWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
++func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	return []string{""}, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
++func (p *Process) ForegroundWithContext(_ context.Context) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitWithContext(ctx context.Context) ([]RlimitStat, error) {
++func (p *Process) RlimitWithContext(_ context.Context) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitUsageWithContext(ctx context.Context, gatherUsed bool) ([]RlimitStat, error) {
++func (p *Process) RlimitUsageWithContext(_ context.Context, _ bool) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumCtxSwitchesWithContext(ctx context.Context) (*NumCtxSwitchesStat, error) {
++func (p *Process) NumCtxSwitchesWithContext(_ context.Context) (*NumCtxSwitchesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumFDsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ThreadsWithContext(ctx context.Context) (map[int32]*cpu.TimesStat, error) {
++func (p *Process) ThreadsWithContext(_ context.Context) (map[int32]*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoExWithContext(ctx context.Context) (*MemoryInfoExStat, error) {
++func (p *Process) MemoryInfoExWithContext(_ context.Context) (*MemoryInfoExStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PageFaultsWithContext(ctx context.Context) (*PageFaultsStat, error) {
++func (p *Process) PageFaultsWithContext(_ context.Context) (*PageFaultsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ChildrenWithContext(ctx context.Context) ([]*Process, error) {
++func (p *Process) ChildrenWithContext(_ context.Context) ([]*Process, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) OpenFilesWithContext(ctx context.Context) ([]OpenFilesStat, error) {
++func (p *Process) OpenFilesWithContext(_ context.Context) ([]OpenFilesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsWithContext(ctx context.Context) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsWithContext(_ context.Context) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsMaxWithContext(ctx context.Context, maxConn int) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsMaxWithContext(_ context.Context, _ int) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryMapsWithContext(ctx context.Context, grouped bool) (*[]MemoryMapsStat, error) {
++func (p *Process) MemoryMapsWithContext(_ context.Context, _ bool) (*[]MemoryMapsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SendSignalWithContext(ctx context.Context, sig Signal) error {
++func (p *Process) SendSignalWithContext(_ context.Context, _ Signal) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SuspendWithContext(ctx context.Context) error {
++func (p *Process) SuspendWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ResumeWithContext(ctx context.Context) error {
++func (p *Process) ResumeWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminateWithContext(ctx context.Context) error {
++func (p *Process) TerminateWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) KillWithContext(ctx context.Context) error {
++func (p *Process) KillWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UsernameWithContext(ctx context.Context) (string, error) {
++func (p *Process) UsernameWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) EnvironWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) EnvironWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_freebsd.go b/vendor/github.com/shirou/gopsutil/v4/process/process_freebsd.go
+index a67ac0ef0c0a1..6df31421c3a8b 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_freebsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_freebsd.go
+@@ -34,7 +34,7 @@ func pidsWithContext(ctx context.Context) ([]int32, error) {
+ 	return ret, nil
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -66,7 +66,7 @@ func (p *Process) NameWithContext(ctx context.Context) (string, error) {
+ 	return name, nil
+ }
+ 
+-func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
++func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	mib := []int32{CTLKern, KernProc, KernProcCwd, p.Pid}
+ 	buf, length, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -87,7 +87,7 @@ func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
+ 	return cwd, nil
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	mib := []int32{CTLKern, KernProc, KernProcPathname, p.Pid}
+ 	buf, _, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -97,7 +97,7 @@ func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
+ 	return strings.Trim(string(buf), "\x00"), nil
+ }
+ 
+-func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
++func (p *Process) CmdlineWithContext(_ context.Context) (string, error) {
+ 	mib := []int32{CTLKern, KernProc, KernProcArgs, p.Pid}
+ 	buf, _, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -110,7 +110,7 @@ func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
+ 	return strings.Join(ret, " "), nil
+ }
+ 
+-func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) CmdlineSliceWithContext(_ context.Context) ([]string, error) {
+ 	mib := []int32{CTLKern, KernProc, KernProcArgs, p.Pid}
+ 	buf, _, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -131,7 +131,7 @@ func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error)
+ 	return strParts, nil
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -139,7 +139,7 @@ func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
+ 	return int64(k.Start.Sec)*1000 + int64(k.Start.Usec)/1000, nil
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return []string{""}, err
+@@ -175,7 +175,7 @@ func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
+ 	return strings.IndexByte(string(out), '+') != -1, nil
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -188,7 +188,7 @@ func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return uids, nil
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -200,7 +200,7 @@ func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return gids, nil
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -214,7 +214,7 @@ func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return groups, nil
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return "", err
+@@ -230,7 +230,7 @@ func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
+ 	return termmap[ttyNr], nil
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -238,7 +238,7 @@ func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
+ 	return int32(k.Nice), nil
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -249,7 +249,7 @@ func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, e
+ 	}, nil
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -258,7 +258,7 @@ func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
+ 	return k.Numthreads, nil
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -270,7 +270,7 @@ func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error)
+ 	}, nil
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_linux.go b/vendor/github.com/shirou/gopsutil/v4/process/process_linux.go
+index 68a8c88c4a904..bf96fd38646ef 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_linux.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_linux.go
+@@ -194,7 +194,7 @@ func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
+ 	return nice, nil
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+@@ -310,7 +310,7 @@ func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error)
+ 	return cpuTimes, nil
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_openbsd.go b/vendor/github.com/shirou/gopsutil/v4/process/process_openbsd.go
+index 381b143700d97..5a6d361dbf4ae 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_openbsd.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_openbsd.go
+@@ -37,7 +37,7 @@ func pidsWithContext(ctx context.Context) ([]int32, error) {
+ 	return ret, nil
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -69,7 +69,7 @@ func (p *Process) NameWithContext(ctx context.Context) (string, error) {
+ 	return name, nil
+ }
+ 
+-func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
++func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	mib := []int32{CTLKern, KernProcCwd, p.Pid}
+ 	buf, _, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -78,11 +78,11 @@ func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
+ 	return common.ByteToString(buf), nil
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) CmdlineSliceWithContext(_ context.Context) ([]string, error) {
+ 	mib := []int32{CTLKern, KernProcArgs, p.Pid, KernProcArgv}
+ 	buf, _, err := common.CallSyscall(mib)
+ 	if err != nil {
+@@ -142,11 +142,11 @@ func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
+ 	return strings.Join(argv, " "), nil
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return []string{""}, err
+@@ -178,7 +178,7 @@ func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
+ 	return strings.IndexByte(string(out), '+') != -1, nil
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -191,7 +191,7 @@ func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return uids, nil
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -203,7 +203,7 @@ func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return gids, nil
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -217,7 +217,7 @@ func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
+ 	return groups, nil
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return "", err
+@@ -233,7 +233,7 @@ func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
+ 	return termmap[ttyNr], nil
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return 0, err
+@@ -241,7 +241,7 @@ func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
+ 	return int32(k.Nice), nil
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -252,12 +252,12 @@ func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, e
+ 	}, nil
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	/* not supported, just return 1 */
+ 	return 1, nil
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	k, err := p.getKProc()
+ 	if err != nil {
+ 		return nil, err
+@@ -305,11 +305,11 @@ func (p *Process) ChildrenWithContext(ctx context.Context) ([]*Process, error) {
+ 	return ret, nil
+ }
+ 
+-func (p *Process) ConnectionsWithContext(ctx context.Context) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsWithContext(_ context.Context) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsMaxWithContext(ctx context.Context, maxConn int) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsMaxWithContext(_ context.Context, _ int) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_plan9.go b/vendor/github.com/shirou/gopsutil/v4/process/process_plan9.go
+index c82e54a75bccc..7f687718236b8 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_plan9.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_plan9.go
+@@ -30,174 +30,174 @@ type MemoryMapsStat struct {
+ 
+ type MemoryInfoExStat struct{}
+ 
+-func pidsWithContext(ctx context.Context) ([]int32, error) {
++func pidsWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func ProcessesWithContext(ctx context.Context) ([]*Process, error) {
++func ProcessesWithContext(_ context.Context) ([]*Process, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func PidExistsWithContext(ctx context.Context, pid int32) (bool, error) {
++func PidExistsWithContext(_ context.Context, _ int32) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NameWithContext(ctx context.Context) (string, error) {
++func (p *Process) NameWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TgidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) TgidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CmdlineWithContext(ctx context.Context) (string, error) {
++func (p *Process) CmdlineWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) CmdlineSliceWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
++func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	return []string{""}, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
++func (p *Process) ForegroundWithContext(_ context.Context) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitWithContext(ctx context.Context) ([]RlimitStat, error) {
++func (p *Process) RlimitWithContext(_ context.Context) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitUsageWithContext(ctx context.Context, gatherUsed bool) ([]RlimitStat, error) {
++func (p *Process) RlimitUsageWithContext(_ context.Context, _ bool) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumCtxSwitchesWithContext(ctx context.Context) (*NumCtxSwitchesStat, error) {
++func (p *Process) NumCtxSwitchesWithContext(_ context.Context) (*NumCtxSwitchesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumFDsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ThreadsWithContext(ctx context.Context) (map[int32]*cpu.TimesStat, error) {
++func (p *Process) ThreadsWithContext(_ context.Context) (map[int32]*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoExWithContext(ctx context.Context) (*MemoryInfoExStat, error) {
++func (p *Process) MemoryInfoExWithContext(_ context.Context) (*MemoryInfoExStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PageFaultsWithContext(ctx context.Context) (*PageFaultsStat, error) {
++func (p *Process) PageFaultsWithContext(_ context.Context) (*PageFaultsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ChildrenWithContext(ctx context.Context) ([]*Process, error) {
++func (p *Process) ChildrenWithContext(_ context.Context) ([]*Process, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) OpenFilesWithContext(ctx context.Context) ([]OpenFilesStat, error) {
++func (p *Process) OpenFilesWithContext(_ context.Context) ([]OpenFilesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsWithContext(ctx context.Context) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsWithContext(_ context.Context) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsMaxWithContext(ctx context.Context, maxConn int) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsMaxWithContext(_ context.Context, _ int) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryMapsWithContext(ctx context.Context, grouped bool) (*[]MemoryMapsStat, error) {
++func (p *Process) MemoryMapsWithContext(_ context.Context, _ bool) (*[]MemoryMapsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SendSignalWithContext(ctx context.Context, sig Signal) error {
++func (p *Process) SendSignalWithContext(_ context.Context, _ Signal) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SuspendWithContext(ctx context.Context) error {
++func (p *Process) SuspendWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ResumeWithContext(ctx context.Context) error {
++func (p *Process) ResumeWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminateWithContext(ctx context.Context) error {
++func (p *Process) TerminateWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) KillWithContext(ctx context.Context) error {
++func (p *Process) KillWithContext(_ context.Context) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UsernameWithContext(ctx context.Context) (string, error) {
++func (p *Process) UsernameWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) EnvironWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) EnvironWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_posix.go b/vendor/github.com/shirou/gopsutil/v4/process/process_posix.go
+index 96c5e065c0864..12d5fe25552cd 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_posix.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_posix.go
+@@ -71,7 +71,7 @@ func getTerminalMap() (map[uint64]string, error) {
+ 			return nil, err
+ 		}
+ 		rdev := uint64(stat.Rdev)
+-		ret[rdev] = strings.Replace(name, "/dev", "", -1)
++		ret[rdev] = strings.ReplaceAll(name, "/dev", "")
+ 	}
+ 	return ret, nil
+ }
+@@ -140,7 +140,7 @@ func PidExistsWithContext(ctx context.Context, pid int32) (bool, error) {
+ 	return false, err
+ }
+ 
+-func (p *Process) SendSignalWithContext(ctx context.Context, sig syscall.Signal) error {
++func (p *Process) SendSignalWithContext(_ context.Context, sig syscall.Signal) error {
+ 	process, err := os.FindProcess(int(p.Pid))
+ 	if err != nil {
+ 		return err
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_solaris.go b/vendor/github.com/shirou/gopsutil/v4/process/process_solaris.go
+index 279d11ce816b4..6af5633e062c7 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_solaris.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_solaris.go
+@@ -52,15 +52,15 @@ func ProcessesWithContext(ctx context.Context) ([]*Process, error) {
+ 	return out, nil
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NameWithContext(ctx context.Context) (string, error) {
++func (p *Process) NameWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TgidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) TgidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+@@ -80,7 +80,7 @@ func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error)
+ 	return p.fillSliceFromCmdlineWithContext(ctx)
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+@@ -88,51 +88,51 @@ func (p *Process) CwdWithContext(ctx context.Context) (string, error) {
+ 	return p.fillFromPathCwdWithContext(ctx)
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	return []string{""}, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
++func (p *Process) ForegroundWithContext(_ context.Context) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitWithContext(ctx context.Context) ([]RlimitStat, error) {
++func (p *Process) RlimitWithContext(_ context.Context) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitUsageWithContext(ctx context.Context, gatherUsed bool) ([]RlimitStat, error) {
++func (p *Process) RlimitUsageWithContext(_ context.Context, _ bool) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) NumCtxSwitchesWithContext(ctx context.Context) (*NumCtxSwitchesStat, error) {
++func (p *Process) NumCtxSwitchesWithContext(_ context.Context) (*NumCtxSwitchesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+@@ -141,55 +141,55 @@ func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
+ 	return int32(len(fnames)), err
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ThreadsWithContext(ctx context.Context) (map[int32]*cpu.TimesStat, error) {
++func (p *Process) ThreadsWithContext(_ context.Context) (map[int32]*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoExWithContext(ctx context.Context) (*MemoryInfoExStat, error) {
++func (p *Process) MemoryInfoExWithContext(_ context.Context) (*MemoryInfoExStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PageFaultsWithContext(ctx context.Context) (*PageFaultsStat, error) {
++func (p *Process) PageFaultsWithContext(_ context.Context) (*PageFaultsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ChildrenWithContext(ctx context.Context) ([]*Process, error) {
++func (p *Process) ChildrenWithContext(_ context.Context) ([]*Process, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) OpenFilesWithContext(ctx context.Context) ([]OpenFilesStat, error) {
++func (p *Process) OpenFilesWithContext(_ context.Context) ([]OpenFilesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsWithContext(ctx context.Context) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsWithContext(_ context.Context) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ConnectionsMaxWithContext(ctx context.Context, maxConn int) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsMaxWithContext(_ context.Context, _ int) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryMapsWithContext(ctx context.Context, grouped bool) (*[]MemoryMapsStat, error) {
++func (p *Process) MemoryMapsWithContext(_ context.Context, _ bool) (*[]MemoryMapsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) EnvironWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) EnvironWithContext(_ context.Context) ([]string, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_windows.go b/vendor/github.com/shirou/gopsutil/v4/process/process_windows.go
+index f71cd7e090a39..c6069a58ed8bd 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_windows.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_windows.go
+@@ -241,7 +241,7 @@ func init() {
+ 		0)
+ }
+ 
+-func pidsWithContext(ctx context.Context) ([]int32, error) {
++func pidsWithContext(_ context.Context) ([]int32, error) {
+ 	// inspired by https://gist.github.com/henkman/3083408
+ 	// and https://github.com/giampaolo/psutil/blob/1c3a15f637521ba5c0031283da39c733fda53e4c/psutil/arch/windows/process_info.c#L315-L329
+ 	var ret []int32
+@@ -302,7 +302,7 @@ func PidExistsWithContext(ctx context.Context, pid int32) (bool, error) {
+ 	return event == uint32(windows.WAIT_TIMEOUT), err
+ }
+ 
+-func (p *Process) PpidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) PpidWithContext(_ context.Context) (int32, error) {
+ 	// if cached already, return from cache
+ 	cachedPpid := p.getPpid()
+ 	if cachedPpid != 0 {
+@@ -336,11 +336,11 @@ func (p *Process) NameWithContext(ctx context.Context) (string, error) {
+ 	return filepath.Base(exe), nil
+ }
+ 
+-func (p *Process) TgidWithContext(ctx context.Context) (int32, error) {
++func (p *Process) TgidWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
++func (p *Process) ExeWithContext(_ context.Context) (string, error) {
+ 	c, err := windows.OpenProcess(processQueryInformation, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return "", err
+@@ -357,14 +357,14 @@ func (p *Process) ExeWithContext(ctx context.Context) (string, error) {
+ 		if ret == 0 {
+ 			return "", err
+ 		}
+-		return windows.UTF16ToString(buf[:]), nil
++		return windows.UTF16ToString(buf), nil
+ 	}
+ 	// XP fallback
+ 	ret, _, err := procGetProcessImageFileNameW.Call(uintptr(c), uintptr(unsafe.Pointer(&buf[0])), uintptr(size))
+ 	if ret == 0 {
+ 		return "", err
+ 	}
+-	return common.ConvertDOSPath(windows.UTF16ToString(buf[:])), nil
++	return common.ConvertDOSPath(windows.UTF16ToString(buf)), nil
+ }
+ 
+ func (p *Process) CmdlineWithContext(_ context.Context) (string, error) {
+@@ -403,7 +403,7 @@ func parseCmdline(cmdline string) ([]string, error) {
+ 	return argv, nil
+ }
+ 
+-func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
++func (p *Process) createTimeWithContext(_ context.Context) (int64, error) {
+ 	ru, err := getRusage(p.Pid)
+ 	if err != nil {
+ 		return 0, fmt.Errorf("could not get CreationDate: %w", err)
+@@ -456,15 +456,15 @@ func (p *Process) CwdWithContext(_ context.Context) (string, error) {
+ 	return "", nil
+ }
+ 
+-func (p *Process) StatusWithContext(ctx context.Context) ([]string, error) {
++func (p *Process) StatusWithContext(_ context.Context) ([]string, error) {
+ 	return []string{""}, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) ForegroundWithContext(ctx context.Context) (bool, error) {
++func (p *Process) ForegroundWithContext(_ context.Context) (bool, error) {
+ 	return false, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) UsernameWithContext(ctx context.Context) (string, error) {
++func (p *Process) UsernameWithContext(_ context.Context) (string, error) {
+ 	pid := p.Pid
+ 	c, err := windows.OpenProcess(processQueryInformation, false, uint32(pid))
+ 	if err != nil {
+@@ -487,19 +487,19 @@ func (p *Process) UsernameWithContext(ctx context.Context) (string, error) {
+ 	return domain + "\\" + user, err
+ }
+ 
+-func (p *Process) UidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) UidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GidsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GidsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) GroupsWithContext(ctx context.Context) ([]uint32, error) {
++func (p *Process) GroupsWithContext(_ context.Context) ([]uint32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TerminalWithContext(ctx context.Context) (string, error) {
++func (p *Process) TerminalWithContext(_ context.Context) (string, error) {
+ 	return "", common.ErrNotImplementedError
+ }
+ 
+@@ -515,7 +515,7 @@ var priorityClasses = map[int]int32{
+ 	0x00000100: 24, // REALTIME_PRIORITY_CLASS
+ }
+ 
+-func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NiceWithContext(_ context.Context) (int32, error) {
+ 	c, err := windows.OpenProcess(processQueryInformation, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return 0, err
+@@ -532,19 +532,19 @@ func (p *Process) NiceWithContext(ctx context.Context) (int32, error) {
+ 	return priority, nil
+ }
+ 
+-func (p *Process) IOniceWithContext(ctx context.Context) (int32, error) {
++func (p *Process) IOniceWithContext(_ context.Context) (int32, error) {
+ 	return 0, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitWithContext(ctx context.Context) ([]RlimitStat, error) {
++func (p *Process) RlimitWithContext(_ context.Context) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) RlimitUsageWithContext(ctx context.Context, gatherUsed bool) ([]RlimitStat, error) {
++func (p *Process) RlimitUsageWithContext(_ context.Context, _ bool) ([]RlimitStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, error) {
++func (p *Process) IOCountersWithContext(_ context.Context) (*IOCountersStat, error) {
+ 	c, err := windows.OpenProcess(processQueryInformation, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return nil, err
+@@ -565,13 +565,13 @@ func (p *Process) IOCountersWithContext(ctx context.Context) (*IOCountersStat, e
+ 	return stats, nil
+ }
+ 
+-func (p *Process) NumCtxSwitchesWithContext(ctx context.Context) (*NumCtxSwitchesStat, error) {
++func (p *Process) NumCtxSwitchesWithContext(_ context.Context) (*NumCtxSwitchesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+ // NumFDsWithContext returns the number of handles for a process on Windows,
+ // not the number of file descriptors (FDs).
+-func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumFDsWithContext(_ context.Context) (int32, error) {
+ 	handle, err := windows.OpenProcess(processQueryInformation, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return 0, err
+@@ -586,7 +586,7 @@ func (p *Process) NumFDsWithContext(ctx context.Context) (int32, error) {
+ 	return int32(handleCount), nil
+ }
+ 
+-func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
++func (p *Process) NumThreadsWithContext(_ context.Context) (int32, error) {
+ 	ppid, ret, _, err := getFromSnapProcess(p.Pid)
+ 	if err != nil {
+ 		return 0, err
+@@ -601,11 +601,11 @@ func (p *Process) NumThreadsWithContext(ctx context.Context) (int32, error) {
+ 	return ret, nil
+ }
+ 
+-func (p *Process) ThreadsWithContext(ctx context.Context) (map[int32]*cpu.TimesStat, error) {
++func (p *Process) ThreadsWithContext(_ context.Context) (map[int32]*cpu.TimesStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error) {
++func (p *Process) TimesWithContext(_ context.Context) (*cpu.TimesStat, error) {
+ 	sysTimes, err := getProcessCPUTimes(p.Pid)
+ 	if err != nil {
+ 		return nil, err
+@@ -629,11 +629,11 @@ func (p *Process) TimesWithContext(ctx context.Context) (*cpu.TimesStat, error)
+ 	}, nil
+ }
+ 
+-func (p *Process) CPUAffinityWithContext(ctx context.Context) ([]int32, error) {
++func (p *Process) CPUAffinityWithContext(_ context.Context) ([]int32, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, error) {
++func (p *Process) MemoryInfoWithContext(_ context.Context) (*MemoryInfoStat, error) {
+ 	mem, err := getMemoryInfo(p.Pid)
+ 	if err != nil {
+ 		return nil, err
+@@ -647,12 +647,22 @@ func (p *Process) MemoryInfoWithContext(ctx context.Context) (*MemoryInfoStat, e
+ 	return ret, nil
+ }
+ 
+-func (p *Process) MemoryInfoExWithContext(ctx context.Context) (*MemoryInfoExStat, error) {
++func (p *Process) MemoryInfoExWithContext(_ context.Context) (*MemoryInfoExStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) PageFaultsWithContext(ctx context.Context) (*PageFaultsStat, error) {
+-	return nil, common.ErrNotImplementedError
++func (p *Process) PageFaultsWithContext(_ context.Context) (*PageFaultsStat, error) {
++	mem, err := getMemoryInfo(p.Pid)
++	if err != nil {
++		return nil, err
++	}
++
++	ret := &PageFaultsStat{
++		// Since Windows does not distinguish between Major and Minor faults, all faults are treated as Major
++		MajorFaults: uint64(mem.PageFaultCount),
++	}
++
++	return ret, nil
+ }
+ 
+ func (p *Process) ChildrenWithContext(ctx context.Context) ([]*Process, error) {
+@@ -778,19 +788,19 @@ func (p *Process) ConnectionsWithContext(ctx context.Context) ([]net.ConnectionS
+ 	return net.ConnectionsPidWithContext(ctx, "all", p.Pid)
+ }
+ 
+-func (p *Process) ConnectionsMaxWithContext(ctx context.Context, maxConn int) ([]net.ConnectionStat, error) {
++func (p *Process) ConnectionsMaxWithContext(_ context.Context, _ int) ([]net.ConnectionStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) MemoryMapsWithContext(ctx context.Context, grouped bool) (*[]MemoryMapsStat, error) {
++func (p *Process) MemoryMapsWithContext(_ context.Context, _ bool) (*[]MemoryMapsStat, error) {
+ 	return nil, common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SendSignalWithContext(ctx context.Context, sig syscall.Signal) error {
++func (p *Process) SendSignalWithContext(_ context.Context, _ syscall.Signal) error {
+ 	return common.ErrNotImplementedError
+ }
+ 
+-func (p *Process) SuspendWithContext(ctx context.Context) error {
++func (p *Process) SuspendWithContext(_ context.Context) error {
+ 	c, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return err
+@@ -806,7 +816,7 @@ func (p *Process) SuspendWithContext(ctx context.Context) error {
+ 	return nil
+ }
+ 
+-func (p *Process) ResumeWithContext(ctx context.Context) error {
++func (p *Process) ResumeWithContext(_ context.Context) error {
+ 	c, err := windows.OpenProcess(windows.PROCESS_SUSPEND_RESUME, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return err
+@@ -822,7 +832,7 @@ func (p *Process) ResumeWithContext(ctx context.Context) error {
+ 	return nil
+ }
+ 
+-func (p *Process) TerminateWithContext(ctx context.Context) error {
++func (p *Process) TerminateWithContext(_ context.Context) error {
+ 	proc, err := windows.OpenProcess(windows.PROCESS_TERMINATE, false, uint32(p.Pid))
+ 	if err != nil {
+ 		return err
+@@ -832,7 +842,7 @@ func (p *Process) TerminateWithContext(ctx context.Context) error {
+ 	return err
+ }
+ 
+-func (p *Process) KillWithContext(ctx context.Context) error {
++func (p *Process) KillWithContext(_ context.Context) error {
+ 	process, err := os.FindProcess(int(p.Pid))
+ 	if err != nil {
+ 		return err
+@@ -948,7 +958,7 @@ func getProcessMemoryInfo(h windows.Handle, mem *PROCESS_MEMORY_COUNTERS) (err e
+ 	return
+ }
+ 
+-type SYSTEM_TIMES struct {
++type SYSTEM_TIMES struct { //nolint:revive //FIXME
+ 	CreateTime syscall.Filetime
+ 	ExitTime   syscall.Filetime
+ 	KernelTime syscall.Filetime
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_windows_32bit.go b/vendor/github.com/shirou/gopsutil/v4/process/process_windows_32bit.go
+index d69916bf02862..911351b16369a 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_windows_32bit.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_windows_32bit.go
+@@ -13,7 +13,7 @@ import (
+ 	"github.com/shirou/gopsutil/v4/internal/common"
+ )
+ 
+-type PROCESS_MEMORY_COUNTERS struct {
++type PROCESS_MEMORY_COUNTERS struct { //nolint:revive //FIXME
+ 	CB                         uint32
+ 	PageFaultCount             uint32
+ 	PeakWorkingSetSize         uint32
+@@ -79,25 +79,23 @@ func readProcessMemory(h syscall.Handle, is32BitProcess bool, address uint64, si
+ 		if int(ret) >= 0 && read > 0 {
+ 			return buffer[:read]
+ 		}
+-	} else {
+ 		// reading a 64-bit process from a 32-bit one
+-		if common.ProcNtWow64ReadVirtualMemory64.Find() == nil { // avoid panic
+-			var read uint64
++	} else if common.ProcNtWow64ReadVirtualMemory64.Find() == nil { // avoid panic
++		var read uint64
+ 
+-			buffer := make([]byte, size)
++		buffer := make([]byte, size)
+ 
+-			ret, _, _ := common.ProcNtWow64ReadVirtualMemory64.Call(
+-				uintptr(h),
+-				uintptr(address&0xFFFFFFFF), // the call expects a 64-bit value
+-				uintptr(address>>32),
+-				uintptr(unsafe.Pointer(&buffer[0])),
+-				uintptr(size), // the call expects a 64-bit value
+-				uintptr(0),    // but size is 32-bit so pass zero as the high dword
+-				uintptr(unsafe.Pointer(&read)),
+-			)
+-			if int(ret) >= 0 && read > 0 {
+-				return buffer[:uint(read)]
+-			}
++		ret, _, _ := common.ProcNtWow64ReadVirtualMemory64.Call(
++			uintptr(h),
++			uintptr(address&0xFFFFFFFF), // the call expects a 64-bit value
++			uintptr(address>>32),
++			uintptr(unsafe.Pointer(&buffer[0])),
++			uintptr(size), // the call expects a 64-bit value
++			uintptr(0),    // but size is 32-bit so pass zero as the high dword
++			uintptr(unsafe.Pointer(&read)),
++		)
++		if int(ret) >= 0 && read > 0 {
++			return buffer[:uint(read)]
+ 		}
+ 	}
+ 
+diff --git a/vendor/github.com/shirou/gopsutil/v4/process/process_windows_64bit.go b/vendor/github.com/shirou/gopsutil/v4/process/process_windows_64bit.go
+index 69018fefd799c..8cc26c375d811 100644
+--- a/vendor/github.com/shirou/gopsutil/v4/process/process_windows_64bit.go
++++ b/vendor/github.com/shirou/gopsutil/v4/process/process_windows_64bit.go
+@@ -12,7 +12,7 @@ import (
+ 	"github.com/shirou/gopsutil/v4/internal/common"
+ )
+ 
+-type PROCESS_MEMORY_COUNTERS struct {
++type PROCESS_MEMORY_COUNTERS struct { //nolint:revive //FIXME
+ 	CB                         uint32
+ 	PageFaultCount             uint32
+ 	PeakWorkingSetSize         uint64
+diff --git a/vendor/modules.txt b/vendor/modules.txt
+index 63d61adb20ec3..6d1b0c35d134f 100644
+--- a/vendor/modules.txt
++++ b/vendor/modules.txt
+@@ -1699,8 +1699,8 @@ github.com/segmentio/fasthash/fnv1a
+ # github.com/sercand/kuberesolver/v5 v5.1.1
+ ## explicit; go 1.18
+ github.com/sercand/kuberesolver/v5
+-# github.com/shirou/gopsutil/v4 v4.25.2
+-## explicit; go 1.18
++# github.com/shirou/gopsutil/v4 v4.25.3
++## explicit; go 1.23
+ github.com/shirou/gopsutil/v4/common
+ github.com/shirou/gopsutil/v4/cpu
+ github.com/shirou/gopsutil/v4/internal/common

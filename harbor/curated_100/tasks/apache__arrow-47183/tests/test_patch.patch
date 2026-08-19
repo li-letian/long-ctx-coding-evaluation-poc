@@ -1,0 +1,280 @@
+diff --git a/c_glib/test/test-array-statistics.rb b/c_glib/test/test-array-statistics.rb
+index ccc14cccb8930..03407b7e34029 100644
+--- a/c_glib/test/test-array-statistics.rb
++++ b/c_glib/test/test-array-statistics.rb
+@@ -51,11 +51,23 @@ def setup
+ 
+   test("#has_distinct_count?") do
+     assert do
+-      !@statistics.has_distinct_count?
++      not @statistics.has_distinct_count?
+     end
+   end
+ 
+-  test ("#distinct_count") do
+-    assert_equal(-1, @statistics.distinct_count)
++  test("#distinct_count_exact?") do
++    assert do
++      not @statistics.distinct_count_exact?
++    end
++  end
++
++  test ("#distinct_count_exact") do
++    assert_equal(-1, @statistics.distinct_count_exact)
++  end
++
++  test ("#distinct_count_approximate") do
++    assert do
++      @statistics.distinct_count_approximate.nan?
++    end
+   end
+ end
+diff --git a/cpp/src/arrow/array/array_test.cc b/cpp/src/arrow/array/array_test.cc
+index c13377d3c34b8..85885ded14518 100644
+--- a/cpp/src/arrow/array/array_test.cc
++++ b/cpp/src/arrow/array/array_test.cc
+@@ -3900,6 +3900,7 @@ class TestArrayDataStatistics : public ::testing::Test {
+   void SetUp() {
+     valids_ = {1, 0, 1, 1};
+     null_count_ = std::count(valids_.begin(), valids_.end(), 0);
++    distinct_count_ = 3.0;
+     average_byte_width_ = 4.0;
+     null_buffer_ = *internal::BytesToBits(valids_);
+     values_ = {1, 0, 3, -4};
+@@ -3910,6 +3911,7 @@ class TestArrayDataStatistics : public ::testing::Test {
+                             null_count_);
+     data_->statistics = std::make_shared<ArrayStatistics>();
+     data_->statistics->null_count = null_count_;
++    data_->statistics->distinct_count = distinct_count_;
+     data_->statistics->average_byte_width = average_byte_width_;
+     data_->statistics->is_average_byte_width_exact = true;
+     data_->statistics->min = min_;
+@@ -3921,6 +3923,7 @@ class TestArrayDataStatistics : public ::testing::Test {
+  protected:
+   std::vector<uint8_t> valids_;
+   size_t null_count_;
++  double distinct_count_;
+   double average_byte_width_;
+   std::shared_ptr<Buffer> null_buffer_;
+   std::vector<int32_t> values_;
+@@ -3937,6 +3940,10 @@ TEST_F(TestArrayDataStatistics, MoveConstructor) {
+   ASSERT_TRUE(moved_data.statistics->null_count.has_value());
+   ASSERT_EQ(null_count_, moved_data.statistics->null_count.value());
+ 
++  ASSERT_TRUE(moved_data.statistics->distinct_count.has_value());
++  ASSERT_DOUBLE_EQ(distinct_count_,
++                   std::get<double>(moved_data.statistics->distinct_count.value()));
++
+   ASSERT_TRUE(moved_data.statistics->average_byte_width.has_value());
+   ASSERT_DOUBLE_EQ(average_byte_width_,
+                    moved_data.statistics->average_byte_width.value());
+@@ -3959,6 +3966,10 @@ TEST_F(TestArrayDataStatistics, CopyConstructor) {
+   ASSERT_TRUE(copied_data.statistics->null_count.has_value());
+   ASSERT_EQ(null_count_, copied_data.statistics->null_count.value());
+ 
++  ASSERT_TRUE(copied_data.statistics->distinct_count.has_value());
++  ASSERT_DOUBLE_EQ(distinct_count_,
++                   std::get<double>(copied_data.statistics->distinct_count.value()));
++
+   ASSERT_TRUE(copied_data.statistics->average_byte_width.has_value());
+   ASSERT_DOUBLE_EQ(average_byte_width_,
+                    copied_data.statistics->average_byte_width.value());
+@@ -3983,6 +3994,10 @@ TEST_F(TestArrayDataStatistics, MoveAssignment) {
+   ASSERT_TRUE(moved_data.statistics->null_count.has_value());
+   ASSERT_EQ(null_count_, moved_data.statistics->null_count.value());
+ 
++  ASSERT_TRUE(moved_data.statistics->distinct_count.has_value());
++  ASSERT_DOUBLE_EQ(distinct_count_,
++                   std::get<double>(moved_data.statistics->distinct_count.value()));
++
+   ASSERT_TRUE(moved_data.statistics->average_byte_width.has_value());
+   ASSERT_DOUBLE_EQ(average_byte_width_,
+                    moved_data.statistics->average_byte_width.value());
+@@ -4006,6 +4021,10 @@ TEST_F(TestArrayDataStatistics, CopyAssignment) {
+   ASSERT_TRUE(copied_data.statistics->null_count.has_value());
+   ASSERT_EQ(null_count_, copied_data.statistics->null_count.value());
+ 
++  ASSERT_TRUE(copied_data.statistics->distinct_count.has_value());
++  ASSERT_DOUBLE_EQ(distinct_count_,
++                   std::get<double>(copied_data.statistics->distinct_count.value()));
++
+   ASSERT_TRUE(copied_data.statistics->average_byte_width.has_value());
+   ASSERT_DOUBLE_EQ(average_byte_width_,
+                    copied_data.statistics->average_byte_width.value());
+diff --git a/cpp/src/arrow/array/statistics_test.cc b/cpp/src/arrow/array/statistics_test.cc
+index d7dbea7c0f5f2..2b09c20b73429 100644
+--- a/cpp/src/arrow/array/statistics_test.cc
++++ b/cpp/src/arrow/array/statistics_test.cc
+@@ -33,12 +33,20 @@ TEST(TestArrayStatistics, NullCount) {
+   ASSERT_EQ(29, statistics.null_count.value());
+ }
+ 
+-TEST(TestArrayStatistics, DistinctCount) {
++TEST(TestArrayStatistics, DistinctCountExact) {
+   ArrayStatistics statistics;
+   ASSERT_FALSE(statistics.distinct_count.has_value());
+-  statistics.distinct_count = 29;
++  statistics.distinct_count = static_cast<int64_t>(29);
+   ASSERT_TRUE(statistics.distinct_count.has_value());
+-  ASSERT_EQ(29, statistics.distinct_count.value());
++  ASSERT_EQ(29, std::get<int64_t>(statistics.distinct_count.value()));
++}
++
++TEST(TestArrayStatistics, DistinctCountApproximate) {
++  ArrayStatistics statistics;
++  ASSERT_FALSE(statistics.distinct_count.has_value());
++  statistics.distinct_count = 29.0;
++  ASSERT_TRUE(statistics.distinct_count.has_value());
++  ASSERT_DOUBLE_EQ(29.0, std::get<double>(statistics.distinct_count.value()));
+ }
+ 
+ TEST(TestArrayStatistics, AverageByteWidth) {
+@@ -87,9 +95,16 @@ TEST(TestArrayStatistics, Equals) {
+   statistics2.null_count = 29;
+   ASSERT_EQ(statistics1, statistics2);
+ 
+-  statistics1.distinct_count = 2929;
++  // Test DISTINCT_COUNT_EXACT
++  statistics1.distinct_count = static_cast<int64_t>(2929);
++  ASSERT_NE(statistics1, statistics2);
++  statistics2.distinct_count = static_cast<int64_t>(2929);
++  ASSERT_EQ(statistics1, statistics2);
++
++  // Test DISTINCT_COUNT_APPROXIMATE
++  statistics1.distinct_count = 2930.5;
+   ASSERT_NE(statistics1, statistics2);
+-  statistics2.distinct_count = 2929;
++  statistics2.distinct_count = 2930.5;
+   ASSERT_EQ(statistics1, statistics2);
+ 
+   statistics1.average_byte_width = 2.9;
+@@ -124,7 +139,7 @@ TEST(TestArrayStatistics, Equals) {
+ 
+   // Test different ArrayStatistics::ValueType
+   statistics1.max = static_cast<uint64_t>(29);
+-  statistics1.max = static_cast<int64_t>(29);
++  statistics2.max = static_cast<int64_t>(29);
+   ASSERT_NE(statistics1, statistics2);
+ }
+ 
+diff --git a/cpp/src/arrow/record_batch_test.cc b/cpp/src/arrow/record_batch_test.cc
+index 156d0838286df..18b21e272105d 100644
+--- a/cpp/src/arrow/record_batch_test.cc
++++ b/cpp/src/arrow/record_batch_test.cc
+@@ -1400,14 +1400,14 @@ TEST_F(TestRecordBatch, MakeStatisticsArrayNullCount) {
+   AssertArraysEqual(*expected_statistics_array, *statistics_array, true);
+ }
+ 
+-TEST_F(TestRecordBatch, MakeStatisticsArrayDistinctCount) {
++TEST_F(TestRecordBatch, MakeStatisticsArrayDistinctCountExact) {
+   auto schema =
+       ::arrow::schema({field("no-statistics", boolean()), field("int32", int32())});
+   auto no_statistics_array = ArrayFromJSON(boolean(), "[true, false, true]");
+   auto int32_array_data = ArrayFromJSON(int32(), "[1, null, -1]")->data()->Copy();
+   int32_array_data->statistics = std::make_shared<ArrayStatistics>();
+   int32_array_data->statistics->null_count = 1;
+-  int32_array_data->statistics->distinct_count = 2;
++  int32_array_data->statistics->distinct_count = static_cast<int64_t>(2);
+   auto int32_array = MakeArray(std::move(int32_array_data));
+   auto batch = RecordBatch::Make(schema, int32_array->length(),
+                                  {no_statistics_array, int32_array});
+@@ -1433,6 +1433,40 @@ TEST_F(TestRecordBatch, MakeStatisticsArrayDistinctCount) {
+   AssertArraysEqual(*expected_statistics_array, *statistics_array, true);
+ }
+ 
++TEST_F(TestRecordBatch, MakeStatisticsArrayDistinctCountApproximate) {
++  auto schema =
++      ::arrow::schema({field("no-statistics", boolean()), field("int32", int32())});
++  auto no_statistics_array = ArrayFromJSON(boolean(), "[true, false, true]");
++  auto int32_array_data = ArrayFromJSON(int32(), "[1, null, -1]")->data()->Copy();
++  int32_array_data->statistics = std::make_shared<ArrayStatistics>();
++  int32_array_data->statistics->null_count = 1;
++  int32_array_data->statistics->distinct_count = 2.0;
++  auto int32_array = MakeArray(std::move(int32_array_data));
++  auto batch = RecordBatch::Make(schema, int32_array->length(),
++                                 {no_statistics_array, int32_array});
++
++  ASSERT_OK_AND_ASSIGN(auto statistics_array, batch->MakeStatisticsArray());
++
++  ASSERT_OK_AND_ASSIGN(
++      auto expected_statistics_array,
++      MakeStatisticsArray("[null, 1]",
++                          {{
++                               ARROW_STATISTICS_KEY_ROW_COUNT_EXACT,
++                           },
++                           {
++                               ARROW_STATISTICS_KEY_NULL_COUNT_EXACT,
++                               ARROW_STATISTICS_KEY_DISTINCT_COUNT_APPROXIMATE,
++                           }},
++                          {{
++                               ArrayStatistics::ValueType{int64_t{3}},
++                           },
++                           {
++                               ArrayStatistics::ValueType{int64_t{1}},
++                               ArrayStatistics::ValueType{2.0},
++                           }}));
++  AssertArraysEqual(*expected_statistics_array, *statistics_array, true);
++}
++
+ TEST_F(TestRecordBatch, MakeStatisticsArrayAverageByteWidthApproximate) {
+   auto schema =
+       ::arrow::schema({field("no-statistics", boolean()), field("utf8", utf8())});
+diff --git a/python/pyarrow/tests/parquet/test_parquet_file.py b/python/pyarrow/tests/parquet/test_parquet_file.py
+index 24ffe612ef7b1..8eab9bc1740ec 100644
+--- a/python/pyarrow/tests/parquet/test_parquet_file.py
++++ b/python/pyarrow/tests/parquet/test_parquet_file.py
+@@ -348,6 +348,9 @@ def test_read_statistics():
+     statistics = pq.ParquetFile(buf).read().columns[0].chunks[0].statistics
+     assert statistics.null_count == 1
+     assert statistics.distinct_count is None
++    # TODO: add tests for is_distinct_count_exact == None and True
++    # once Python API allows
++    assert statistics.is_distinct_count_exact is False
+     assert statistics.min == -1
+     assert statistics.is_min_exact
+     assert statistics.max == 3
+diff --git a/ruby/red-parquet/test/test-array-statistics.rb b/ruby/red-parquet/test/test-array-statistics.rb
+new file mode 100644
+index 0000000000000..9e320eb5d357d
+--- /dev/null
++++ b/ruby/red-parquet/test/test-array-statistics.rb
+@@ -0,0 +1,39 @@
++# Licensed to the Apache Software Foundation (ASF) under one
++# or more contributor license agreements.  See the NOTICE file
++# distributed with this work for additional information
++# regarding copyright ownership.  The ASF licenses this file
++# to you under the Apache License, Version 2.0 (the
++# "License"); you may not use this file except in compliance
++# with the License.  You may obtain a copy of the License at
++#
++#   http://www.apache.org/licenses/LICENSE-2.0
++#
++# Unless required by applicable law or agreed to in writing,
++# software distributed under the License is distributed on an
++# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++# KIND, either express or implied.  See the License for the
++# specific language governing permissions and limitations
++# under the License.
++
++class TestArrayStatistics < Test::Unit::TestCase
++  def setup
++    data = Tempfile.create(["red-parquet", ".parquet"]) do |file|
++      table = Arrow::Table.new(int64: [nil, -(2 ** 32), 2 ** 32])
++      table.save(file)
++      File.read(file, mode: "rb")
++    end
++    loaded_table = Arrow::Table.load(Arrow::Buffer.new(data),
++                                     format: :parquet)
++    @statistics = loaded_table[:int64].data.chunks[0].statistics
++  end
++
++  def test_distinct_count
++    assert do
++      not @statistics.has_distinct_count?
++    end
++    assert do
++      not @statistics.distinct_count_exact?
++    end
++    assert_nil(@statistics.distinct_count)
++  end
++end

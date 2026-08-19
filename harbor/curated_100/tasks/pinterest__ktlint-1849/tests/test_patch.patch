@@ -1,0 +1,507 @@
+diff --git a/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt b/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
+index 68d1dac2ec..608597e9c7 100644
+--- a/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
++++ b/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
+@@ -6,14 +6,17 @@ import com.pinterest.ktlint.rule.engine.core.api.ElementType.CLASS
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.CLASS_BODY
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ENUM_ENTRY
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUN
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.IDENTIFIER
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.LPAR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RPAR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_PARAMETER
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_PARAMETER_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.WHITE_SPACE
+-import org.assertj.core.api.Assertions
++import org.assertj.core.api.Assertions.assertThat
++import org.assertj.core.api.Assertions.entry
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+ import org.jetbrains.kotlin.com.intellij.lang.FileASTNode
++import org.jetbrains.kotlin.psi.psiUtil.leaves
+ import org.junit.jupiter.api.Nested
+ import org.junit.jupiter.api.Test
+ import kotlin.reflect.KFunction1
+@@ -34,7 +37,7 @@ class ASTNodeExtensionTest {
+                 .map { it.text }
+                 .toList()
+ 
+-        Assertions.assertThat(actual).containsExactly(
++        assertThat(actual).containsExactly(
+             // LBRACE is omitted from class body as it is an open range
+             "\n    ",
+             "FOO",
+@@ -66,7 +69,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = hasNewLineInClosedRange(enumEntries.first(), enumEntries.last())
+ 
+-            Assertions.assertThat(actual).isFalse
++            assertThat(actual).isFalse
+         }
+ 
+         @Test
+@@ -80,7 +83,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = hasNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isTrue
++            assertThat(actual).isTrue
+         }
+ 
+         @Test
+@@ -96,7 +99,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = hasNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isTrue
++            assertThat(actual).isTrue
+         }
+ 
+         @Test
+@@ -110,7 +113,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = hasNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isTrue
++            assertThat(actual).isTrue
+         }
+ 
+         @Test
+@@ -125,7 +128,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = hasNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isTrue
++            assertThat(actual).isTrue
+         }
+     }
+ 
+@@ -146,7 +149,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = noNewLineInClosedRange(enumEntries.first(), enumEntries.last())
+ 
+-            Assertions.assertThat(actual).isTrue
++            assertThat(actual).isTrue
+         }
+ 
+         @Test
+@@ -160,7 +163,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = noNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isFalse
++            assertThat(actual).isFalse
+         }
+ 
+         @Test
+@@ -177,7 +180,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = noNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isFalse
++            assertThat(actual).isFalse
+         }
+ 
+         @Test
+@@ -191,7 +194,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = noNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isFalse
++            assertThat(actual).isFalse
+         }
+ 
+         @Test
+@@ -206,7 +209,7 @@ class ASTNodeExtensionTest {
+ 
+             val actual = noNewLineInClosedRange(enumClassBody.first(), enumClassBody.last())
+ 
+-            Assertions.assertThat(actual).isFalse
++            assertThat(actual).isFalse
+         }
+     }
+ 
+@@ -233,7 +236,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceBeforeMe("\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -256,7 +259,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceBeforeMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -279,7 +282,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceBeforeMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -303,7 +306,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceBeforeMe("\n    ")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -328,7 +331,7 @@ class ASTNodeExtensionTest {
+                             .upsertWhitespaceBeforeMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+     }
+ 
+@@ -354,7 +357,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceAfterMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -377,7 +380,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceAfterMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -401,7 +404,7 @@ class ASTNodeExtensionTest {
+                             ?.upsertWhitespaceAfterMe("\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+ 
+         @Test
+@@ -426,10 +429,39 @@ class ASTNodeExtensionTest {
+                             .upsertWhitespaceAfterMe("\n\n")
+                     }.text
+ 
+-            Assertions.assertThat(actual).isEqualTo(formattedCode)
++            assertThat(actual).isEqualTo(formattedCode)
+         }
+     }
+ 
++    @Test
++    fun `Given some identifiers at different indentation levels`() {
++        val code =
++            """
++                class Foo1 {
++                    val foo2 = "foo2"
++
++                    fun foo3() {
++                        val foo4 = "foo4"
++                    }
++                }
++            """.trimIndent()
++
++        val actual =
++            transformCodeToAST(code)
++                .firstChildLeafOrSelf()
++                .leaves()
++                .filter { it.elementType == IDENTIFIER }
++                .map { it.text to it.indent() }
++                .toMap()
++
++        assertThat(actual).contains(
++            entry("Foo1", "\n"),
++            entry("foo2", "\n    "),
++            entry("foo3", "\n    "),
++            entry("foo4", "\n        "),
++        )
++    }
++
+     private inline fun String.transformAst(block: FileASTNode.() -> Unit): FileASTNode =
+         transformCodeToAST(this)
+             .apply(block)
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
+index c7a7b08196..6dc52f2d9d 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/AnnotationRuleTest.kt
+@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Nested
+ import org.junit.jupiter.api.Test
+ 
+ class AnnotationRuleTest {
+-    private val annotationRuleAssertThat = assertThatRule { com.pinterest.ktlint.ruleset.standard.rules.AnnotationRule() }
++    private val annotationRuleAssertThat = assertThatRule { AnnotationRule() }
+ 
+     @Test
+     fun `Given a single annotation on same line before the annotated construct`() {
+@@ -126,12 +126,32 @@ class AnnotationRuleTest {
+             """.trimIndent()
+         annotationRuleAssertThat(code)
+             .hasLintViolations(
+-                LintViolation(1, 1, "Multiple annotations should not be placed on the same line as the annotated construct"),
+-                LintViolation(2, 5, "Multiple annotations should not be placed on the same line as the annotated construct"),
+-                LintViolation(3, 5, "Multiple annotations should not be placed on the same line as the annotated construct"),
++                LintViolation(1, 11, "Multiple annotations should not be placed on the same line as the annotated construct"),
++                LintViolation(2, 15, "Multiple annotations should not be placed on the same line as the annotated construct"),
++                LintViolation(3, 15, "Multiple annotations should not be placed on the same line as the annotated construct"),
+             ).isFormattedAs(formattedCode)
+     }
+ 
++    @Test
++    fun `Given an array of annotations on the same line as the annotated construct then do not report a violation`() {
++        val code =
++            """
++            @[Foo Bar] class FooBar2 {
++                @[Foo Bar] var foo: String
++                @[Foo Bar] fun bar() {}
++            }
++            """.trimIndent()
++        val formattedCode =
++            """
++            @[Foo Bar] class FooBar2 {
++                @[Foo Bar] var foo: String
++                @[Foo Bar] fun bar() {}
++            }
++            """.trimIndent()
++        annotationRuleAssertThat(code)
++            .hasNoLintViolations()
++    }
++
+     @Test
+     fun `Given multiple annotations on same line as annotated construct (without indentation)`() {
+         val code =
+@@ -144,7 +164,7 @@ class AnnotationRuleTest {
+             var foo: String
+             """.trimIndent()
+         annotationRuleAssertThat(code)
+-            .hasLintViolation(1, 1, "Multiple annotations should not be placed on the same line as the annotated construct")
++            .hasLintViolation(1, 21, "Multiple annotations should not be placed on the same line as the annotated construct")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -160,7 +180,7 @@ class AnnotationRuleTest {
+             var foo: String
+             """.trimIndent()
+         annotationRuleAssertThat(code)
+-            .hasLintViolation(1, 1, "Multiple annotations should not be placed on the same line as the annotated construct")
++            .hasLintViolation(1, 21, "Multiple annotations should not be placed on the same line as the annotated construct")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -238,8 +258,9 @@ class AnnotationRuleTest {
+                 val bar: Any
+             }
+             """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
+         annotationRuleAssertThat(code)
+-            .hasLintViolation(3, 5, "Annotation must be placed on separate line")
++            .hasLintViolation(3, 5, "Annotation must be placed on a separate line when it is preceded by another annotation on a separate line")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -509,6 +530,17 @@ class AnnotationRuleTest {
+         annotationRuleAssertThat(code).hasNoLintViolations()
+     }
+ 
++    @Test
++    fun `Given multiple annotations on the same line without parameter but above the annotated construct`() {
++        val code =
++            """
++            @Foo1 @Foo2
++            fun foo() {}
++            """.trimIndent()
++        annotationRuleAssertThat(code)
++            .hasNoLintViolations()
++    }
++
+     @Test
+     fun `Given a line containing multiple annotations without parameters and another line with another annotation`() {
+         val code =
+@@ -526,7 +558,7 @@ class AnnotationRuleTest {
+             """.trimIndent()
+         annotationRuleAssertThat(code)
+             .asKotlinScript()
+-            .hasLintViolation(2, 1, "Annotation must be placed on separate line")
++            .hasLintViolation(2, 7, "All annotations should either be on a single line or all annotations should be on a separate line")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -595,4 +627,83 @@ class AnnotationRuleTest {
+                 .isFormattedAs(formattedCode)
+         }
+     }
++
++    @Test
++    fun `Given a single annotation on same line as a type parameter then do not report a violation`() {
++        val code =
++            """
++            @Target(AnnotationTarget.TYPE)
++            annotation class Foo
++            val foo1: List<@Foo String> = emptyList()
++            val foo2 = emptyList<@Foo String>()
++            val foo3: Map<@Foo String, @Foo String> = emptyMap()
++            val foo4 = emptyMap<@Foo String, @Foo String>()
++            """.trimIndent()
++        annotationRuleAssertThat(code)
++            .hasNoLintViolations()
++    }
++
++    @Nested
++    inner class `Issue 1725 - Given multiple annotations on same line as a type parameter` {
++        @Test
++        fun `Given a list with multiple annotations on its type`() {
++            val code =
++                """
++                val fooBar: List<@Foo @Bar String> = emptyList()
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar: List<
++                    @Foo @Bar
++                    String
++                > = emptyList()
++                """.trimIndent()
++            annotationRuleAssertThat(code)
++                .addAdditionalRuleProvider { TrailingCommaOnDeclarationSiteRule() }
++                .addAdditionalRuleProvider { WrappingRule() }
++                .hasLintViolations(
++                    LintViolation(1, 18, "Annotations on a type reference should be placed on a separate line"),
++                    LintViolation(1, 28, "Multiple annotations should not be placed on the same line as the annotated construct"),
++                    LintViolation(1, 28, "Annotations on a type reference should be placed on a separate line"),
++                ).isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a custom type with multiple annotations on it type parameter(s)`() {
++            val code =
++                """
++                val fooBar: FooBar<String, @Foo @Bar String, String> = emptyList()
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar: FooBar<
++                    String,
++                    @Foo @Bar
++                    String,
++                    String
++                    > = emptyList()
++                """.trimIndent()
++            annotationRuleAssertThat(code)
++                .addAdditionalRuleProvider { IndentationRule() }
++                .addAdditionalRuleProvider { WrappingRule() }
++                .hasLintViolations(
++                    LintViolation(1, 28, "Annotations on a type reference should be placed on a separate line"),
++                    LintViolation(1, 38, "Multiple annotations should not be placed on the same line as the annotated construct"),
++                    LintViolation(1, 38, "Annotations on a type reference should be placed on a separate line"),
++                ).isFormattedAs(formattedCode)
++        }
++    }
++
++    @Nested
++    inner class `Given an array of annotations on same line as a type parameter` {
++        @Test
++        fun `Given a list with an array of annotations on its type`() {
++            val code =
++                """
++                val fooBar: List<@[Foo Bar] String> = emptyList()
++                """.trimIndent()
++            annotationRuleAssertThat(code)
++                .hasNoLintViolations()
++        }
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarAlignmentRuleTest.kt
+similarity index 98%
+rename from ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarTest.kt
+rename to ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarAlignmentRuleTest.kt
+index 941e91045b..63c9b54e79 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlockCommentInitialStarAlignmentRuleTest.kt
+@@ -4,7 +4,7 @@ import com.pinterest.ktlint.test.KtLintAssertThat.Companion.assertThatRule
+ import com.pinterest.ktlint.test.LintViolation
+ import org.junit.jupiter.api.Test
+ 
+-class BlockCommentInitialStarTest {
++class BlockCommentInitialStarAlignmentRuleTest {
+     private val blockCommentInitialStarAlignmentRuleAssertThat = assertThatRule { BlockCommentInitialStarAlignmentRule() }
+ 
+     @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
+index 68eda43510..70939d0019 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
+@@ -1779,6 +1779,62 @@ internal class WrappingRuleTest {
+                 .hasNoLintViolations()
+         }
+     }
++
++    @Nested
++    inner class `Given a multiline type argument list` {
++        @Test
++        fun `Given a single line type argument list then do not report a violation`() {
++            val code =
++                """
++                val fooBar: FooBar<String, String> = emptyList()
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given that newline is missing before some type projections`() {
++            val code =
++                """
++                val fooBar: FooBar<Foo1, Foo2,
++                    Bar1, Bar2,
++                    > = emptyList()
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar: FooBar<
++                    Foo1,
++                    Foo2,
++                    Bar1,
++                    Bar2,
++                    > = emptyList()
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .hasLintViolations(
++                    LintViolation(1, 20, "A newline was expected before 'Foo1'"),
++                    LintViolation(1, 26, "A newline was expected before 'Foo2'"),
++                    LintViolation(2, 11, "A newline was expected before 'Bar2'"),
++                ).isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given that newline is missing before the closing angle bracket`() {
++            val code =
++                """
++                val fooBar: List<
++                    Bar> = emptyList()
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar: List<
++                    Bar
++                    > = emptyList()
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .hasLintViolation(2, 8, "A newline was expected before '>'")
++                .isFormattedAs(formattedCode)
++        }
++    }
+ }
+ 
+ // Replace the "$." placeholder with an actual "$" so that string "$.{expression}" is transformed to a String template

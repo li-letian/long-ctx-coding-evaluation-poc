@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "feature"
+tags = [ "cpp", "library", "opencv",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_cpp__opencv__opencv-27816"
+source_benchmark = "swe_gen_cpp"
+repo = "opencv/opencv"
+base_commit = "66c9f569bd9121287ac786440487e62a23db6ce2"
+language = "c++"
+task_type = "bug_fix"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 4
+afferent_coupling = 1
+efferent_coupling = 10
+change_entropy = 0.9715440055929319
+probe_hard = true

@@ -1,0 +1,1 @@
+com.fsck.k9.mail.store.imap.RealImapFolderTest.open_readWrite_shouldOpenFolder

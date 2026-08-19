@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "wordpress-mobile__WordPress-Android-19482"
+description = "# wordpress-mobile__WordPress-Android-19482"
+keywords = ["kotlin", "feature_integration", "kotlin_bench"]
+
+[metadata]
+source = "kotlin_bench"
+repo = "wordpress-mobile/WordPress-Android"
+base_commit = "7098fa0250fb779b25562afe2f274c89018a5154"
+created_at = "2023-10-30T21:16:03Z"
+language = "kotlin"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "9"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "5"
+change_entropy = "2.124918640001969"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

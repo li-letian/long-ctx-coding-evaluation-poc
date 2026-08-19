@@ -1,0 +1,10 @@
+add_derive::tests::add_derive_new_with_doc_comment
+add_derive::tests::add_derive_existing
+add_explicit_type::tests::add_explicit_type_not_applicable_if_specified_ty_is_tuple
+add_derive::tests::add_derive_new
+add_derive::tests::add_derive_target
+add_explicit_type::tests::add_explicit_type_not_applicable_if_ty_already_specified
+add_impl::tests::add_impl_target
+add_impl::tests::test_add_impl
+add_explicit_type::tests::add_explicit_type_not_applicable_if_ty_not_inferred
+add_explicit_type::tests::add_explicit_type_works_for_simple_expr

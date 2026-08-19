@@ -79,6 +79,11 @@ class StaticAnalysisResult(BaseModel):
         default=0, description="Depth of import chain from entry point to fix"
     )
     coupling_score: float = Field(default=0.0, description="Cross-module coupling (0-1)")
+    cyclomatic_complexity: int = Field(default=1, description="McCabe cyclomatic complexity of the modified code")
+    graph_distance: int = Field(default=-1, description="Shortest path distance between test files and touched files (-1 if no path)")
+    afferent_coupling: int = Field(default=0, description="Number of other files that import/depend on the touched files")
+    efferent_coupling: int = Field(default=0, description="Number of other files the touched files import/depend on")
+    change_entropy: float = Field(default=0.0, description="File-level entropy of code changes in gold patch")
     is_mechanical: bool = Field(
         default=False,
         description="Whether change is mechanical (rename, doc-only, formatting)",

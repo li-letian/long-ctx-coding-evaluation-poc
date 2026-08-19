@@ -1,0 +1,11 @@
+test/test_tools/test_chunk_serializer.py::test_chunk_by_triples
+test/test_tools/test_chunk_serializer.py::test_chunk_by_size
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path0-max_triples0-max_file_size_kb0-False-True-1]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path1-max_triples1-max_file_size_kb1-True-False-2]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path2-max_triples2-5-True-False-expected_file_count2]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path3-max_triples3-1-False-True-expected_file_count3]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path4-10000-1-False-True-expected_file_count4]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path5-20-max_file_size_kb5-False-True-5]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path6-20-max_file_size_kb6-True-True-6]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path7-100-max_file_size_kb7-True-True-2]
+test/test_tools/test_chunk_serializer.py::test_chuking[test_graph_path8-100-max_file_size_kb8-False-True-1]

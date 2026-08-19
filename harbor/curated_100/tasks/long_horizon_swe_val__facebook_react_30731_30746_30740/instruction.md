@@ -1,0 +1,13 @@
+We need to refine how the React Flight server handles halting a prerender. Currently, when you abort during a prerender, the server uses a separate `halt()` function that emits blocked chunk markers (`#`) and uses a `haltSymbol` sentinel to distinguish halt from abort. This approach has problems: abort reasons/errors are silently swallowed during prerender abort (not reported through `onError`), and the halting codepath is completely separate from the normal abort codepath.
+
+Instead, the `abort()` function should be unified to handle both render and prerender cases. The key insight is that deciding whether never-resolving rows are an error should be done on the consuming side rather than in the producer. When aborting a prerender, we should simply omit the rows that would complete the flight render rather than emitting blocked chunks or error chunks for them. The abort reason should still be logged through `onError`.
+
+Specifically:
+- Remove the separate `halt()` function and `haltSymbol` sentinel entirely, along with the `allReady()` helper function
+- Introduce a request type concept: `RENDER` (value 20) and `PRERENDER` (value 21), stored in a `type` field on the Request
+- Change status constants from 0/1/2/3 to 10/11/12/13
+- Create a new `createPrerenderRequest()` export (separate from `createRequest()`) that sets the type to PRERENDER and takes `onAllReady` and `onFatalError` as required parameters (positioned before the optional error/identifier/postpone params). `createRequest()` should no longer accept these callbacks and should pass noop internally, with the type set to RENDER
+- In `abort()`, when aborting a prerender (enableHalt && type === PRERENDER), omit the error/postpone row emission (don't increment pendingChunks, don't emit the chunk) but still log the error via `logRecoverableError`. For render requests, keep the existing behavior of emitting error chunks
+- Remove all `enableHalt && request.fatalError === haltSymbol` checks in `serializeThenable` and `retryTask` — just use the error path unconditionally
+- For streams, async iterables, and blobs: split the current `error` function into a true `error` handler (for actual read errors, always emits error chunks) and an `abortStream`/`abortIterable`/`abortBlob` handler (registered as the abort listener, which omits chunks for PRERENDER). Update abort listener registration to use the new abort-specific handlers
+- All prerender entry points across all server DOM packages (webpack, turbopack, esm — browser, edge, node variants) should use `createPrerenderRequest` instead of `createRequest`, and call `abort()` instead of `halt()` (removing all `enableHalt` conditionals that chose between halt/abort)

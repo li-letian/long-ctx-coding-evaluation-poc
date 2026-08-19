@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "prisma__prisma-27373"
+description = "# prisma__prisma-27373"
+keywords = ["typescript", "feature_integration", "swe_compass"]
+
+[metadata]
+source = "swe_compass"
+repo = "prisma/prisma"
+base_commit = "b7f13180b82b3182128910bc7942301816577860"
+created_at = ""
+language = "typescript"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "512K"
+composite_score = "11"
+graph_distance = "2"
+afferent_coupling = "8"
+efferent_coupling = "23"
+change_entropy = "1.6579753688805847"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

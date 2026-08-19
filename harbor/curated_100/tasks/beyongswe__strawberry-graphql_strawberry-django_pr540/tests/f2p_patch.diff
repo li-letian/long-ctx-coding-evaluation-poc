@@ -1,0 +1,349 @@
+diff --git a/tests/fields/test_input.py b/tests/fields/test_input.py
+index c04b1a2..ab7d846 100644
+--- a/tests/fields/test_input.py
++++ b/tests/fields/test_input.py
+@@ -11,12 +11,6 @@ class InputFieldsModel(models.Model):
+     default = models.IntegerField(default=1)
+     blank = models.IntegerField(blank=True)
+     null = models.IntegerField(null=True)
+-    # NullBoleanField is deprecated and will be removed in Django 5.0
+-    null_boolean = (
+-        models.NullBooleanField()  # type: ignore
+-        if hasattr(models, "NullBooleanField")
+-        else models.BooleanField(null=True)
+-    )
+ 
+ 
+ def test_input_type():
+@@ -27,7 +21,6 @@ def test_input_type():
+         default: auto
+         blank: auto
+         null: auto
+-        null_boolean: auto
+ 
+     assert [
+         (f.name, f.type) for f in get_object_definition(InputType, strict=True).fields
+@@ -37,7 +30,6 @@ def test_input_type():
+         ("default", StrawberryOptional(int)),
+         ("blank", StrawberryOptional(int)),
+         ("null", StrawberryOptional(int)),
+-        ("null_boolean", StrawberryOptional(bool)),
+     ]
+ 
+ 
+@@ -49,7 +41,6 @@ def test_input_type_for_partial_update():
+         default: auto
+         blank: auto
+         null: auto
+-        null_boolean: auto
+ 
+     assert [
+         (f.name, f.type) for f in get_object_definition(InputType, strict=True).fields
+@@ -59,7 +50,6 @@ def test_input_type_for_partial_update():
+         ("default", StrawberryOptional(int)),
+         ("blank", StrawberryOptional(int)),
+         ("null", StrawberryOptional(int)),
+-        ("null_boolean", StrawberryOptional(bool)),
+     ]
+ 
+ 
+diff --git a/tests/fields/test_types.py b/tests/fields/test_types.py
+index e9f810e..1935c77 100644
+--- a/tests/fields/test_types.py
++++ b/tests/fields/test_types.py
+@@ -36,12 +36,6 @@ class FieldTypesModel(models.Model):
+     generic_ip_address = models.GenericIPAddressField()
+     integer = models.IntegerField()
+     image = models.ImageField()
+-    # NullBooleanField was deprecated and will soon be removed
+-    null_boolean = (
+-        models.NullBooleanField()  # type: ignore
+-        if hasattr(models, "NullBooleanField")
+-        else models.BooleanField(null=True)
+-    )
+     positive_big_integer = models.PositiveBigIntegerField()
+     positive_integer = models.PositiveIntegerField()
+     positive_small_integer = models.PositiveSmallIntegerField()
+@@ -86,7 +80,6 @@ def test_field_types():
+         generic_ip_address: auto
+         integer: auto
+         image: auto
+-        null_boolean: auto
+         positive_big_integer: auto
+         positive_integer: auto
+         positive_small_integer: auto
+@@ -113,7 +106,6 @@ def test_field_types():
+         ("generic_ip_address", str),
+         ("integer", int),
+         ("image", strawberry_django.DjangoImageType),
+-        ("null_boolean", StrawberryOptional(bool)),
+         ("positive_big_integer", int),
+         ("positive_integer", int),
+         ("positive_small_integer", int),
+diff --git a/tests/filters/test_filters.py b/tests/filters/test_filters.py
+index 406e4e9..111aa5b 100644
+--- a/tests/filters/test_filters.py
++++ b/tests/filters/test_filters.py
+@@ -2,7 +2,6 @@ import textwrap
+ from enum import Enum
+ from typing import Generic, List, Optional, TypeVar, cast
+ 
+-import django
+ import pytest
+ import strawberry
+ from django.test import override_settings
+@@ -282,14 +281,6 @@ async def test_async_resolver_filter(fruits):
+         async def fruits(self, filters: FruitFilter) -> List[Fruit]:
+             queryset = models.Fruit.objects.all()
+             queryset = strawberry_django.filters.apply(filters, queryset)
+-            if django.VERSION < (4, 1):
+-                from asgiref.sync import sync_to_async
+-
+-                @sync_to_async
+-                def helper():
+-                    return cast(List[Fruit], list(queryset))
+-
+-                return await helper()
+             # cast fixes funny typing issue between list and List
+             return cast(List[Fruit], [fruit async for fruit in queryset])
+ 
+@@ -300,9 +291,8 @@ async def test_async_resolver_filter(fruits):
+     assert isinstance(result, ExecutionResult)
+     assert not result.errors
+     assert result.data is not None
+-    assert result.data["fruits"] == [
+-        {"id": "1", "name": "strawberry"},
+-    ]
++    assert len(result.data["fruits"]) == 1
++    assert result.data["fruits"][0]["name"] == "strawberry"
+ 
+ 
+ def test_resolver_filter_with_inheritance(vegetables):
+diff --git a/tests/filters/test_filters_v2.py b/tests/filters/test_filters_v2.py
+index de170c9..3fff143 100644
+--- a/tests/filters/test_filters_v2.py
++++ b/tests/filters/test_filters_v2.py
+@@ -2,7 +2,6 @@
+ from enum import Enum
+ from typing import Any, List, Optional, cast
+ 
+-import django
+ import pytest
+ import strawberry
+ from django.db.models import Case, Count, Q, QuerySet, Value, When
+@@ -448,14 +447,6 @@ async def test_async_resolver_filter(fruits):
+             queryset = models.Fruit.objects.all()
+             _info: Any = object()
+             queryset = strawberry_django.filters.apply(filters, queryset, _info)
+-            if django.VERSION < (4, 1):
+-                from asgiref.sync import sync_to_async
+-
+-                @sync_to_async
+-                def helper():
+-                    return cast(List[Fruit], list(queryset))
+-
+-                return await helper()
+             # cast fixes funny typing issue between list and List
+             return cast(List[Fruit], [fruit async for fruit in queryset])
+ 
+diff --git a/tests/test_optimizer.py b/tests/test_optimizer.py
+index 7dd7acf..7915e9e 100644
+--- a/tests/test_optimizer.py
++++ b/tests/test_optimizer.py
+@@ -619,7 +619,7 @@ def test_query_connection_nested(db, gql_client: GraphQLTestClient):
+     for issue in t2_issues:
+         t2.issues.add(issue)
+ 
+-    with assert_num_queries(5):
++    with assert_num_queries(2 if DjangoOptimizerExtension.enabled.get() else 5):
+         res = gql_client.query(query)
+ 
+     assert res.data == {
+@@ -1014,7 +1014,7 @@ def test_query_nested_connection_with_filter(db, gql_client: GraphQLTestClient):
+     issue3 = IssueFactory.create(milestone=milestone, name="Bar Foo")
+     IssueFactory.create(milestone=milestone, name="Bar Bin")
+ 
+-    with assert_num_queries(5 if DjangoOptimizerExtension.enabled.get() else 2):
++    with assert_num_queries(2):
+         res = gql_client.query(query, {"id": to_base64("MilestoneType", milestone.pk)})
+ 
+     assert isinstance(res.data, dict)
+@@ -1055,12 +1055,16 @@ def test_query_with_optimizer_paginated_prefetch():
+ 
+     query1 = utils.generate_query(Query, enable_optimizer=False)
+     query_str = """
++      fragment f on ProjectTypeWithPrefetch {
++         milestones (pagination: {limit: 1}) {
++           name
++         }
++      }
++
+       query TestQuery {
+         projects {
+             name
+-            milestones (pagination: {limit: 1}) {
+-              name
+-            }
++            ...f
+         }
+       }
+     """
+@@ -1104,3 +1108,158 @@ def test_query_with_optimizer_paginated_prefetch():
+             },
+         ],
+     }
++
++
++@pytest.mark.django_db(transaction=True)
++def test_nested_prefetch_with_filter(db, gql_client: GraphQLTestClient):
++    query = """
++      query TestQuery ($id: GlobalID!) {
++        milestone(id: $id) {
++          id
++          name
++          issues (filters: {search: "Foo"}) {
++            id
++            name
++          }
++        }
++      }
++    """
++
++    milestone = MilestoneFactory.create()
++    issue1 = IssueFactory.create(milestone=milestone, name="Foo")
++    issue2 = IssueFactory.create(milestone=milestone, name="Foo Bar")
++    IssueFactory.create(milestone=milestone, name="Bar")
++    issue4 = IssueFactory.create(milestone=milestone, name="Bar Foo")
++    IssueFactory.create(milestone=milestone, name="Bar Bin")
++
++    with assert_num_queries(2):
++        res = gql_client.query(
++            query,
++            {"id": to_base64("MilestoneType", milestone.pk)},
++        )
++
++    assert isinstance(res.data, dict)
++    assert res.data == {
++        "milestone": {
++            "id": to_base64("MilestoneType", milestone.pk),
++            "name": milestone.name,
++            "issues": [
++                {
++                    "id": to_base64("IssueType", issue.pk),
++                    "name": issue.name,
++                }
++                for issue in [issue1, issue2, issue4]
++            ],
++        },
++    }
++
++
++@pytest.mark.django_db(transaction=True)
++def test_nested_prefetch_with_filter_and_pagination(db, gql_client: GraphQLTestClient):
++    query = """
++      query TestQuery ($id: GlobalID!) {
++        milestone(id: $id) {
++          id
++          name
++          issues (filters: {search: "Foo"}, pagination: {limit: 2}) {
++            id
++            name
++          }
++        }
++      }
++    """
++
++    milestone = MilestoneFactory.create()
++    issue1 = IssueFactory.create(milestone=milestone, name="Foo")
++    issue2 = IssueFactory.create(milestone=milestone, name="Foo Bar")
++    IssueFactory.create(milestone=milestone, name="Bar")
++    IssueFactory.create(milestone=milestone, name="Bar Foo")
++    IssueFactory.create(milestone=milestone, name="Bar Bin")
++
++    with assert_num_queries(2):
++        res = gql_client.query(
++            query,
++            {"id": to_base64("MilestoneType", milestone.pk)},
++        )
++
++    assert isinstance(res.data, dict)
++    assert res.data == {
++        "milestone": {
++            "id": to_base64("MilestoneType", milestone.pk),
++            "name": milestone.name,
++            "issues": [
++                {
++                    "id": to_base64("IssueType", issue.pk),
++                    "name": issue.name,
++                }
++                for issue in [issue1, issue2]
++            ],
++        },
++    }
++
++
++@pytest.mark.django_db(transaction=True)
++def test_nested_prefetch_with_multiple_levels(db, gql_client: GraphQLTestClient):
++    query = """
++      query TestQuery ($id: GlobalID!) {
++        milestone(id: $id) {
++          id
++          name
++          issues (order: { name: ASC }) {
++            id
++            name
++            tags {
++              id
++              name
++            }
++          }
++        }
++      }
++    """
++
++    milestone = MilestoneFactory.create()
++
++    issue1 = IssueFactory.create(milestone=milestone, name="2Foo")
++    issue2 = IssueFactory.create(milestone=milestone, name="1Foo")
++    issue3 = IssueFactory.create(milestone=milestone, name="4Foo")
++    issue4 = IssueFactory.create(milestone=milestone, name="3Foo")
++    issue5 = IssueFactory.create(milestone=milestone, name="5Foo")
++
++    tag1 = TagFactory.create()
++    issue1.tags.add(tag1)
++    issue2.tags.add(tag1)
++    tag2 = TagFactory.create()
++    issue2.tags.add(tag2)
++    issue3.tags.add(tag2)
++
++    with assert_num_queries(3 if DjangoOptimizerExtension.enabled.get() else 7):
++        res = gql_client.query(
++            query,
++            {"id": to_base64("MilestoneType", milestone.pk)},
++        )
++
++    expected_issues = [
++        {
++            "id": to_base64("IssueType", issue.pk),
++            "name": issue.name,
++            "tags": [
++                {"id": to_base64("TagType", tag.pk), "name": tag.name} for tag in tags
++            ],
++        }
++        for issue, tags in [
++            (issue2, [tag1, tag2]),
++            (issue1, [tag1]),
++            (issue4, []),
++            (issue3, [tag2]),
++            (issue5, []),
++        ]
++    ]
++
++    assert isinstance(res.data, dict)
++    assert res.data == {
++        "milestone": {
++            "id": to_base64("MilestoneType", milestone.pk),
++            "name": milestone.name,
++            "issues": expected_issues,
++        },
++    }

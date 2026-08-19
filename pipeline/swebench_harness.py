@@ -28,11 +28,16 @@ class SWEBenchHarness:
         swebench_path: str | None = None,
         max_workers: int = 4,
         timeout: int = 300,
+        clones_dir: str | Path | None = None,
     ) -> None:
         self._use_docker = use_docker
         self._swebench_path = swebench_path
         self._max_workers = max_workers
         self._timeout = timeout
+        if clones_dir:
+            self._clones_dir = Path(clones_dir).resolve()
+        else:
+            self._clones_dir = Path(__file__).resolve().parent.parent / "scratch" / "clones"
 
     def grade(
         self,
@@ -58,7 +63,9 @@ class SWEBenchHarness:
                 result.failure_category = FailureCategory.CONTEXT_SELECTION
                 continue
             try:
-                grade_output = self.grade(inst, result.model_patch)
+                owner, name = inst.repo.split("/")
+                work_dir = self._clones_dir / f"{owner}__{name}"
+                grade_output = self.grade(inst, result.model_patch, work_dir=work_dir)
                 result.resolved = grade_output.get("resolved", False)
                 result.tests_passed = grade_output.get("tests_passed", 0)
                 result.tests_failed = grade_output.get("tests_failed", 0)

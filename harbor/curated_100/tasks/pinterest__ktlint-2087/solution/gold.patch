@@ -1,0 +1,1075 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 26e4a6c2ab..3d644b7648 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -31,6 +31,8 @@ At this point in time, it is not yet decided what the next steps will be. Ktlint
+ * Add new experimental rule `no-empty-file` for all code styles. A kotlin (script) file may not be empty ([#1074](https://github.com/pinterest/ktlint/issues/1074))
+ * Add new experimental rule `statement-wrapping` which ensures function, class, or other blocks statement body doesn't start or end at starting or ending braces of the block ([#1938](https://github.com/pinterest/ktlint/issues/1938))
+ * Add new experimental rule `blank-line-before-declaration`. This rule requires a blank line before class, function or property declarations ([#1939](https://github.com/pinterest/ktlint/issues/1939))
++* Wrap multiple statements on same line `wrapping` ([#1078](https://github.com/pinterest/ktlint/issues/1078))
++
+ 
+ ### Removed
+ 
+@@ -50,6 +52,7 @@ At this point in time, it is not yet decided what the next steps will be. Ktlint
+ * Update Kotlin development version to `1.8.22` and Kotlin version to `1.8.22`.
+ * Update dependency io.github.detekt.sarif4k:sarif4k to v0.4.0
+ * Update dependency org.jetbrains.dokka:dokka-gradle-plugin to v1.8.20
++* Run format up to 3 times in case formatting introduces changes which also can be autocorrected ([#2084](https://github.com/pinterest/ktlint/issues/2084))
+ 
+ ## [0.49.1] - 2023-05-12
+ 
+diff --git a/RELEASE_TESTING.MD b/RELEASE_TESTING.MD
+index b45adab737..c42b9cff4c 100644
+--- a/RELEASE_TESTING.MD
++++ b/RELEASE_TESTING.MD
+@@ -40,7 +40,7 @@ Before releasing a new version of KtLint, the release candidate is tested on a s
+    ```
+ 4. Create an alias or script to run the latest released version of ktlint (note that this script will print the version as reference to which version is used):
+    ```shell
+-   alias ktlint-prev="ktlint-0.47.1 $@" # Replace with the latest release version
++   alias ktlint-prev="ktlint-0.49.1 $@" # Replace with the latest release version
+    ```
+    Note that `~/git/ktlint` is the directory in which the ktlint project is checked out and that `~/git/ktlint/ktlint` refers to the `ktlint` CLI-module.
+ 5. Create an alias or script to run the latest development-version of ktlint (note that this script will print the version and the datetime of compilation as reference to which version is used):
+@@ -80,27 +80,7 @@ Pre-requisites:
+ 
+ Formatting projects in which ktlint is not used may result in a huge amount of fixes. The main focus of this test is to see what the effects are when upgrading ktlint in a project already formatted with latest released ktlint version.
+ 
+-1. Format the sample projects with the *latest released* ktlint version:
+-   ```shell
+-   ktlint-prev -F --relative # Do not call this command via the "./exec-in-each-project.sh" script.
+-   ```
+-   Note: Ignore all output as this is the old version!
+-2. Commit changes:
+-   ```shell
+-   ./exec-in-each-project.sh "git add --all && git commit -m \"Format with ktlint (xx.yy.zz) -F\""
+-   ```
+-   Repeat step 1 and 2 until no files are changed anymore.
+-3. Create a new baseline file with the *latest released* ktlint version to ignore all lint violations that could not be autocorrected using the latest ktlint version:
+-   ```shell
+-   rm baseline.xml
+-   ktlint-prev --baseline=baseline.xml --relative # Do not call this command via the "./exec-in-each-project.sh" script as we want one combined baseline.xml file for all projects.
+-   ```
+-4. Check that besides the `baseline.xml` no files are changed (in step 1 and 2 all violations which could be autocorrected have already been committed). Remaining violations which could not be autocorrected are saved in the `baseline.xml` which is stored outside the project directories.
+-   ```shell
+-   ./exec-in-each-project.sh "git status"
+-   ```
+-   The `baseline.xml` file should only contain errors which can not be autocorrected.
+-5. Define `.editorconfig` in the integration test directory with content below. Also follow up the instructions mentioned:
++1. Define `.editorconfig` in the integration test directory with content below. Also follow up the instructions mentioned:
+    ```editorconfig
+    root = true
+    [*.{kt,kts}]
+@@ -112,6 +92,8 @@ Formatting projects in which ktlint is not used may result in a huge amount of f
+    #        graphql
+    #          ktlint_standard_import-ordering = disabled
+    #          ktlint_standard_package-name = disabled
++   #   3) Replace removed property "disabled_rules" with "ktlint_standard_xxxx = disabled"
++   ktlint_code_style = ktlint_official
+    ktlint_experimental = enabled
+    ktlint_standard = enabled
+    ktlint_standard_filename = disabled
+@@ -119,14 +101,36 @@ Formatting projects in which ktlint is not used may result in a huge amount of f
+    ktlint_standard_function-naming = disabled
+    ktlint_standard_property-naming = disabled
+    ```
+-6. Commit changes:
++2. Commit changes:
+    ```shell
+    ./exec-in-each-project.sh "git add --all && git commit -m \"Update .editorconfig to fallback to integration test settings\""
+    ```
++3. Format the sample projects with the *latest released* ktlint version:
++   ```shell
++   ktlint-prev -F --relative # Do not call this command via the "./exec-in-each-project.sh" script.
++   ```
++   Note: Ignore all output as this is the old version!
++4. Commit changes:
++   ```shell
++   ./exec-in-each-project.sh "git add --all && git commit -m \"Format with previous ktlint version -F\""
++   ```
++   Repeat step 1 and 2 until no files are changed anymore. Starting from 0.50, all changes should be resolved in one run as format internally reruns 3 times in case new violations are introduced which can be autocorrected as well.
++5. Create a new baseline file with the *latest released* ktlint version to ignore all lint violations that could not be autocorrected using the latest ktlint version:
++   ```shell
++   rm baseline.xml
++   ktlint-prev --baseline=baseline.xml --relative # Do not call this command via the "./exec-in-each-project.sh" script as we want one combined baseline.xml file for all projects.
++   ```
++6. Check that besides the `baseline.xml` no files are changed (in step 1 and 2 all violations which could be autocorrected have already been committed). Remaining violations which could not be autocorrected are saved in the `baseline.xml` which is stored outside the project directories.
++   ```shell
++   ./exec-in-each-project.sh "git status"
++   ```
++   The `baseline.xml` file should only contain errors which can not be autocorrected.
+ 7. Lint with *latest development* version:
+    ```shell
+    ktlint-dev --baseline=baseline.xml --relative # Do not call this command via the "./exec-in-each-project.sh" script as we want to use the one combined baseline.xml file for all projects.
+-   # or when lots are violations are reported
++   ```
++   or when lots are violations are reported:
++   ```shell
+    ktlint-dev --baseline=baseline.xml --relative --reporter=plain-summary # Do not call this command via the "./exec-in-each-project.sh" script as we want to use the one combined baseline.xml file for all projects.
+    ```
+    Inspect the output roughly (detailed inspection is done when formatting):
+diff --git a/documentation/snapshot/docs/rules/experimental.md b/documentation/snapshot/docs/rules/experimental.md
+index 98f65243ea..b7b92ac4f6 100644
+--- a/documentation/snapshot/docs/rules/experimental.md
++++ b/documentation/snapshot/docs/rules/experimental.md
+@@ -88,7 +88,7 @@ Requires a blank line before any class or function declaration. No blank line is
+ Rule id: `blank-line-before-declaration` (`standard` rule set)
+ 
+ !!! Note
+-This rule is only run when `ktlint_code_style` is set to `ktlint_official` or when the rule is enabled explicitly.
++    This rule is only run when `ktlint_code_style` is set to `ktlint_official` or when the rule is enabled explicitly.
+ 
+ ## Discouraged comment location
+ 
+diff --git a/ktlint-rule-engine-core/src/main/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtension.kt b/ktlint-rule-engine-core/src/main/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtension.kt
+index 670841c697..65d4dccc3f 100644
+--- a/ktlint-rule-engine-core/src/main/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtension.kt
++++ b/ktlint-rule-engine-core/src/main/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtension.kt
+@@ -429,3 +429,32 @@ public fun ASTNode.leavesIncludingSelf(forward: Boolean = true): Sequence<ASTNod
+         }
+     return sequence.plus(leaves(forward))
+ }
++
++/**
++ * Get all leaves on the same line as the given node including the whitespace indentation. Note that the whitespace indentation may start
++ * with zero or more newline characters.
++ */
++public fun ASTNode.leavesOnLine(): Sequence<ASTNode> {
++    val lastLeafOnLineOrNull = getLastLeafOnLineOrNull()
++    return getFirstLeafOnLineOrSelf()
++        .leavesIncludingSelf()
++        .takeWhile { lastLeafOnLineOrNull == null || it.prevLeaf() != lastLeafOnLineOrNull }
++}
++
++internal fun ASTNode.getFirstLeafOnLineOrSelf() = prevLeaf { it.textContains('\n') || it.prevLeaf() == null }!!
++
++internal fun ASTNode.getLastLeafOnLineOrNull() = nextLeaf { it.textContains('\n') }?.prevLeaf()
++
++/**
++ * Get the total length of all leaves on the same line as the given node including the whitespace indentation but excluding all leading
++ * newline characters in the whitespace indentation.
++ */
++public fun ASTNode.lineLengthWithoutNewlinePrefix(): Int =
++    leavesOnLine()
++        .joinToString(separator = "") { it.text }
++        // If a line is preceded by a blank line then the ident contains multiple newline chars
++        .dropWhile { it == '\n' }
++        // In case the last element on the line would contain a newline then only include chars before that newline. Note that this should
++        // not occur if the AST is parsed correctly
++        .takeWhile { it != '\n' }
++        .length
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
+index 98f113c34a..c64d0e97f8 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/Code.kt
+@@ -23,6 +23,13 @@ public class Code private constructor(
+             fileName.orEmpty()
+         }
+ 
++    public fun filePathOrStdin(): String =
++        if (isStdIn) {
++            STDIN_FILE
++        } else {
++            filePath?.pathString.orEmpty()
++        }
++
+     public companion object {
+         /**
+          * Create [Code] from a [file] containing valid Kotlin code or script. The '.editorconfig' files on the path to [file] are taken
+diff --git a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
+index eec63c77b8..f8c897033e 100644
+--- a/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
++++ b/ktlint-rule-engine/src/main/kotlin/com/pinterest/ktlint/rule/engine/api/KtLintRuleEngine.kt
+@@ -135,67 +135,56 @@ public class KtLintRuleEngine(
+         val hasUTF8BOM = code.content.startsWith(UTF8_BOM)
+         val ruleExecutionContext = createRuleExecutionContext(this, code)
+ 
+-        var tripped = false
+-        var mutated = false
+-        val errors = mutableSetOf<Pair<LintError, Boolean>>()
+         val visitorProvider = VisitorProvider(ruleExecutionContext.ruleProviders)
+-        visitorProvider
+-            .visitor()
+-            .invoke { rule ->
+-                ruleExecutionContext.executeRule(rule, true) { offset, errorMessage, canBeAutoCorrected ->
+-                    tripped = true
+-                    if (canBeAutoCorrected) {
+-                        mutated = true
+-                        /**
+-                         * Rebuild the suppression locator after each change in the AST as the offsets of the
+-                         * suppression hints might have changed.
+-                         */
+-                        ruleExecutionContext.rebuildSuppressionLocator()
+-                    }
+-                    val (line, col) = ruleExecutionContext.positionInTextLocator(offset)
+-                    errors.add(
+-                        Pair(
+-                            LintError(line, col, rule.ruleId, errorMessage, canBeAutoCorrected),
+-                            // It is assumed that a rule that emits that an error can be autocorrected, also
+-                            // does correct the error.
+-                            canBeAutoCorrected,
+-                        ),
+-                    )
+-                    // In trace mode report the violation immediately. The order in which violations are actually found might be different
+-                    // from the order in which they are reported. For debugging purposes it cn be helpful to know the exact order in which
+-                    // violations are being solved.
+-                    LOGGER.trace {
+-                        "Format violation: ${code.fileNameOrStdin()}:$line:$col: $errorMessage (${rule.ruleId})" +
+-                            canBeAutoCorrected.ifFalse { " [cannot be autocorrected]" }
+-                    }
+-                }
+-            }
+-        if (tripped) {
++        var formatRunCount = 0
++        var mutated: Boolean
++        val errors = mutableSetOf<Pair<LintError, Boolean>>()
++        do {
++            mutated = false
++            formatRunCount++
+             visitorProvider
+                 .visitor()
+                 .invoke { rule ->
+-                    ruleExecutionContext.executeRule(
+-                        rule,
+-                        false,
+-                    ) { offset, errorMessage, canBeAutoCorrected ->
++                    ruleExecutionContext.executeRule(rule, true) { offset, errorMessage, canBeAutoCorrected ->
++                        if (canBeAutoCorrected) {
++                            mutated = true
++                            /**
++                             * Rebuild the suppression locator after each change in the AST as the offsets of the
++                             * suppression hints might have changed.
++                             */
++                            ruleExecutionContext.rebuildSuppressionLocator()
++                        }
+                         val (line, col) = ruleExecutionContext.positionInTextLocator(offset)
+                         errors.add(
+                             Pair(
+                                 LintError(line, col, rule.ruleId, errorMessage, canBeAutoCorrected),
+-                                // It is assumed that a rule only corrects an error after it has emitted an
+-                                // error and indicating that it actually can be autocorrected.
+-                                false,
++                                // It is assumed that a rule that emits that an error can be autocorrected, also
++                                // does correct the error.
++                                canBeAutoCorrected,
+                             ),
+                         )
++                        // In trace mode report the violation immediately. The order in which violations are actually found might be different
++                        // from the order in which they are reported. For debugging purposes it cn be helpful to know the exact order in which
++                        // violations are being solved.
++                        LOGGER.trace {
++                            "Format violation: ${code.fileNameOrStdin()}:$line:$col: $errorMessage (${rule.ruleId})" +
++                                canBeAutoCorrected.ifFalse { " [cannot be autocorrected]" }
++                        }
+                     }
+                 }
++        } while (mutated && formatRunCount < MAX_FORMAT_RUNS_PER_FILE)
++        if (formatRunCount == MAX_FORMAT_RUNS_PER_FILE && mutated) {
++            LOGGER.warn {
++                "Format was not able to resolve all violations which (theoretically) can be autocorrected in file " +
++                    "${code.filePathOrStdin()} in $MAX_FORMAT_RUNS_PER_FILE consecutive runs of format."
++            }
+         }
+ 
+         errors
+             .sortedWith { (l), (r) -> if (l.line != r.line) l.line - r.line else l.col - r.col }
+             .forEach { (e, corrected) -> callback(e, corrected) }
+ 
+-        if (!mutated) {
++        if (!mutated && formatRunCount == 1) {
+             return code.content
+         }
+ 
+@@ -285,5 +274,7 @@ public class KtLintRuleEngine(
+         internal const val UTF8_BOM = "\uFEFF"
+ 
+         public const val STDIN_FILE: String = "<stdin>"
++
++        private const val MAX_FORMAT_RUNS_PER_FILE = 3
+     }
+ }
+diff --git a/ktlint-ruleset-standard/build.gradle.kts b/ktlint-ruleset-standard/build.gradle.kts
+index e97bbf2a54..2ad0638382 100644
+--- a/ktlint-ruleset-standard/build.gradle.kts
++++ b/ktlint-ruleset-standard/build.gradle.kts
+@@ -9,4 +9,5 @@ dependencies {
+     api(projects.ktlintRuleEngineCore)
+ 
+     testImplementation(projects.ktlintTest)
++    testRuntimeOnly(libs.logback)
+ }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
+index 743d4fc660..ea8986ae42 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRule.kt
+@@ -1,20 +1,22 @@
+ package com.pinterest.ktlint.ruleset.standard.rules
+ 
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.BINARY_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ELSE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_ARGUMENT_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.IndentConfig
+ import com.pinterest.ktlint.rule.engine.core.api.Rule.VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED
+ import com.pinterest.ktlint.rule.engine.core.api.RuleId
+-import com.pinterest.ktlint.rule.engine.core.api.column
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_SIZE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.indent
++import com.pinterest.ktlint.rule.engine.core.api.isPartOf
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
++import com.pinterest.ktlint.rule.engine.core.api.lineLengthWithoutNewlinePrefix
+ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+@@ -47,10 +49,6 @@ public class ArgumentListWrappingRule :
+                     ruleId = WRAPPING_RULE_ID,
+                     mode = REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
+                 ),
+-                VisitorModifier.RunAfterRule(
+-                    ruleId = BINARY_EXPRESSION_WRAPPING_RULE_ID,
+-                    mode = REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED,
+-                ),
+             ),
+         usesEditorConfigProperties =
+             setOf(
+@@ -96,7 +94,10 @@ public class ArgumentListWrappingRule :
+             // skip lambda arguments
+             node.treeParent?.elementType != ElementType.FUNCTION_LITERAL &&
+             // skip if number of arguments is big (we assume it with a magic number of 8)
+-            node.children().count { it.elementType == ElementType.VALUE_ARGUMENT } <= 8
++            node.children().count { it.elementType == ElementType.VALUE_ARGUMENT } <= 8 &&
++            // skip if part of a value argument list. It depends on the situation whether it is better to wrap the arguments in the list
++            // or the operators in the binary expression
++            !node.isPartOf(BINARY_EXPRESSION)
+         ) {
+             // each argument should be on a separate line if
+             // - at least one of the arguments is
+@@ -107,7 +108,7 @@ public class ArgumentListWrappingRule :
+             false
+         }
+ 
+-    private fun ASTNode.exceedsMaxLineLength() = (column - 1 + textLength) > maxLineLength && !textContains('\n')
++    private fun ASTNode.exceedsMaxLineLength() = lineLengthWithoutNewlinePrefix() > maxLineLength && !textContains('\n')
+ 
+     private fun intendedIndent(child: ASTNode): String =
+         when {
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRule.kt
+index d1b1db4a11..dbed17961a 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRule.kt
+@@ -1,12 +1,18 @@
+ package com.pinterest.ktlint.ruleset.standard.rules
+ 
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.BINARY_EXPRESSION
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.CALL_EXPRESSION
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.EQ
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUN
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.LAMBDA_ARGUMENT
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.LONG_STRING_TEMPLATE_ENTRY
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.OPERATION_REFERENCE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.PROPERTY
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_ARGUMENT_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.IndentConfig
+ import com.pinterest.ktlint.rule.engine.core.api.Rule
++import com.pinterest.ktlint.rule.engine.core.api.Rule.VisitorModifier.RunAfterRule
++import com.pinterest.ktlint.rule.engine.core.api.Rule.VisitorModifier.RunAfterRule.Mode.REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED
+ import com.pinterest.ktlint.rule.engine.core.api.RuleId
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_SIZE_PROPERTY
+@@ -14,14 +20,11 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPE
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.firstChildLeafOrSelf
+ import com.pinterest.ktlint.rule.engine.core.api.indent
+-import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+-import com.pinterest.ktlint.rule.engine.core.api.lastChildLeafOrSelf
+-import com.pinterest.ktlint.rule.engine.core.api.leavesIncludingSelf
+-import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
++import com.pinterest.ktlint.rule.engine.core.api.leavesOnLine
++import com.pinterest.ktlint.rule.engine.core.api.nextCodeSibling
+ import com.pinterest.ktlint.rule.engine.core.api.nextSibling
+ import com.pinterest.ktlint.rule.engine.core.api.noNewLineInClosedRange
+-import com.pinterest.ktlint.rule.engine.core.api.prevCodeSibling
+-import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
++import com.pinterest.ktlint.rule.engine.core.api.parent
+ import com.pinterest.ktlint.rule.engine.core.api.prevSibling
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+@@ -41,6 +44,10 @@ public class BinaryExpressionWrappingRule :
+                 INDENT_STYLE_PROPERTY,
+                 MAX_LINE_LENGTH_PROPERTY,
+             ),
++        visitorModifiers =
++            setOf(
++                RunAfterRule(ARGUMENT_LIST_WRAPPING_RULE_ID, REGARDLESS_WHETHER_RUN_AFTER_RULE_IS_LOADED_OR_DISABLED),
++            ),
+     ),
+     Rule.Experimental {
+     private var indentConfig = IndentConfig.DEFAULT_INDENT_CONFIG
+@@ -80,7 +87,7 @@ public class BinaryExpressionWrappingRule :
+                     .prevSibling { it.elementType == EQ }
+                     ?.let { noNewLineInClosedRange(it, binaryExpression.firstChildLeafOrSelf()) }
+                     ?: false
+-            }?.takeIf { textLengthWithoutNewlinePrefix(it.getFirstLeafOnLineOrSelf(), it.getLastLeafOnLineOrNull()) > maxLineLength }
++            }?.takeIf { it.isOnLineExceedingMaxLineLength() }
+             ?.let { expression ->
+                 emit(
+                     expression.startOffset,
+@@ -105,10 +112,15 @@ public class BinaryExpressionWrappingRule :
+         node
+             .takeIf { it.elementType == OPERATION_REFERENCE }
+             ?.takeIf { it.treeParent.elementType == BINARY_EXPRESSION }
+-            ?.takeIf { textLengthWithoutNewlinePrefix(it.getFirstLeafOnLineOrSelf(), it.getLastLeafOnLineOrNull()) > maxLineLength }
++            ?.takeIf { binaryExpression ->
++                // Ignore binary expression inside raw string literals. Raw string literals are allowed to exceed max-line-length. Wrapping
++                // (each) binary expression inside such a literal seems to create more chaos than it resolves.
++                binaryExpression.parent { it.elementType == LONG_STRING_TEMPLATE_ENTRY } == null
++            }?.takeIf { it.isOnLineExceedingMaxLineLength() }
+             ?.let { operationReference ->
+-                if (cannotBeWrappedAtOperationReference(operationReference)) {
+-                    // Wrapping after operation reference won't work as the left hand side still does not fit on a single line
++                if (node.isCallExpressionFollowedByLambdaArgument() || cannotBeWrappedAtOperationReference(operationReference)) {
++                    // Wrapping after operation reference might not be the best place in case of a call expression or just won't work as
++                    // the left hand side still does not fit on a single line
+                     emit(operationReference.startOffset, "Line is exceeding max line length", false)
+                 } else {
+                     operationReference
+@@ -116,7 +128,7 @@ public class BinaryExpressionWrappingRule :
+                         ?.let { nextSibling ->
+                             emit(
+                                 nextSibling.startOffset,
+-                                "Line is exceeding max line length. Break line after operator of binary expression",
++                                "Line is exceeding max line length. Break line after operator in binary expression",
+                                 true,
+                             )
+                             if (autoCorrect) {
+@@ -127,25 +139,31 @@ public class BinaryExpressionWrappingRule :
+             }
+     }
+ 
++    private fun ASTNode.isCallExpressionFollowedByLambdaArgument() =
++        parent { it.elementType == VALUE_ARGUMENT_LIST }
++            ?.takeIf { it.treeParent.elementType == CALL_EXPRESSION }
++            ?.nextCodeSibling()
++            .let { it?.elementType == LAMBDA_ARGUMENT }
++
+     private fun cannotBeWrappedAtOperationReference(operationReference: ASTNode) =
+         operationReference
+-            .takeUnless { it.prevCodeSibling()?.elementType == BINARY_EXPRESSION }
+-            ?.let { textLengthWithoutNewlinePrefix(it.getFirstLeafOnLineOrSelf(), it.lastChildLeafOrSelf()) > maxLineLength }
++            .takeUnless { it.nextCodeSibling()?.elementType == BINARY_EXPRESSION }
++            ?.let {
++                val stopAtOperationReferenceLeaf = operationReference.firstChildLeafOrSelf()
++                maxLineLength <=
++                    it
++                        .leavesOnLine()
++                        .takeWhile { leaf -> leaf != stopAtOperationReferenceLeaf }
++                        .lengthWithoutNewlinePrefix()
++            }
+             ?: false
+ 
+-    private fun textLengthWithoutNewlinePrefix(
+-        fromNode: ASTNode,
+-        toNode: ASTNode?,
+-    ) = fromNode
+-        .leavesIncludingSelf()
+-        .takeWhile { it.prevLeaf() != toNode }
+-        .joinToString(separator = "") { it.text }
+-        .removePrefix("\n")
+-        .length
+-
+-    private fun ASTNode.getLastLeafOnLineOrNull() = nextLeaf { it.isWhiteSpaceWithNewline() }?.prevLeaf()
++    private fun ASTNode.isOnLineExceedingMaxLineLength() = leavesOnLine().lengthWithoutNewlinePrefix() > maxLineLength
+ 
+-    private fun ASTNode.getFirstLeafOnLineOrSelf() = prevLeaf { it.isWhiteSpaceWithNewline() || it.prevLeaf() == null }!!
++    private fun Sequence<ASTNode>.lengthWithoutNewlinePrefix() =
++        joinToString(separator = "") { it.text }
++            .dropWhile { it == '\n' }
++            .length
+ }
+ 
+ private fun IElementType.anyOf(vararg elementType: IElementType): Boolean = elementType.contains(this)
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRule.kt
+index aaa5e1979e..d55aebd499 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRule.kt
+@@ -1,27 +1,34 @@
+ package com.pinterest.ktlint.ruleset.standard.rules
+ 
+-import com.pinterest.ktlint.rule.engine.core.api.ElementType
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.BLOCK
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.CLASS
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.CLASS_BODY
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.CLASS_INITIALIZER
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUN
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUNCTION_LITERAL
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.LBRACE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.PROPERTY_ACCESSOR
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.WHEN
+ import com.pinterest.ktlint.rule.engine.core.api.Rule
+ import com.pinterest.ktlint.rule.engine.core.api.RuleId
++import com.pinterest.ktlint.rule.engine.core.api.children
+ import com.pinterest.ktlint.rule.engine.core.api.indent
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpace
+ import com.pinterest.ktlint.rule.engine.core.api.nextCodeSibling
+ import com.pinterest.ktlint.rule.engine.core.api.prevCodeSibling
++import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
++import com.pinterest.ktlint.rule.engine.core.util.safeAs
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+-import org.jetbrains.kotlin.psi.psiUtil.siblings
++import org.jetbrains.kotlin.psi.KtDeclaration
++import org.jetbrains.kotlin.psi.KtFunctionLiteral
+ 
+ /**
+- * Insert a blank line before declarations. No blank line is inserted before between the class signature and the first declaration in the
+- * class. Also, no blank lines are inserted between consecutive properties.
++ * Insert a blank line before declarations. No blank line is inserted before between a class or method signature and the first declaration
++ * in the class or method respectively. Also, no blank lines are inserted between consecutive properties.
+  */
+ public class BlankLineBeforeDeclarationRule :
+     StandardRule("blank-line-before-declaration"),
+@@ -34,6 +41,7 @@ public class BlankLineBeforeDeclarationRule :
+     ) {
+         when (node.elementType) {
+             CLASS,
++            CLASS_INITIALIZER,
+             FUN,
+             PROPERTY,
+             PROPERTY_ACCESSOR,
+@@ -47,9 +55,34 @@ public class BlankLineBeforeDeclarationRule :
+         autoCorrect: Boolean,
+         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+     ) {
+-        if (node == node.firstCodeSiblingInClassBodyOrNull()) {
+-            // Allow missing blank line between class signature and first code sibling in class body:
+-            //   Class Foo {
++        if (node.isFirstCodeSiblingInClassBody()) {
++            // No blank line between class signature and first declaration in class body:
++            //   class Foo {
++            //      fun bar() {}
++            //   }
++            //   class Foo {
++            //      class bar
++            //   }
++            return
++        }
++
++        if (node.isFirstCodeSiblingInBlock()) {
++            // No blank line between opening brace of block and first code sibling in class body:
++            //   fun foo() {
++            //      class Bar
++            //   }
++            //   val foo = {
++            //      fun bar() {}
++            //   }
++            return
++        }
++
++        if (node.isFirstCodeSiblingInBodyOfFunctionLiteral()) {
++            // No blank line between opening brace of function literal and declaration as first code sibling:
++            //   val foo = {
++            //      fun bar() {}
++            //   }
++            //   val foo = { _ ->
+             //      fun bar() {}
+             //   }
+             return
+@@ -71,29 +104,54 @@ public class BlankLineBeforeDeclarationRule :
+             return
+         }
+ 
++        if (node.elementType == PROPERTY && node.treeParent.elementType == WHEN) {
++            // Allow:
++            //   when(val foo = foo()) {
++            //       ...
++            //   }
++            return
++        }
++
+         node
+-            .siblings(false)
+-            .takeWhile { it.isWhiteSpace() || it.isPartOfComment() }
+-            .lastOrNull()
+-            ?.let { previous ->
+-                when {
+-                    !previous.isWhiteSpace() -> previous
+-                    !previous.text.startsWith("\n\n") -> node
+-                    else -> null
+-                }?.let { insertBeforeNode ->
+-                    emit(insertBeforeNode.startOffset, "Expected a blank line for this declaration", true)
+-                    if (autoCorrect) {
+-                        insertBeforeNode.upsertWhitespaceBeforeMe("\n".plus(node.indent()))
+-                    }
++            .takeIf { it.psi is KtDeclaration }
++//        (node.psi as KtDeclaration)
++//            .node
++            ?.takeIf {
++                val prevLeaf = it.prevLeaf()
++                prevLeaf != null && (!prevLeaf.isWhiteSpace() || !prevLeaf.text.startsWith("\n\n"))
++            }?.let { insertBeforeNode ->
++                emit(insertBeforeNode.startOffset, "Expected a blank line for this declaration", true)
++                if (autoCorrect) {
++                    insertBeforeNode.upsertWhitespaceBeforeMe("\n".plus(node.indent()))
+                 }
+             }
+     }
+ 
+-    private fun ASTNode.firstCodeSiblingInClassBodyOrNull() =
+-        treeParent
+-            .takeIf { it.elementType == ElementType.CLASS_BODY }
+-            ?.findChildByType(LBRACE)
+-            ?.nextCodeSibling()
++    private fun ASTNode.isFirstCodeSiblingInClassBody() =
++        this ==
++            treeParent
++                .takeIf { it.elementType == CLASS_BODY }
++                ?.findChildByType(LBRACE)
++                ?.nextCodeSibling()
++
++    private fun ASTNode.isFirstCodeSiblingInBlock() =
++        this ==
++            treeParent
++                .takeIf { it.elementType == BLOCK }
++                ?.findChildByType(LBRACE)
++                ?.nextCodeSibling()
++
++    private fun ASTNode.isFirstCodeSiblingInBodyOfFunctionLiteral() =
++        this ==
++            treeParent
++                .takeIf { it.elementType == BLOCK && it.treeParent.elementType == FUNCTION_LITERAL }
++                ?.treeParent
++                ?.psi
++                ?.safeAs<KtFunctionLiteral>()
++                ?.bodyExpression
++                ?.node
++                ?.children()
++                ?.firstOrNull { !it.isWhiteSpace() && !it.isPartOfComment() }
+ 
+     private fun ASTNode.isConsecutiveProperty() =
+         takeIf { it.propertyRelated() }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
+index 05bd9d2593..ed08a29167 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRule.kt
+@@ -6,6 +6,7 @@ import com.pinterest.ktlint.rule.engine.core.api.ElementType.ELSE_KEYWORD
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.IF
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.IF_KEYWORD
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.LBRACE
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.RBRACE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.THEN
+ import com.pinterest.ktlint.rule.engine.core.api.IndentConfig
+ import com.pinterest.ktlint.rule.engine.core.api.Rule
+@@ -16,15 +17,20 @@ import com.pinterest.ktlint.rule.engine.core.api.children
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.EditorConfig
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_SIZE_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPERTY
++import com.pinterest.ktlint.rule.engine.core.api.indent
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
++import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithNewline
+ import com.pinterest.ktlint.rule.engine.core.api.isWhiteSpaceWithoutNewline
+ import com.pinterest.ktlint.rule.engine.core.api.nextCodeLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
++import com.pinterest.ktlint.rule.engine.core.api.nextSibling
+ import com.pinterest.ktlint.rule.engine.core.api.prevCodeLeaf
++import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+ import org.jetbrains.kotlin.psi.psiUtil.parents
++import org.jetbrains.kotlin.utils.addToStdlib.applyIf
+ 
+ /**
+  * Enforce that single line if statements are kept simple. A single line if statement is allowed only when it has at most one else branch.
+@@ -139,24 +145,44 @@ public class IfElseWrappingRule :
+         }
+ 
+         with(node.findFirstNodeInBlockToBeIndented() ?: node) {
+-            val expectedIndent = indentConfig.siblingIndentOf(node)
+-            if (text != expectedIndent) {
+-                emit(startOffset, "Expected a newline", true)
+-                if (autoCorrect) {
+-                    upsertWhitespaceBeforeMe(expectedIndent)
++            val expectedIndent =
++                if (nextSibling()?.elementType == RBRACE) {
++                    node.indent()
++                } else {
++                    indentConfig.siblingIndentOf(node)
++                }
++
++            applyIf(elementType == THEN || elementType == ELSE || elementType == ELSE_KEYWORD) { prevLeaf()!! }
++                .takeUnless { it.isWhiteSpaceWithNewline() }
++                ?.let {
++                    // Expected a newline with indent. Leave it up to the IndentationRule to determine exact indent
++                    emit(startOffset, "Expected a newline", true)
++                    if (autoCorrect) {
++                        upsertWhitespaceBeforeMe(expectedIndent)
++                    }
+                 }
+-            }
+         }
+     }
+ 
+-    private fun ASTNode.findFirstNodeInBlockToBeIndented() =
+-        findChildByType(BLOCK)
++//         private fun ASTNode.findFirstNodeInBlockToBeIndented(): ASTNode? {
++//            val blockOrSelf = findChildByType(BLOCK) ?: this
++//            return blockOrSelf
++//                .children()
++//                .find {
++//                    it.elementType != LBRACE &&
++//                        !it.isWhitespaceBeforeComment() &&
++//                        !it.isPartOfComment()
++//                }
++//        }
++    private fun ASTNode.findFirstNodeInBlockToBeIndented(): ASTNode? {
++        return findChildByType(BLOCK)
+             ?.children()
+             ?.first {
+                 it.elementType != LBRACE &&
+                     !it.isWhitespaceBeforeComment() &&
+                     !it.isPartOfComment()
+             }
++    }
+ 
+     private fun ASTNode.isWhitespaceBeforeComment() = isWhiteSpaceWithoutNewline() && nextLeaf()?.isPartOfComment() == true
+ 
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
+index d9c4e10cb6..6976d5f5f3 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRule.kt
+@@ -1,11 +1,11 @@
+ package com.pinterest.ktlint.ruleset.standard.rules
+ 
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType
++import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUN
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUNCTION_LITERAL
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.FUNCTION_TYPE
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.LPAR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.NULLABLE_TYPE
+-import com.pinterest.ktlint.rule.engine.core.api.ElementType.PRIMARY_CONSTRUCTOR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.RPAR
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.TYPE_PARAMETER_LIST
+ import com.pinterest.ktlint.rule.engine.core.api.ElementType.VALUE_PARAMETER
+@@ -26,7 +26,6 @@ import com.pinterest.ktlint.rule.engine.core.api.leavesIncludingSelf
+ import com.pinterest.ktlint.rule.engine.core.api.nextLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.prevCodeLeaf
+ import com.pinterest.ktlint.rule.engine.core.api.prevLeaf
+-import com.pinterest.ktlint.rule.engine.core.api.prevSibling
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceAfterMe
+ import com.pinterest.ktlint.rule.engine.core.api.upsertWhitespaceBeforeMe
+ import com.pinterest.ktlint.ruleset.standard.StandardRule
+@@ -34,9 +33,7 @@ import org.jetbrains.kotlin.com.intellij.lang.ASTNode
+ import org.jetbrains.kotlin.com.intellij.psi.PsiWhiteSpace
+ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.LeafPsiElement
+ import org.jetbrains.kotlin.com.intellij.psi.impl.source.tree.PsiWhiteSpaceImpl
+-import org.jetbrains.kotlin.psi.KtTypeArgumentList
+ import org.jetbrains.kotlin.psi.psiUtil.children
+-import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
+ import org.jetbrains.kotlin.psi.psiUtil.leaves
+ 
+ public class ParameterListWrappingRule :
+@@ -207,7 +204,7 @@ public class ParameterListWrappingRule :
+             //         param1: T
+             //         param2: R
+             //     )
+-            child.treeParent.hasTypeParameterListInFront() -> -1
++            child.treeParent.isFunWithTypeParameterListInFront() -> -1
+ 
+             else -> 0
+         }.let {
+@@ -306,20 +303,13 @@ public class ParameterListWrappingRule :
+             else -> throw UnsupportedOperationException()
+         }
+ 
+-    private fun ASTNode.hasTypeParameterListInFront(): Boolean {
+-        val parent = this.treeParent
+-        val typeParameterList =
+-            if (parent.elementType == PRIMARY_CONSTRUCTOR) {
+-                parent.prevSibling { it.elementType == TYPE_PARAMETER_LIST }
+-            } else {
+-                parent.children().firstOrNull { it.elementType == TYPE_PARAMETER_LIST }
+-            }
+-        val typeListNode =
+-            typeParameterList
+-                ?: parent.psi.collectDescendantsOfType<KtTypeArgumentList>().firstOrNull()?.node
+-                ?: return false
+-        return typeListNode.children().any { it.isWhiteSpaceWithNewline() }
+-    }
++    private fun ASTNode.isFunWithTypeParameterListInFront() =
++        treeParent
++            .takeIf { elementType == FUN }
++            ?.findChildByType(TYPE_PARAMETER_LIST)
++            ?.children()
++            ?.any { it.isWhiteSpaceWithNewline() }
++            ?: false
+ }
+ 
+ public val PARAMETER_LIST_WRAPPING_RULE_ID: RuleId = ParameterListWrappingRule().ruleId
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/StringTemplateIndentRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/StringTemplateIndentRule.kt
+index 78ba388e0c..2e8592e213 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/StringTemplateIndentRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/StringTemplateIndentRule.kt
+@@ -212,7 +212,7 @@ public class StringTemplateIndentRule :
+                         }
+                     if (currentIndent.contains(wrongIndentChar)) {
+                         checkAndFixWrongIndentationChar(
+-                            it = it,
++                            node = it,
+                             oldIndent = currentIndent,
+                             newIndent = newIndent,
+                             newContent = currentContent,
+@@ -249,15 +249,15 @@ public class StringTemplateIndentRule :
+                 true,
+             )
+             if (autoCorrect) {
+-                (firstNodeAfterOpeningQuotes as LeafPsiElement).rawReplaceWithText(
+-                    "\n" + indent + firstNodeAfterOpeningQuotes.text,
++                (firstNodeAfterOpeningQuotes as LeafPsiElement).rawInsertBeforeMe(
++                    LeafPsiElement(REGULAR_STRING_PART, "\n" + indent),
+                 )
+             }
+         }
+     }
+ 
+     private fun checkAndFixWrongIndentationChar(
+-        it: ASTNode,
++        node: ASTNode,
+         oldIndent: String,
+         newIndent: String,
+         newContent: String,
+@@ -265,12 +265,12 @@ public class StringTemplateIndentRule :
+         autoCorrect: Boolean,
+     ) {
+         emit(
+-            it.startOffset + oldIndent.indexOf(wrongIndentChar),
++            node.startOffset + oldIndent.indexOf(wrongIndentChar),
+             "Unexpected '$wrongIndentDescription' character(s) in margin of multiline string",
+             true,
+         )
+         if (autoCorrect) {
+-            (it.firstChildNode as LeafPsiElement).rawReplaceWithText(
++            (node.firstChildNode as LeafPsiElement).rawReplaceWithText(
+                 newIndent + newContent,
+             )
+         }
+@@ -316,8 +316,8 @@ public class StringTemplateIndentRule :
+                 true,
+             )
+             if (autoCorrect) {
+-                (lastNodeBeforeClosingQuotes as LeafPsiElement).rawReplaceWithText(
+-                    lastNodeBeforeClosingQuotes.text + "\n" + indent,
++                (lastNodeBeforeClosingQuotes as LeafPsiElement).rawInsertAfterMe(
++                    LeafPsiElement(REGULAR_STRING_PART, "\n" + indent),
+                 )
+             }
+         }
+diff --git a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
+index 244ea97667..784a18ed0b 100644
+--- a/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
++++ b/ktlint-ruleset-standard/src/main/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRule.kt
+@@ -54,6 +54,7 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.INDENT_STYLE_PROPE
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.MAX_LINE_LENGTH_PROPERTY_OFF
+ import com.pinterest.ktlint.rule.engine.core.api.firstChildLeafOrSelf
++import com.pinterest.ktlint.rule.engine.core.api.hasNewLineInClosedRange
+ import com.pinterest.ktlint.rule.engine.core.api.indent
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOf
+ import com.pinterest.ktlint.rule.engine.core.api.isPartOfComment
+@@ -151,53 +152,53 @@ public class WrappingRule :
+     ) {
+         require(node.elementType == BLOCK)
+ 
+-        val startOfBlock = node.prevLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
+-        if (startOfBlock?.elementType != LBRACE) {
++        val lbrace =
++            node
++                .getStartOfBlock()
++                ?.takeIf { it.elementType == LBRACE }
++                ?: return
++        if (lbrace.followedByNewline() ||
++            lbrace.followedByEolComment() ||
++            lbrace.isPartOf(LONG_STRING_TEMPLATE_ENTRY)
++        ) {
++            // String template inside raw string literal may exceed the maximum line length
+             return
+         }
+-        val blockIsPrecededByWhitespaceContainingNewline = startOfBlock.nextLeaf().isWhiteSpaceWithNewline()
+-        val endOfBlock = node.lastChildLeafOrSelf().nextLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
+-        val blockIsFollowedByWhitespaceContainingNewline = endOfBlock?.prevLeaf().isWhiteSpaceWithNewline()
+-        val wrapBlock =
+-            when {
+-                startOfBlock.isPartOf(LONG_STRING_TEMPLATE_ENTRY) -> {
+-                    // String template inside raw string literal may exceed the maximum line length
+-                    false
+-                }
+-                blockIsPrecededByWhitespaceContainingNewline -> false
+-                node.textContains('\n') || blockIsFollowedByWhitespaceContainingNewline -> {
+-                    // A multiline block should always be wrapped unless it starts with an EOL comment
+-                    node.firstChildLeafOrSelf().elementType != EOL_COMMENT
+-                }
+-                maxLineLength != MAX_LINE_LENGTH_PROPERTY_OFF -> {
+-                    val lengthUntilBeginOfLine =
+-                        node
+-                            .leaves(false)
+-                            .takeWhile { !it.isWhiteSpaceWithNewline() }
+-                            .sumOf { it.textLength }
+-                    val lengthUntilEndOfLine =
+-                        node
+-                            .firstChildLeafOrSelf()
+-                            .leavesIncludingSelf()
+-                            .takeWhile { !it.isWhiteSpaceWithNewline() }
+-                            .sumOf { it.textLength }
+-                    lengthUntilBeginOfLine + lengthUntilEndOfLine > maxLineLength
++
++        node
++            .takeUnless { it.firstChildLeafOrSelf().elementType == EOL_COMMENT }
++            ?.getEndOfBlock()
++            ?.takeIf { it.elementType == RBRACE }
++            ?.let { rbrace ->
++                if (hasNewLineInClosedRange(lbrace, rbrace)) {
++                    requireNewlineAfterLeaf(lbrace, autoCorrect, emit)
+                 }
+-                else -> false
+             }
+-        if (wrapBlock) {
+-            startOfBlock
+-                .takeIf { !it.nextLeaf().isWhiteSpaceWithNewline() }
+-                ?.let { leafNodeBeforeBlock ->
+-                    requireNewlineAfterLeaf(
+-                        leafNodeBeforeBlock,
+-                        autoCorrect,
+-                        emit,
+-                    )
+-                }
++
++        if (maxLineLength != MAX_LINE_LENGTH_PROPERTY_OFF) {
++            val lengthUntilBeginOfLine =
++                node
++                    .leaves(false)
++                    .takeWhile { !it.isWhiteSpaceWithNewline() }
++                    .sumOf { it.textLength }
++            val lengthUntilEndOfLine =
++                node
++                    .firstChildLeafOrSelf()
++                    .leavesIncludingSelf()
++                    .takeWhile { !it.isWhiteSpaceWithNewline() }
++                    .sumOf { it.textLength }
++            if (lengthUntilBeginOfLine + lengthUntilEndOfLine > maxLineLength) {
++                requireNewlineAfterLeaf(lbrace, autoCorrect, emit)
++            }
+         }
+     }
+ 
++    private fun ASTNode.followedByEolComment() =
++        null !=
++            leaves()
++                .takeWhile { it.isWhiteSpaceWithoutNewline() || it.elementType == EOL_COMMENT }
++                .firstOrNull { it.elementType == EOL_COMMENT }
++
+     private fun rearrangeBlock(
+         node: ASTNode,
+         autoCorrect: Boolean,
+@@ -546,7 +547,18 @@ public class WrappingRule :
+             return
+         }
+         if (noNewLineInClosedRange(previousCodeLeaf, nextCodeLeaf)) {
+-            requireNewlineAfterLeaf(node, autoCorrect, emit, indent = previousCodeLeaf.indent())
++            requireNewlineAfterLeaf(node, autoCorrect, emit, previousCodeLeaf.indent())
++            node
++                .treeParent
++                .takeIf { it.elementType == BLOCK }
++                ?.let { block ->
++                    beforeVisitBlock(block, autoCorrect, emit)
++                    block
++                        .treeParent
++                        .takeIf { it.elementType == FUNCTION_LITERAL }
++                        ?.findChildByType(ARROW)
++                        ?.let { arrow -> rearrangeArrow(arrow, autoCorrect, emit) }
++                }
+         }
+     }
+ 
+@@ -659,28 +671,55 @@ public class WrappingRule :
+         emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+     ) {
+         if (node.elementType == BLOCK) {
+-            val startOfBlock = node.prevLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
+-            if (startOfBlock?.elementType != LBRACE) {
+-                return
+-            }
+-            val blockIsPrecededByWhitespaceContainingNewline = startOfBlock.nextLeaf().isWhiteSpaceWithNewline()
+-            val endOfBlock = node.lastChildLeafOrSelf().nextLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
+-            val blockIsFollowedByWhitespaceContainingNewline = endOfBlock?.prevLeaf().isWhiteSpaceWithNewline()
+-            val wrapBlock =
+-                !blockIsFollowedByWhitespaceContainingNewline && (
+-                    blockIsPrecededByWhitespaceContainingNewline || node.textContains('\n')
+-                    )
+-            if (wrapBlock && endOfBlock != null) {
+-                requireNewlineBeforeLeaf(
+-                    endOfBlock,
+-                    autoCorrect,
+-                    emit,
+-                    indentConfig.parentIndentOf(node),
+-                )
+-            }
++            val lbrace =
++                node
++                    .getStartOfBlock()
++                    ?.takeIf { it.elementType == LBRACE }
++                    ?: return
++            node
++                .getEndOfBlock()
++                ?.takeUnless { it.isPrecededByNewline() }
++                ?.let { rbrace ->
++                    if (hasNewLineInClosedRange(lbrace, rbrace)) {
++                        requireNewlineBeforeLeaf(
++                            rbrace,
++                            autoCorrect,
++                            emit,
++                            indentConfig.parentIndentOf(node),
++                        )
++                    }
++                }
+         }
+     }
+ 
++    private fun ASTNode.followedByNewline() = nextLeaf().isWhiteSpaceWithNewline()
++
++    private fun ASTNode.isPrecededByNewline() = prevLeaf().isWhiteSpaceWithNewline()
++
++    private fun ASTNode.getStartOfBlock() =
++        firstChildLeafOrSelf()
++            .let { node ->
++                if (node.elementType == LBRACE) {
++                    // WHEN-entry block have LBRACE and RBRACE as first and last elements
++                    node
++                } else {
++                    // Other blocks have LBRACE and RBRACE as siblings of the block
++                    node.prevLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
++                }
++            }
++
++    private fun ASTNode.getEndOfBlock() =
++        lastChildLeafOrSelf()
++            .let { node ->
++                if (node.elementType == RBRACE && treeParent.elementType != FUNCTION_LITERAL) {
++                    // WHEN-entry block have LBRACE and RBRACE as first and last elements
++                    node
++                } else {
++                    // Other blocks have LBRACE and RBRACE as siblings of the block
++                    node.nextLeaf { !it.isPartOfComment() && !it.isWhiteSpace() }
++                }
++            }
++
+     private companion object {
+         private val LTOKEN_SET = TokenSet.create(LPAR, LBRACE, LBRACKET, LT)
+         private val RTOKEN_SET = TokenSet.create(RPAR, RBRACE, RBRACKET, GT)

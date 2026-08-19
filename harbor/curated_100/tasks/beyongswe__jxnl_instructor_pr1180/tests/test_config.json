@@ -1,0 +1,16 @@
+{
+  "instance_id": "jxnl_instructor_pr1180",
+  "task_type": "depmigrate",
+  "fail_to_pass": [
+    "test_fail_to_pass.py::test_jiter_constraint_min_version"
+  ],
+  "pass_to_pass": [
+    "tests/dsl/test_partial.py::test_partial",
+    "tests/dsl/test_partial.py::test_partial_with_whitespace",
+    "tests/dsl/test_simple_type.py::SimpleTypeTests::test_is_simple_type_with_annotated",
+    "tests/dsl/test_simple_type.py::SimpleTypeTests::test_is_simple_type_with_float",
+    "tests/dsl/test_simple_type.py::SimpleTypeTests::test_is_simple_type_with_literal",
+    "tests/dsl/test_simple_type.py::SimpleTypeTests::test_is_simple_type_with_str",
+    "tests/llm/test_litellm.py::test_litellm_create"
+  ]
+}

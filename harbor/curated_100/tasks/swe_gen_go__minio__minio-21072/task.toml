@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "feature"
+tags = [ "go", "backend", "auth",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_go__minio__minio-21072"
+source_benchmark = "swe_gen_go"
+repo = "minio/minio"
+base_commit = "e88d494775d8548816395cf2b0c014a3626cda74"
+language = "go"
+task_type = "feature_integration"
+context_bracket = "256K"
+composite_score = 11
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 43
+change_entropy = 1.8847780328548265
+probe_hard = true

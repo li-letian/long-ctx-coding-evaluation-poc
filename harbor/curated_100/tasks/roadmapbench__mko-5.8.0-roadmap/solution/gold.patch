@@ -1,0 +1,4172 @@
+diff --git a/packages/better-sqlite/CHANGELOG.md b/packages/better-sqlite/CHANGELOG.md
+index a469f5922..117f25d04 100644
+--- a/packages/better-sqlite/CHANGELOG.md
++++ b/packages/better-sqlite/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/better-sqlite
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/better-sqlite
+diff --git a/packages/better-sqlite/package.json b/packages/better-sqlite/package.json
+index bfec510e3..6cb651891 100644
+--- a/packages/better-sqlite/package.json
++++ b/packages/better-sqlite/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/better-sqlite",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,13 +58,13 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
+-    "better-sqlite3": "8.5.0",
++    "@mikro-orm/knex": "^5.8.0",
++    "better-sqlite3": "8.6.0",
+     "fs-extra": "11.1.1",
+     "sqlstring-sqlite": "0.1.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/better-sqlite/src/BetterSqliteConnection.ts b/packages/better-sqlite/src/BetterSqliteConnection.ts
+index 5bf48623f..99c764777 100644
+--- a/packages/better-sqlite/src/BetterSqliteConnection.ts
++++ b/packages/better-sqlite/src/BetterSqliteConnection.ts
+@@ -1,9 +1,7 @@
+ import { ensureDir, readFile } from 'fs-extra';
+ import { dirname } from 'path';
+-import type { Knex } from '@mikro-orm/knex';
+-import { AbstractSqlConnection, MonkeyPatchable } from '@mikro-orm/knex';
+-import type { Dictionary } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { AbstractSqlConnection, MonkeyPatchable, type Knex } from '@mikro-orm/knex';
++import { Utils, type Dictionary } from '@mikro-orm/core';
+ 
+ export class BetterSqliteConnection extends AbstractSqlConnection {
+ 
+diff --git a/packages/better-sqlite/src/BetterSqliteExceptionConverter.ts b/packages/better-sqlite/src/BetterSqliteExceptionConverter.ts
+index 1ef0cd968..2ebe53e99 100644
+--- a/packages/better-sqlite/src/BetterSqliteExceptionConverter.ts
++++ b/packages/better-sqlite/src/BetterSqliteExceptionConverter.ts
+@@ -1,8 +1,7 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+ import {
+   ConnectionException, ExceptionConverter, InvalidFieldNameException, LockWaitTimeoutException, NonUniqueFieldNameException, CheckConstraintViolationException,
+   NotNullConstraintViolationException, ReadOnlyException, SyntaxErrorException, TableExistsException, TableNotFoundException, UniqueConstraintViolationException,
+-  ForeignKeyConstraintViolationException,
++  ForeignKeyConstraintViolationException, type Dictionary, type DriverException,
+ } from '@mikro-orm/core';
+ 
+ export class BetterSqliteExceptionConverter extends ExceptionConverter {
+diff --git a/packages/better-sqlite/src/BetterSqliteMikroORM.ts b/packages/better-sqlite/src/BetterSqliteMikroORM.ts
+index 2543ab890..e054be9cd 100644
+--- a/packages/better-sqlite/src/BetterSqliteMikroORM.ts
++++ b/packages/better-sqlite/src/BetterSqliteMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { BetterSqliteDriver } from './BetterSqliteDriver';
+ 
+ /**
+diff --git a/packages/better-sqlite/src/BetterSqlitePlatform.ts b/packages/better-sqlite/src/BetterSqlitePlatform.ts
+index 36fb20067..a8bac1c5a 100644
+--- a/packages/better-sqlite/src/BetterSqlitePlatform.ts
++++ b/packages/better-sqlite/src/BetterSqlitePlatform.ts
+@@ -1,7 +1,6 @@
+ // @ts-ignore
+ import { escape } from 'sqlstring-sqlite';
+-import type { EntityProperty } from '@mikro-orm/core';
+-import { expr, JsonProperty, Utils } from '@mikro-orm/core';
++import { JsonProperty, Utils, type EntityProperty } from '@mikro-orm/core';
+ import { AbstractSqlPlatform } from '@mikro-orm/knex';
+ import { BetterSqliteSchemaHelper } from './BetterSqliteSchemaHelper';
+ import { BetterSqliteExceptionConverter } from './BetterSqliteExceptionConverter';
+diff --git a/packages/better-sqlite/src/BetterSqliteSchemaHelper.ts b/packages/better-sqlite/src/BetterSqliteSchemaHelper.ts
+index c98438a32..a15b9db41 100644
+--- a/packages/better-sqlite/src/BetterSqliteSchemaHelper.ts
++++ b/packages/better-sqlite/src/BetterSqliteSchemaHelper.ts
+@@ -1,6 +1,5 @@
+ import type { Connection, Dictionary } from '@mikro-orm/core';
+-import type { AbstractSqlConnection, Index, Check } from '@mikro-orm/knex';
+-import { SchemaHelper } from '@mikro-orm/knex';
++import { SchemaHelper, type AbstractSqlConnection, type Index, type Check } from '@mikro-orm/knex';
+ 
+ export class BetterSqliteSchemaHelper extends SchemaHelper {
+ 
+diff --git a/packages/cli/CHANGELOG.md b/packages/cli/CHANGELOG.md
+index 7f2e37132..1b2a41a37 100644
+--- a/packages/cli/CHANGELOG.md
++++ b/packages/cli/CHANGELOG.md
+@@ -3,6 +3,17 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Features
++
++* **cli:** add `--drop-db` flag to `migration:fresh` and `schema:fresh` ([cf1db80](https://github.com/mikro-orm/mikro-orm/commit/cf1db80b26a2f4e9f6fd917ee78a0925bebc215d)), closes [#4569](https://github.com/mikro-orm/mikro-orm/issues/4569)
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/cli
+diff --git a/packages/cli/package.json b/packages/cli/package.json
+index 87359aa0b..988d80497 100644
+--- a/packages/cli/package.json
++++ b/packages/cli/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/cli",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -63,16 +63,16 @@
+   },
+   "dependencies": {
+     "@jercle/yargonaut": "1.1.5",
+-    "@mikro-orm/core": "^5.7.14",
+-    "@mikro-orm/knex": "^5.7.14",
++    "@mikro-orm/core": "^5.8.0",
++    "@mikro-orm/knex": "^5.8.0",
+     "fs-extra": "11.1.1",
+     "tsconfig-paths": "4.2.0",
+     "yargs": "17.7.2"
+   },
+   "devDependencies": {
+-    "@mikro-orm/entity-generator": "^5.7.14",
+-    "@mikro-orm/migrations": "^5.7.14",
+-    "@mikro-orm/seeder": "^5.7.14"
++    "@mikro-orm/entity-generator": "^5.8.0",
++    "@mikro-orm/migrations": "^5.8.0",
++    "@mikro-orm/seeder": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/better-sqlite": "^5.0.0",
+diff --git a/packages/cli/src/CLIConfigurator.ts b/packages/cli/src/CLIConfigurator.ts
+index e55317d4e..b4f3ae427 100644
+--- a/packages/cli/src/CLIConfigurator.ts
++++ b/packages/cli/src/CLIConfigurator.ts
+@@ -1,5 +1,4 @@
+-import type { Argv } from 'yargs';
+-import yargs from 'yargs';
++import yargs, { type Argv } from 'yargs';
+ 
+ import { ConfigurationLoader, Utils } from '@mikro-orm/core';
+ import { ClearCacheCommand } from './commands/ClearCacheCommand';
+diff --git a/packages/cli/src/CLIHelper.ts b/packages/cli/src/CLIHelper.ts
+index 215fdc2f8..fe4b6ebb8 100644
+--- a/packages/cli/src/CLIHelper.ts
++++ b/packages/cli/src/CLIHelper.ts
+@@ -1,9 +1,6 @@
+ import { pathExists } from 'fs-extra';
+ import yargs from 'yargs';
+-import { platform } from 'os';
+-import { fileURLToPath } from 'url';
+-import type { Configuration, IDatabaseDriver, Options } from '@mikro-orm/core';
+-import { colors, ConfigurationLoader, MikroORM, Utils } from '@mikro-orm/core';
++import { colors, ConfigurationLoader, MikroORM, Utils, type Configuration, type IDatabaseDriver, type Options } from '@mikro-orm/core';
+ 
+ /**
+  * @internal
+diff --git a/packages/cli/src/commands/DebugCommand.ts b/packages/cli/src/commands/DebugCommand.ts
+index 9096058c2..28c4ffd80 100644
+--- a/packages/cli/src/commands/DebugCommand.ts
++++ b/packages/cli/src/commands/DebugCommand.ts
+@@ -1,5 +1,4 @@
+ import type { CommandModule } from 'yargs';
+-import type { Configuration } from '@mikro-orm/core';
+ import { ConfigurationLoader, Utils, colors, MikroORM } from '@mikro-orm/core';
+ 
+ import { CLIHelper } from '../CLIHelper';
+diff --git a/packages/cli/src/commands/ImportCommand.ts b/packages/cli/src/commands/ImportCommand.ts
+index 4894a8a11..d76d3fa0e 100644
+--- a/packages/cli/src/commands/ImportCommand.ts
++++ b/packages/cli/src/commands/ImportCommand.ts
+@@ -1,5 +1,4 @@
+-import type { MikroORM } from '@mikro-orm/core';
+-import { colors } from '@mikro-orm/core';
++import { colors, type MikroORM } from '@mikro-orm/core';
+ import type { AbstractSqlDriver } from '@mikro-orm/knex';
+ import type { ArgumentsCamelCase, CommandModule } from 'yargs';
+ import { CLIHelper } from '../CLIHelper';
+diff --git a/packages/cli/src/commands/MigrationCommandFactory.ts b/packages/cli/src/commands/MigrationCommandFactory.ts
+index 1ff9b7089..0488f51cf 100644
+--- a/packages/cli/src/commands/MigrationCommandFactory.ts
++++ b/packages/cli/src/commands/MigrationCommandFactory.ts
+@@ -1,6 +1,5 @@
+ import type { ArgumentsCamelCase, Argv, CommandModule } from 'yargs';
+-import type { Configuration, MikroORM, MikroORMOptions, IMigrator } from '@mikro-orm/core';
+-import { Utils, colors } from '@mikro-orm/core';
++import { Utils, colors, type Configuration, type MikroORM, type MikroORMOptions, type IMigrator } from '@mikro-orm/core';
+ import type { MigrateOptions } from '@mikro-orm/migrations';
+ import { CLIHelper } from '../CLIHelper';
+ 
+@@ -121,6 +120,10 @@ export class MigrationCommandFactory {
+       type: 'string',
+       desc: 'Allows to seed the database after dropping it and rerunning all migrations',
+     });
++    args.option('drop-db', {
++      type: 'boolean',
++      desc: 'Drop the whole database',
++    });
+   }
+ 
+   private static async handleUpDownCommand(args: ArgumentsCamelCase<Options>, migrator: IMigrator, method: MigratorMethod) {
+@@ -184,7 +187,7 @@ export class MigrationCommandFactory {
+ 
+   private static async handleFreshCommand(args: ArgumentsCamelCase<Options>, migrator: IMigrator, orm: MikroORM) {
+     const generator = orm.getSchemaGenerator();
+-    await generator.dropSchema({ dropMigrationsTable: true });
++    await generator.dropSchema({ dropMigrationsTable: true, dropDb: args.dropDb });
+     CLIHelper.dump(colors.green('Dropped schema successfully'));
+     const opts = MigrationCommandFactory.getUpDownOptions(args);
+     await migrator.up(opts);
+@@ -243,4 +246,4 @@ export class MigrationCommandFactory {
+ type MigratorMethod = 'create' | 'check' | 'up' | 'down' | 'list' | 'pending' | 'fresh';
+ type CliUpDownOptions = { to?: string | number; from?: string | number; only?: string };
+ type GenerateOptions = { dump?: boolean; blank?: boolean; initial?: boolean; path?: string; disableFkChecks?: boolean; seed: string; name?: string };
+-type Options = GenerateOptions & CliUpDownOptions;
++type Options = GenerateOptions & CliUpDownOptions & { dropDb?: boolean };
+diff --git a/packages/cli/src/commands/SchemaCommandFactory.ts b/packages/cli/src/commands/SchemaCommandFactory.ts
+index d09f0d7da..c6fd84f2f 100644
+--- a/packages/cli/src/commands/SchemaCommandFactory.ts
++++ b/packages/cli/src/commands/SchemaCommandFactory.ts
+@@ -53,7 +53,7 @@ export class SchemaCommandFactory {
+       desc: 'Set the current schema for wildcard schema entities',
+     });
+ 
+-    if (command === 'create' || command === 'fresh') {
++    if (['create', 'fresh'].includes(command)) {
+       args.option('seed', {
+         type: 'string',
+         desc: 'Allows to seed the database on create or drop and recreate',
+@@ -78,6 +78,9 @@ export class SchemaCommandFactory {
+         type: 'boolean',
+         desc: 'Drop also migrations table',
+       });
++    }
++
++    if (['drop', 'fresh'].includes(command)) {
+       args.option('drop-db', {
+         type: 'boolean',
+         desc: 'Drop the whole database',
+diff --git a/packages/core/CHANGELOG.md b/packages/core/CHANGELOG.md
+index d7691d0e8..37b9c40af 100644
+--- a/packages/core/CHANGELOG.md
++++ b/packages/core/CHANGELOG.md
+@@ -3,6 +3,44 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Bug Fixes
++
++* **core:** default baseUrl value to '.' when registering ts-node ([#4680](https://github.com/mikro-orm/mikro-orm/issues/4680)) ([cc0fc5f](https://github.com/mikro-orm/mikro-orm/commit/cc0fc5f8e4190270c197c3f0c1d2f326fd133212)), closes [#4679](https://github.com/mikro-orm/mikro-orm/issues/4679)
++* **core:** fix assigning collection items with `updateNestedEntities: false` ([e1bfd20](https://github.com/mikro-orm/mikro-orm/commit/e1bfd20502d22d4760e3edebc142f356ab4043f3))
++* **core:** fix metadata cache for `@Check()` with callback signature ([44d973e](https://github.com/mikro-orm/mikro-orm/commit/44d973e2e041440bbca69978a3e8e0409862ed5b)), closes [#4505](https://github.com/mikro-orm/mikro-orm/issues/4505)
++* **core:** fix removing entity that has an inverse relation with M:1 `owner` property ([fbed4a6](https://github.com/mikro-orm/mikro-orm/commit/fbed4a67d56301e90b85eb7c09423532e12dcb6f)), closes [#4578](https://github.com/mikro-orm/mikro-orm/issues/4578)
++* **core:** ignore null values of unknown properties in `assign()` ([a600f55](https://github.com/mikro-orm/mikro-orm/commit/a600f55c0c75400c33dffd845feb4938f256a86e)), closes [#4566](https://github.com/mikro-orm/mikro-orm/issues/4566)
++* **core:** remove old items from 1:m collections via `set()` even if not initialized ([b03e165](https://github.com/mikro-orm/mikro-orm/commit/b03e1656d6bf0a626bdca2f4395ef3a221acfcbf))
++* **core:** respect filters with joined loading strategy ([#4683](https://github.com/mikro-orm/mikro-orm/issues/4683)) ([847c35a](https://github.com/mikro-orm/mikro-orm/commit/847c35a5ae263ea876012747308994d458b1a5f0)), closes [#704](https://github.com/mikro-orm/mikro-orm/issues/704) [#2440](https://github.com/mikro-orm/mikro-orm/issues/2440)
++* **core:** support calling `em.findAndCount()` on virtual entities with `orderBy` ([7f328ac](https://github.com/mikro-orm/mikro-orm/commit/7f328acd733460709df9101248488fd7adfdf1f4)), closes [#4628](https://github.com/mikro-orm/mikro-orm/issues/4628)
++* **core:** support calling `em.insertMany()` with empty array ([2f65bc8](https://github.com/mikro-orm/mikro-orm/commit/2f65bc8f71d776b8b38658edf23d37cc5f5daabc)), closes [#4640](https://github.com/mikro-orm/mikro-orm/issues/4640)
++* **mysql:** fix extra updates on entities with non-primary autoincrement property ([5d6ebe3](https://github.com/mikro-orm/mikro-orm/commit/5d6ebe326a3e26343c268f55806a9aa97d66f439)), closes [#4577](https://github.com/mikro-orm/mikro-orm/issues/4577)
++* **query-builder:** make `QBFilterQuery` type more strict ([755ef67](https://github.com/mikro-orm/mikro-orm/commit/755ef67fd6fa8a3764314c4c7d3fe70b53d9330d))
++* **schema:** respect `columnType` on enum properties ([#4601](https://github.com/mikro-orm/mikro-orm/issues/4601)) ([0eae590](https://github.com/mikro-orm/mikro-orm/commit/0eae5900f42d6c7394dfc57422c84975cc7127fb))
++
++
++### Features
++
++* **core:** add `clear` option to `em.transactional()` ([01d1ad7](https://github.com/mikro-orm/mikro-orm/commit/01d1ad7a3fc4d07c7605b34609c60ae8dce000d8))
++* **core:** add `Collection.isEmpty()` method ([#4599](https://github.com/mikro-orm/mikro-orm/issues/4599)) ([2d8d506](https://github.com/mikro-orm/mikro-orm/commit/2d8d506f9ea689ddbde41dafc454bbd59fe6f7e9))
++* **core:** add `Collection.slice()` method ([#4608](https://github.com/mikro-orm/mikro-orm/issues/4608)) ([7c99c37](https://github.com/mikro-orm/mikro-orm/commit/7c99c37faec3f0c77fb897b0853930a75c2cd760))
++* **core:** add `Collection` helpers `map/filter/reduce/exists/findFirst/indexBy` ([3ba33ac](https://github.com/mikro-orm/mikro-orm/commit/3ba33aca5a73649a7290d5daf9c6d85af3c33d93)), closes [#4592](https://github.com/mikro-orm/mikro-orm/issues/4592)
++* **core:** allow disabling duplicate entities discovery validation ([#4618](https://github.com/mikro-orm/mikro-orm/issues/4618)) ([3ff0dda](https://github.com/mikro-orm/mikro-orm/commit/3ff0ddae5d56ad36009531cafedaab931c522300))
++* **core:** allow enabling result cache globally ([5876c99](https://github.com/mikro-orm/mikro-orm/commit/5876c99e398919ca63ce105c644a8621813ffffa)), closes [#4656](https://github.com/mikro-orm/mikro-orm/issues/4656)
++* **core:** allow fine-grained control over `em.upsert()` ([#4669](https://github.com/mikro-orm/mikro-orm/issues/4669)) ([ab0ddee](https://github.com/mikro-orm/mikro-orm/commit/ab0ddee271149dd201e5661fa38f6d7b1b9054ef)), closes [#4325](https://github.com/mikro-orm/mikro-orm/issues/4325) [#4602](https://github.com/mikro-orm/mikro-orm/issues/4602)
++* **core:** allow global config option for `disableIdentityMap` ([ef32b14](https://github.com/mikro-orm/mikro-orm/commit/ef32b14111245caba8cc9f7298eb8f81a88488a6)), closes [#4653](https://github.com/mikro-orm/mikro-orm/issues/4653)
++* **core:** respect `batchSize` in `em.upsertMany()` ([4a21c33](https://github.com/mikro-orm/mikro-orm/commit/4a21c33954649a031460fa474539f54b81eec5a0)), closes [#4421](https://github.com/mikro-orm/mikro-orm/issues/4421)
++* **entity-generator:** allow skipping some tables or columns ([e603108](https://github.com/mikro-orm/mikro-orm/commit/e603108445ed97b05cb48dd60830bb04cb095d57)), closes [#4584](https://github.com/mikro-orm/mikro-orm/issues/4584)
++* **sql:** add `readOnly` option to `em.begin()` and `em.transactional()` ([86bb7d4](https://github.com/mikro-orm/mikro-orm/commit/86bb7d4f99f37409180274c4e13c0bac82d4f334))
++* **sql:** allow specifying query comments ([06d4d20](https://github.com/mikro-orm/mikro-orm/commit/06d4d203cc28e33d664b48b907d3e372fc90f516))
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ 
+diff --git a/packages/core/package.json b/packages/core/package.json
+index 2332122e8..1d572caa6 100644
+--- a/packages/core/package.json
++++ b/packages/core/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/core",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -19,6 +19,7 @@
+     "type": "git",
+     "url": "git+ssh://git@github.com/mikro-orm/mikro-orm.git"
+   },
++  "funding": "https://github.com/sponsors/b4nan",
+   "keywords": [
+     "orm",
+     "mongo",
+@@ -63,7 +64,7 @@
+     "dotenv": "16.3.1",
+     "fs-extra": "11.1.1",
+     "globby": "11.1.0",
+-    "mikro-orm": "^5.7.14",
++    "mikro-orm": "^5.8.0",
+     "reflect-metadata": "0.1.13"
+   },
+   "peerDependencies": {
+diff --git a/packages/core/src/EntityManager.ts b/packages/core/src/EntityManager.ts
+index a8c62f769..0fa750070 100644
+--- a/packages/core/src/EntityManager.ts
++++ b/packages/core/src/EntityManager.ts
+@@ -1,8 +1,16 @@
+ import { inspect } from 'util';
+-import type { Configuration } from './utils';
+-import { QueryHelper, TransactionContext, Utils } from './utils';
+-import type { AssignOptions, EntityLoaderOptions, EntityRepository, IdentifiedReference } from './entity';
+-import { EntityAssigner, EntityFactory, EntityLoader, EntityValidator, helper, Reference } from './entity';
++import { type Configuration, getOnConflictReturningFields, QueryHelper, TransactionContext, Utils } from './utils';
++import {
++  type AssignOptions,
++  EntityAssigner,
++  EntityFactory,
++  EntityLoader,
++  type EntityLoaderOptions,
++  type EntityRepository,
++  EntityValidator,
++  helper,
++  Reference,
++} from './entity';
+ import { ChangeSet, ChangeSetType, UnitOfWork } from './unit-of-work';
+ import type {
+   CountOptions,
+@@ -17,6 +25,8 @@ import type {
+   LockOptions,
+   NativeInsertUpdateOptions,
+   UpdateOptions,
++  UpsertManyOptions,
++  UpsertOptions,
+ } from './drivers';
+ import type {
+   AnyEntity,
+@@ -34,17 +44,26 @@ import type {
+   IHydrator,
+   Loaded,
+   MaybePromise,
++  ObjectQuery,
+   Populate,
+   PopulateOptions,
+   Primary,
++  Ref,
+   RequiredEntityData,
+ } from './typings';
+-import type { TransactionOptions } from './enums';
+-import { EventType, FlushMode, LoadStrategy, LockMode, PopulateHint, ReferenceType, SCALAR_TYPES } from './enums';
++import {
++  EventType,
++  FlushMode,
++  LoadStrategy,
++  LockMode,
++  PopulateHint,
++  ReferenceType,
++  SCALAR_TYPES,
++  type TransactionOptions,
++} from './enums';
+ import type { MetadataStorage } from './metadata';
+ import type { Transaction } from './connections';
+-import type { FlushEventArgs } from './events';
+-import { EventManager, TransactionEventBroadcaster } from './events';
++import { EventManager, type FlushEventArgs, TransactionEventBroadcaster } from './events';
+ import type { EntityComparator } from './utils/EntityComparator';
+ import { OptimisticLockError, ValidationError } from './errors';
+ 
+@@ -145,7 +164,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     Entity extends object,
+     Hint extends string = never,
+   >(entityName: EntityName<Entity>, where: FilterQuery<Entity>, options: FindOptions<Entity, Hint> = {}): Promise<Loaded<Entity, Hint>[]> {
+-    if (options.disableIdentityMap) {
++    if (options.disableIdentityMap ?? this.config.get('disableIdentityMap')) {
+       const em = this.getContext(false);
+       const fork = em.fork();
+       const ret = await fork.find<Entity, Hint>(entityName, where, { ...options, disableIdentityMap: false });
+@@ -167,7 +186,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     if (cached?.data) {
+       await em.entityLoader.populate<Entity, Hint>(entityName, cached.data as Entity[], populate, {
+         ...options as Dictionary,
+-        ...em.getPopulateWhere(where as FilterQuery<Entity>, options),
++        ...em.getPopulateWhere(where as ObjectQuery<Entity>, options),
+         convertCustomTypes: false,
+         ignoreLazyScalarProperties: true,
+         lookup: false,
+@@ -176,6 +195,9 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       return cached.data;
+     }
+ 
++    const meta = this.metadata.get<Entity>(entityName);
++    options = { ...options };
++    options.populateWhere = await this.applyJoinedFilters(meta, { ...where } as ObjectQuery<Entity>, options);
+     const results = await em.driver.find<Entity, Hint>(entityName, where, { ctx: em.transactionContext, ...options });
+ 
+     if (results.length === 0) {
+@@ -183,7 +205,6 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       return [];
+     }
+ 
+-    const meta = this.metadata.get(entityName);
+     const ret: Entity[] = [];
+ 
+     for (const data of results) {
+@@ -207,7 +228,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     const unique = Utils.unique(ret);
+     await em.entityLoader.populate<Entity, Hint>(entityName, unique, populate, {
+       ...options as Dictionary,
+-      ...em.getPopulateWhere(where as FilterQuery<Entity>, options),
++      ...em.getPopulateWhere(where as ObjectQuery<Entity>, options),
+       convertCustomTypes: false,
+       ignoreLazyScalarProperties: true,
+       lookup: false,
+@@ -220,14 +241,14 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+ 
+   private getPopulateWhere<
+     Entity extends object,
+-    Hint extends string,
+-  >(where: FilterQuery<Entity>, options: Pick<FindOptions<Entity, Hint>, 'populateWhere'>): { where: FilterQuery<Entity>; populateWhere?: PopulateHint } {
++    Hint extends string = never,
++  >(where: ObjectQuery<Entity>, options: Pick<FindOptions<Entity, Hint>, 'populateWhere'>): { where: ObjectQuery<Entity>; populateWhere?: PopulateHint } {
+     if (options.populateWhere === undefined) {
+       options.populateWhere = this.config.get('populateWhere');
+     }
+ 
+     if (options.populateWhere === PopulateHint.ALL) {
+-      return { where: {} as FilterQuery<Entity>, populateWhere: options.populateWhere };
++      return { where: {} as ObjectQuery<Entity>, populateWhere: options.populateWhere };
+     }
+ 
+     if (options.populateWhere === PopulateHint.INFER) {
+@@ -324,6 +345,45 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     return where;
+   }
+ 
++  protected async applyJoinedFilters<Entity extends object>(meta: EntityMetadata<Entity>, cond: ObjectQuery<Entity>, options: FindOptions<Entity, any> | FindOneOptions<Entity, any>): Promise<ObjectQuery<Entity>> {
++    const ret = {} as ObjectQuery<Entity>;
++    const populateWhere = options.populateWhere ?? this.config.get('populateWhere');
++
++    if (populateWhere === PopulateHint.INFER) {
++      Utils.merge(ret, cond);
++    } else if (typeof populateWhere === 'object') {
++      Utils.merge(ret, populateWhere);
++    }
++
++    if (options.populate) {
++      for (const hint of (options.populate as unknown as PopulateOptions<Entity>[])) {
++        const prop = meta.properties[hint.field];
++        const joined = (hint.strategy || prop.strategy || this.config.get('loadStrategy')) === LoadStrategy.JOINED && prop.reference !== ReferenceType.SCALAR;
++
++        if (!joined) {
++          continue;
++        }
++
++        const where = await this.applyFilters(prop.type, {}, options.filters ?? {}, 'read', { ...options, populate: hint.children });
++        const where2 = await this.applyJoinedFilters<Entity>(prop.targetMeta!, {} as ObjectQuery<Entity>, { ...options, populate: hint.children as any, populateWhere: PopulateHint.ALL });
++
++        if (Utils.hasObjectKeys(where)) {
++          ret[hint.field] = ret[hint.field] ? { $and: [where, ret[hint.field]] } : where;
++        }
++
++        if (Utils.hasObjectKeys(where2)) {
++          if (ret[hint.field]) {
++            Utils.merge(ret[hint.field], where2);
++          } else {
++            ret[hint.field] = where2;
++          }
++        }
++      }
++    }
++
++    return ret;
++  }
++
+   /**
+    * @internal
+    */
+@@ -428,7 +488,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     Entity extends object,
+     Hint extends string = never,
+   >(entityName: EntityName<Entity>, where: FilterQuery<Entity>, options: FindOneOptions<Entity, Hint> = {}): Promise<Loaded<Entity, Hint> | null> {
+-    if (options.disableIdentityMap) {
++    if (options.disableIdentityMap ?? this.config.get('disableIdentityMap')) {
+       const em = this.getContext(false);
+       const fork = em.fork();
+       const ret = await fork.findOne<Entity, Hint>(entityName, where, { ...options, disableIdentityMap: false });
+@@ -458,7 +518,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     if (cached?.data) {
+       await em.entityLoader.populate<Entity, Hint>(entityName, [cached.data as Entity], options.populate as unknown as PopulateOptions<Entity>[], {
+         ...options as Dictionary,
+-        ...em.getPopulateWhere(where as FilterQuery<Entity>, options),
++        ...em.getPopulateWhere(where as ObjectQuery<Entity>, options),
+         convertCustomTypes: false,
+         ignoreLazyScalarProperties: true,
+         lookup: false,
+@@ -467,7 +527,12 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       return cached.data;
+     }
+ 
+-    const data = await em.driver.findOne<Entity, Hint>(entityName, where, { ctx: em.transactionContext, ...options });
++    options = { ...options };
++    options.populateWhere = await this.applyJoinedFilters(meta, { ...where } as ObjectQuery<Entity>, options);
++    const data = await em.driver.findOne<Entity, Hint>(entityName, where, {
++      ctx: em.transactionContext,
++      ...options,
++    });
+ 
+     if (!data) {
+       await em.storeCache(options.cache, cached!, null);
+@@ -516,6 +581,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       const key = options.strict ? 'findExactlyOneOrFailHandler' : 'findOneOrFailHandler';
+       options.failHandler ??= this.config.get(key);
+       entityName = Utils.className(entityName);
++      where = Utils.isEntity(where) ? helper(where).getPrimaryKey() as any : where;
+       throw options.failHandler!(entityName, where);
+     }
+ 
+@@ -544,7 +610,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+    *
+    * If the entity is already present in current context, there won't be any queries - instead, the entity data will be assigned and an explicit `flush` will be required for those changes to be persisted.
+    */
+-  async upsert<Entity extends object>(entityNameOrEntity: EntityName<Entity> | Entity, data?: EntityData<Entity> | Entity, options: NativeInsertUpdateOptions<Entity> = {}): Promise<Entity> {
++  async upsert<Entity extends object>(entityNameOrEntity: EntityName<Entity> | Entity, data?: EntityData<Entity> | Entity, options: UpsertOptions<Entity> = {}): Promise<Entity> {
+     const em = this.getContext(false);
+ 
+     let entityName: EntityName<Entity>;
+@@ -583,10 +649,10 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       }
+     }
+ 
+-    const unique = meta.props.filter(p => p.unique).map(p => p.name);
++    const unique = options.onConflictFields as string[] ?? meta.props.filter(p => p.unique).map(p => p.name);
+     const propIndex = unique.findIndex(p => data![p] != null);
+ 
+-    if (where == null) {
++    if (options.onConflictFields || where == null) {
+       if (propIndex >= 0) {
+         where = { [unique[propIndex]]: data[unique[propIndex]] } as FilterQuery<Entity>;
+       } else if (meta.uniques.length > 0) {
+@@ -629,15 +695,19 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       convertCustomTypes: true,
+     });
+ 
+-    em.unitOfWork.getChangeSetPersister().mapReturnedValues(entity, data, ret.row, meta);
++    em.unitOfWork.getChangeSetPersister().mapReturnedValues(entity, data, ret.row, meta, true);
++    const uniqueFields = options.onConflictFields ?? (Utils.isPlainObject(where) ? Object.keys(where) : meta!.primaryKeys) as (keyof Entity)[];
++    const returning = getOnConflictReturningFields(meta, data, uniqueFields, options) as string[];
+ 
+-    if (!helper(entity).hasPrimaryKey()) {
+-      const pk = await this.driver.findOne(meta.className, where, {
+-        fields: meta.comparableProps.filter(p => !p.lazy && !(p.name in data!)).map(p => p.name) as EntityField<Entity>[],
++    if (options.onConflictAction === 'ignore' || !helper(entity).hasPrimaryKey() || (returning.length > 0 && !this.getPlatform().usesReturningStatement())) {
++      const where = {} as FilterQuery<Entity>;
++      uniqueFields.forEach(prop => where[prop as string] = data![prop as string]);
++      const data2 = await this.driver.findOne(meta.className, where, {
++        fields: returning as EntityField<Entity>[],
+         ctx: em.transactionContext,
+         convertCustomTypes: true,
+       });
+-      em.entityFactory.mergeData(meta, entity, pk!, { initialized: true });
++      em.getHydrator().hydrate(entity, meta, data2!, em.entityFactory, 'full');
+     }
+ 
+     // recompute the data as there might be some values missing (e.g. those with db column defaults)
+@@ -676,7 +746,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+    *
+    * If the entity is already present in current context, there won't be any queries - instead, the entity data will be assigned and an explicit `flush` will be required for those changes to be persisted.
+    */
+-  async upsertMany<Entity extends object>(entityNameOrEntity: EntityName<Entity> | Entity[], data?: (EntityData<Entity> | Entity)[], options: NativeInsertUpdateOptions<Entity> = {}): Promise<Entity[]> {
++  async upsertMany<Entity extends object>(entityNameOrEntity: EntityName<Entity> | Entity[], data?: (EntityData<Entity> | Entity)[], options: UpsertManyOptions<Entity> = {}): Promise<Entity[]> {
+     const em = this.getContext(false);
+ 
+     let entityName: string;
+@@ -689,6 +759,19 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       entityName = Utils.className(entityNameOrEntity as EntityName<Entity>);
+     }
+ 
++    const batchSize = options.batchSize ?? this.config.get('batchSize');
++
++    if (data.length > batchSize) {
++      const ret: Entity[] = [];
++
++      for (let i = 0; i < data.length; i += batchSize) {
++        const chunk = data.slice(i, i + batchSize);
++        ret.push(...await this.upsertMany(entityName, chunk));
++      }
++
++      return ret;
++    }
++
+     const meta = this.metadata.get(entityName);
+     const convertCustomTypes = !Utils.isEntity(data[0]);
+     const allData: EntityData<Entity>[] = [];
+@@ -729,7 +812,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       const unique = meta.props.filter(p => p.unique).map(p => p.name);
+       propIndex = unique.findIndex(p => row[p] != null);
+ 
+-      if (where == null) {
++      if (options.onConflictFields || where == null) {
+         if (propIndex >= 0) {
+           where = { [unique[propIndex]]: row[unique[propIndex]] } as FilterQuery<Entity>;
+         } else if (meta.uniques.length > 0) {
+@@ -768,7 +851,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       }
+     }
+ 
+-    const ret = await em.driver.nativeUpdateMany(entityName, allWhere, allData, {
++    const res = await em.driver.nativeUpdateMany(entityName, allWhere, allData, {
+       ctx: em.transactionContext,
+       upsert: true,
+       convertCustomTypes,
+@@ -787,7 +870,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+         convertCustomTypes: true,
+       });
+ 
+-      em.unitOfWork.getChangeSetPersister().mapReturnedValues(entity, data![i], ret.rows?.[i], meta);
++      em.unitOfWork.getChangeSetPersister().mapReturnedValues(entity, Utils.isEntity(data![i]) ? {} : data![i], res.rows?.[i], meta, true);
+ 
+       if (!helper(entity).hasPrimaryKey()) {
+         loadPK.set(entity, allWhere[i]);
+@@ -798,7 +881,11 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     });
+ 
+     // skip if we got the PKs via returning statement (`rows`)
+-    if (!ret.rows?.length && loadPK.size > 0) {
++    const uniqueFields = options.onConflictFields ?? (Utils.isPlainObject(allWhere![0]) ? Object.keys(allWhere![0]) : meta!.primaryKeys) as (keyof Entity)[];
++    const returning = getOnConflictReturningFields(meta, data[0], uniqueFields, options) as string[];
++    const reloadFields = returning.length > 0 && !this.getPlatform().usesReturningStatement();
++
++    if (options.onConflictAction === 'ignore' || (!res.rows?.length && loadPK.size > 0) || reloadFields) {
+       const unique = meta.hydrateProps.filter(p => !p.lazy).map(p => p.name);
+       const add = new Set(propIndex! >= 0 ? [unique[propIndex!]] : []);
+ 
+@@ -806,14 +893,18 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+         Object.keys(cond).forEach(key => add.add(key));
+       }
+ 
+-      const pks = await this.driver.find(meta.className, { $or: [...loadPK.values()] as Dictionary[] }, {
+-        fields: meta.comparableProps.filter(p => !p.lazy && !(p.name in data![0] && !add.has(p.name))).map(p => p.name),
++      const where = { $or: [] as Dictionary[] };
++      data.forEach((item, idx) => {
++        uniqueFields.forEach(prop => where.$or[idx] = { [prop]: item[prop as string] });
++      });
++      const data2 = await this.driver.find(meta.className, where, {
++        fields: returning.concat(...add).concat(...uniqueFields as string[]),
+         ctx: em.transactionContext,
+         convertCustomTypes: true,
+       });
+ 
+       for (const [entity, cond] of loadPK.entries()) {
+-        const pk = pks.find(pk => {
++        const row = data2.find(pk => {
+           const tmp = {};
+           add.forEach(k => {
+             if (!meta.properties[k]?.primary) {
+@@ -824,11 +915,38 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+         });
+ 
+         /* istanbul ignore next */
+-        if (!pk) {
++        if (!row) {
+           throw new Error(`Cannot find matching entity for condition ${JSON.stringify(cond)}`);
+         }
+ 
+-        em.entityFactory.mergeData(meta, entity, pk, { initialized: true });
++        em.getHydrator().hydrate(entity, meta, row, em.entityFactory, 'full');
++      }
++
++      if (loadPK.size !== data2.length) {
++        for (let i = 0; i < allData.length; i++) {
++          const data = allData[i];
++          const cond = uniqueFields.reduce((a, b) => {
++            // @ts-ignore
++            a[b] = data[b];
++            return a;
++          }, {});
++          const entity = entitiesByData.get(data);
++          const row = data2.find(item => {
++            const pk = uniqueFields.reduce((a, b) => {
++              // @ts-ignore
++              a[b] = item[b];
++              return a;
++            }, {});
++            return this.comparator.matching(entityName, cond, pk);
++          });
++
++          /* istanbul ignore next */
++          if (!row) {
++            throw new Error(`Cannot find matching entity for condition ${JSON.stringify(cond)}`);
++          }
++
++          em.getHydrator().hydrate(entity, meta, row, em.entityFactory, 'full');
++        }
+       }
+     }
+ 
+@@ -858,7 +976,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     }
+ 
+     const fork = em.fork({
+-      clear: false, // state will be merged once resolves
++      clear: options.clear ?? false, // state will be merged once resolves
+       flushMode: options.flushMode,
+       cloneEventManager: true,
+       disableTransactions: options.ignoreNestedTransactions,
+@@ -1002,6 +1120,10 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+       entityName = Utils.className(entityNameOrEntities as EntityName<Entity>);
+     }
+ 
++    if (data.length === 0) {
++      return [];
++    }
++
+     if (Utils.isEntity<Entity>(data[0])) {
+       const meta = helper<Entity>(data[0]).__meta;
+       const css = data.map(row => {
+@@ -1144,7 +1266,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+   /**
+    * Gets a reference to the entity identified by the given type and identifier without actually loading it, if the entity is not yet loaded
+    */
+-  getReference<Entity extends object, PK extends keyof Entity>(entityName: EntityName<Entity>, id: Primary<Entity>, options: Omit<GetReferenceOptions, 'wrapped'> & { wrapped: true }): IdentifiedReference<Entity, PK>;
++  getReference<Entity extends object, PK extends keyof Entity>(entityName: EntityName<Entity>, id: Primary<Entity>, options: Omit<GetReferenceOptions, 'wrapped'> & { wrapped: true }): Ref<Entity, PK>;
+ 
+   /**
+    * Gets a reference to the entity identified by the given type and identifier without actually loading it, if the entity is not yet loaded
+@@ -1192,11 +1314,13 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     Entity extends object,
+     Hint extends string = never,
+   >(entityName: EntityName<Entity>, where: FilterQuery<Entity> = {} as FilterQuery<Entity>, options: CountOptions<Entity, Hint> = {}): Promise<number> {
++    options = { ...options };
+     const em = this.getContext(false);
+     entityName = Utils.className(entityName);
+     where = await em.processWhere(entityName, where, options as FindOptions<Entity, Hint>, 'read') as FilterQuery<Entity>;
+     options.populate = em.preparePopulate(entityName, options) as unknown as Populate<Entity>;
+     em.validator.validateParams(where);
++    delete (options as FindOptions<Entity>).orderBy;
+ 
+     const cached = await em.tryCache<Entity, number>(entityName, options.cache, [entityName, 'em.count', options, where]);
+ 
+@@ -1559,7 +1683,7 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+     const preparedPopulate = this.preparePopulate<T, P>(entityName, options);
+     await this.entityLoader.populate(entityName, [entity], preparedPopulate, {
+       ...options as Dictionary,
+-      ...this.getPopulateWhere(where, options),
++      ...this.getPopulateWhere<T>(where as ObjectQuery<T>, options),
+       convertCustomTypes: false,
+       ignoreLazyScalarProperties: true,
+       lookup: false,
+@@ -1646,6 +1770,8 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+    * @internal
+    */
+   async tryCache<T extends object, R>(entityName: string, config: boolean | number | [string, number] | undefined, key: unknown, refresh?: boolean, merge?: boolean): Promise<{ data?: R; key: string } | undefined> {
++    config ??= this.config.get('resultCache').global;
++
+     if (!config) {
+       return undefined;
+     }
+@@ -1677,6 +1803,8 @@ export class EntityManager<D extends IDatabaseDriver = IDatabaseDriver> {
+    * @internal
+    */
+   async storeCache(config: boolean | number | [string, number] | undefined, key: { key: string }, data: unknown | (() => unknown)) {
++    config ??= this.config.get('resultCache').global;
++
+     if (config) {
+       const em = this.getContext();
+       const expiration = Array.isArray(config) ? config[1] : (Utils.isNumber(config) ? config : undefined);
+diff --git a/packages/core/src/MikroORM.ts b/packages/core/src/MikroORM.ts
+index ebd1d4df6..0fcef2510 100644
+--- a/packages/core/src/MikroORM.ts
++++ b/packages/core/src/MikroORM.ts
+@@ -1,12 +1,10 @@
+ import type { EntityManagerType, IDatabaseDriver } from './drivers';
+ import { MetadataDiscovery, MetadataStorage, MetadataValidator, ReflectMetadataProvider } from './metadata';
+-import type { Options } from './utils';
+-import type { Logger } from './logging';
+-import { Configuration, ConfigurationLoader, Utils } from './utils';
++import { Configuration, ConfigurationLoader, Utils, type Options } from './utils';
++import { colors, type Logger } from './logging';
+ import { NullCacheAdapter } from './cache';
+ import type { EntityManager } from './EntityManager';
+ import type { Constructor, EntityMetadata, EntityName, IEntityGenerator, IMigrator, ISeedManager } from './typings';
+-import { colors } from './logging';
+ 
+ /**
+  * Helper class for bootstrapping the MikroORM.
+diff --git a/packages/core/src/connections/Connection.ts b/packages/core/src/connections/Connection.ts
+index b9cc71222..5bb1a969f 100644
+--- a/packages/core/src/connections/Connection.ts
++++ b/packages/core/src/connections/Connection.ts
+@@ -53,11 +53,11 @@ export abstract class Connection {
+    */
+   abstract getDefaultClientUrl(): string;
+ 
+-  async transactional<T>(cb: (trx: Transaction) => Promise<T>, options?: { isolationLevel?: IsolationLevel; ctx?: Transaction; eventBroadcaster?: TransactionEventBroadcaster }): Promise<T> {
++  async transactional<T>(cb: (trx: Transaction) => Promise<T>, options?: { isolationLevel?: IsolationLevel; readOnly?: boolean; ctx?: Transaction; eventBroadcaster?: TransactionEventBroadcaster }): Promise<T> {
+     throw new Error(`Transactions are not supported by current driver`);
+   }
+ 
+-  async begin(options?: { isolationLevel?: IsolationLevel; ctx?: Transaction; eventBroadcaster?: TransactionEventBroadcaster }): Promise<Transaction> {
++  async begin(options?: { isolationLevel?: IsolationLevel; readOnly?: boolean; ctx?: Transaction; eventBroadcaster?: TransactionEventBroadcaster }): Promise<Transaction> {
+     throw new Error(`Transactions are not supported by current driver`);
+   }
+ 
+diff --git a/packages/core/src/decorators/ManyToMany.ts b/packages/core/src/decorators/ManyToMany.ts
+index 66b260a2e..8d855d705 100644
+--- a/packages/core/src/decorators/ManyToMany.ts
++++ b/packages/core/src/decorators/ManyToMany.ts
+@@ -2,8 +2,7 @@ import type { ReferenceOptions } from './Property';
+ import { MetadataStorage, MetadataValidator } from '../metadata';
+ import { Utils } from '../utils';
+ import type { EntityName, EntityProperty, AnyEntity } from '../typings';
+-import type { QueryOrderMap } from '../enums';
+-import { ReferenceType } from '../enums';
++import { ReferenceType, type QueryOrderMap } from '../enums';
+ 
+ export function ManyToMany<T, O>(
+   entity?: ManyToManyOptions<T, O> | string | (() => EntityName<T>),
+diff --git a/packages/core/src/decorators/OneToMany.ts b/packages/core/src/decorators/OneToMany.ts
+index b179c514a..040402ddc 100644
+--- a/packages/core/src/decorators/OneToMany.ts
++++ b/packages/core/src/decorators/OneToMany.ts
+@@ -1,8 +1,7 @@
+ import type { ReferenceOptions } from './Property';
+ import { MetadataStorage, MetadataValidator } from '../metadata';
+ import { Utils } from '../utils';
+-import type { QueryOrderMap } from '../enums';
+-import { ReferenceType } from '../enums';
++import { ReferenceType, type QueryOrderMap } from '../enums';
+ import type { EntityName, EntityProperty, AnyEntity } from '../typings';
+ 
+ export function createOneToDecorator<T, O>(
+diff --git a/packages/core/src/decorators/OneToOne.ts b/packages/core/src/decorators/OneToOne.ts
+index 79fe68a2c..1fcf35d66 100644
+--- a/packages/core/src/decorators/OneToOne.ts
++++ b/packages/core/src/decorators/OneToOne.ts
+@@ -1,6 +1,5 @@
+ import { ReferenceType } from '../enums';
+-import type { OneToManyOptions } from './OneToMany';
+-import { createOneToDecorator } from './OneToMany';
++import { createOneToDecorator, type OneToManyOptions } from './OneToMany';
+ import type { AnyString, EntityName } from '../typings';
+ 
+ export function OneToOne<T, O>(
+diff --git a/packages/core/src/decorators/Property.ts b/packages/core/src/decorators/Property.ts
+index 9f3a4e144..2db3df5d8 100644
+--- a/packages/core/src/decorators/Property.ts
++++ b/packages/core/src/decorators/Property.ts
+@@ -1,7 +1,6 @@
+ import { MetadataStorage, MetadataValidator } from '../metadata';
+ import { Utils } from '../utils';
+-import type { Cascade, LoadStrategy } from '../enums';
+-import { ReferenceType } from '../enums';
++import { ReferenceType, type Cascade, type LoadStrategy } from '../enums';
+ import type { EntityName, EntityProperty, Constructor, CheckCallback, Dictionary, AnyString, AnyEntity } from '../typings';
+ import type { Type, types } from '../types';
+ 
+diff --git a/packages/core/src/drivers/DatabaseDriver.ts b/packages/core/src/drivers/DatabaseDriver.ts
+index 1d3b949e2..96a930c6d 100644
+--- a/packages/core/src/drivers/DatabaseDriver.ts
++++ b/packages/core/src/drivers/DatabaseDriver.ts
+@@ -1,12 +1,9 @@
+-import type { CountOptions, LockOptions, DeleteOptions, FindOneOptions, FindOptions, IDatabaseDriver, NativeInsertUpdateManyOptions, NativeInsertUpdateOptions, DriverMethodOptions } from './IDatabaseDriver';
+-import { EntityManagerType } from './IDatabaseDriver';
++import { EntityManagerType, type CountOptions, type LockOptions, type DeleteOptions, type FindOneOptions, type FindOptions, type IDatabaseDriver, type NativeInsertUpdateManyOptions, type NativeInsertUpdateOptions, type DriverMethodOptions } from './IDatabaseDriver';
+ import type { ConnectionType, Dictionary, EntityData, EntityDictionary, EntityMetadata, EntityProperty, FilterQuery, PopulateOptions, Primary } from '../typings';
+ import type { MetadataStorage } from '../metadata';
+ import type { Connection, QueryResult, Transaction } from '../connections';
+-import type { Configuration, ConnectionOptions } from '../utils';
+-import { EntityComparator, Utils } from '../utils';
+-import type { QueryOrderMap } from '../enums';
+-import { QueryOrder, ReferenceType } from '../enums';
++import { EntityComparator, Utils, type Configuration, type ConnectionOptions } from '../utils';
++import { QueryOrder, ReferenceType, type QueryOrderMap } from '../enums';
+ import type { Platform } from '../platforms';
+ import type { Collection } from '../entity/Collection';
+ import { EntityManager } from '../EntityManager';
+diff --git a/packages/core/src/drivers/IDatabaseDriver.ts b/packages/core/src/drivers/IDatabaseDriver.ts
+index 36f6a4a53..7496347ec 100644
+--- a/packages/core/src/drivers/IDatabaseDriver.ts
++++ b/packages/core/src/drivers/IDatabaseDriver.ts
+@@ -109,15 +109,25 @@ export interface FindOptions<T, P extends string = never> {
+   fields?: readonly EntityField<T, P>[];
+   schema?: string;
+   flags?: QueryFlag[];
++  /** sql only */
+   groupBy?: string | string[];
+   having?: QBFilterQuery<T>;
++  /** sql only */
+   strategy?: LoadStrategy;
+   flushMode?: FlushMode;
+   filters?: Dictionary<boolean | Dictionary> | string[] | boolean;
++  /** sql only */
+   lockMode?: Exclude<LockMode, LockMode.OPTIMISTIC>;
++  /** sql only */
+   lockTableAliases?: string[];
+   ctx?: Transaction;
+   connectionType?: ConnectionType;
++  /** sql only */
++  indexHint?: string;
++  /** sql only */
++  comments?: string | string[];
++  /** sql only */
++  hintComments?: string | string[];
+ }
+ 
+ export interface FindOneOptions<T extends object, P extends string = never> extends Omit<FindOptions<T, P>, 'limit' | 'lockMode'> {
+@@ -142,6 +152,17 @@ export interface NativeInsertUpdateManyOptions<T> extends NativeInsertUpdateOpti
+   processCollections?: boolean;
+ }
+ 
++export interface UpsertOptions<Entity> extends Omit<NativeInsertUpdateOptions<Entity>, 'upsert'> {
++  onConflictFields?: (keyof Entity)[];
++  onConflictAction?: 'ignore' | 'merge';
++  onConflictMergeFields?: (keyof Entity)[];
++  onConflictExcludeFields?: (keyof Entity)[];
++}
++
++export interface UpsertManyOptions<Entity> extends UpsertOptions<Entity> {
++  batchSize?: number;
++}
++
+ export interface CountOptions<T extends object, P extends string = never>  {
+   filters?: Dictionary<boolean | Dictionary> | string[] | boolean;
+   schema?: string;
+@@ -151,6 +172,12 @@ export interface CountOptions<T extends object, P extends string = never>  {
+   populate?: readonly AutoPath<T, P>[] | boolean;
+   ctx?: Transaction;
+   connectionType?: ConnectionType;
++  /** sql only */
++  indexHint?: string;
++  /** sql only */
++  comments?: string | string[];
++  /** sql only */
++  hintComments?: string | string[];
+ }
+ 
+ export interface UpdateOptions<T>  {
+diff --git a/packages/core/src/entity/ArrayCollection.ts b/packages/core/src/entity/ArrayCollection.ts
+index 9af1bf93c..20687d4c0 100644
+--- a/packages/core/src/entity/ArrayCollection.ts
++++ b/packages/core/src/entity/ArrayCollection.ts
+@@ -177,6 +177,124 @@ export class ArrayCollection<T extends object, O extends object> {
+     return this.items.has(entity);
+   }
+ 
++  /**
++   * Extracts a slice of the collection items starting at position start to end (exclusive) of the collection.
++   * If end is null it returns all elements from start to the end of the collection.
++   */
++  slice(start = 0, end?: number): T[] {
++    let index = 0;
++    end ??= this.items.size;
++    const items: T[] = [];
++
++    for (const item of this.items) {
++      if (index === end) {
++        break;
++      }
++
++      if (index >= start && index < end) {
++        items.push(item);
++      }
++
++      index++;
++    }
++
++    return items;
++  }
++
++  /**
++   * Tests for the existence of an element that satisfies the given predicate.
++   */
++  exists(cb: (item: T) => boolean): boolean {
++    for (const item of this.items) {
++      if (cb(item)) {
++        return true;
++      }
++    }
++
++    return false;
++  }
++
++  /**
++   * Returns the first element of this collection that satisfies the predicate.
++   */
++  find(cb: (item: T, index: number) => boolean): T | undefined {
++    let index = 0;
++
++    for (const item of this.items) {
++      if (cb(item, index++)) {
++        return item;
++      }
++    }
++
++    return undefined;
++  }
++
++  /**
++   * Extracts a subset of the collection items.
++   */
++  filter(cb: (item: T, index: number) => boolean): T[] {
++    const items: T[] = [];
++    let index = 0;
++
++    for (const item of this.items) {
++      if (cb(item, index++)) {
++        items.push(item);
++      }
++    }
++
++    return items;
++  }
++
++  /**
++   * Maps the collection items based on your provided mapper function.
++   */
++  map<R>(mapper: (item: T, index: number) => R): R[] {
++    const items: R[] = [];
++    let index = 0;
++
++    for (const item of this.items) {
++      items.push(mapper(item, index++));
++    }
++
++    return items;
++  }
++
++  /**
++   * Maps the collection items based on your provided mapper function to a single object.
++   */
++  reduce<R>(cb: (obj: R, item: T, index: number) => R, initial = {} as R): R {
++    let index = 0;
++
++    for (const item of this.items) {
++      initial = cb(initial, item, index++);
++    }
++
++    return initial;
++  }
++
++  /**
++   * Maps the collection items to a dictionary, indexed by the key you specify.
++   * If there are more items with the same key, only the first one will be present.
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1): Record<T[K1] & PropertyKey, T>;
++
++  /**
++   * Maps the collection items to a dictionary, indexed by the key you specify.
++   * If there are more items with the same key, only the first one will be present.
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1, valueKey: K2): Record<T[K1] & PropertyKey, T[K2]>;
++
++  /**
++   * Maps the collection items to a dictionary, indexed by the key you specify.
++   * If there are more items with the same key, only the first one will be present.
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1, valueKey?: K2): Record<T[K1] & PropertyKey, T> | Record<T[K1] & PropertyKey, T[K2]> {
++    return this.reduce((obj, item) => {
++      obj[item[key] as string] ??= valueKey ? item[valueKey] : item;
++      return obj;
++    }, {} as any);
++  }
++
+   count(): number {
+     return this.items.size;
+   }
+@@ -199,6 +317,10 @@ export class ArrayCollection<T extends object, O extends object> {
+     return this.dirty;
+   }
+ 
++  isEmpty(): boolean {
++    return this.count() === 0;
++  }
++
+   setDirty(dirty = true): void {
+     this.dirty = dirty;
+   }
+diff --git a/packages/core/src/entity/BaseEntity.ts b/packages/core/src/entity/BaseEntity.ts
+index cb008ad8f..536637245 100644
+--- a/packages/core/src/entity/BaseEntity.ts
++++ b/packages/core/src/entity/BaseEntity.ts
+@@ -1,8 +1,6 @@
+-import type { IdentifiedReference } from './Reference';
+-import { Reference } from './Reference';
++import { Reference, type IdentifiedReference } from './Reference';
+ import type { AutoPath, EntityData, EntityDTO, Loaded } from '../typings';
+-import type { AssignOptions } from './EntityAssigner';
+-import { EntityAssigner } from './EntityAssigner';
++import { EntityAssigner, type AssignOptions } from './EntityAssigner';
+ import type { EntityLoaderOptions } from './EntityLoader';
+ import { helper } from './wrap';
+ 
+diff --git a/packages/core/src/entity/Collection.ts b/packages/core/src/entity/Collection.ts
+index 8ca81b580..bce297ca9 100644
+--- a/packages/core/src/entity/Collection.ts
++++ b/packages/core/src/entity/Collection.ts
+@@ -2,8 +2,7 @@ import type { AnyEntity, EntityData, EntityDTO, EntityMetadata, FilterQuery, Loa
+ import { ArrayCollection } from './ArrayCollection';
+ import { Utils } from '../utils/Utils';
+ import { ValidationError } from '../errors';
+-import type { LockMode, QueryOrderMap } from '../enums';
+-import { QueryOrder, ReferenceType } from '../enums';
++import { QueryOrder, ReferenceType, type LockMode, type QueryOrderMap } from '../enums';
+ import { Reference } from './Reference';
+ import type { Transaction } from '../connections/Connection';
+ import type { FindOptions } from '../drivers/IDatabaseDriver';
+@@ -199,6 +198,70 @@ export class Collection<T extends object, O extends object = object> extends Arr
+     return super.count();
+   }
+ 
++  isEmpty(): boolean {
++    this.checkInitialized();
++    return super.isEmpty();
++  }
++
++  /**
++   * @inheritDoc
++   */
++  slice(start?: number, end?: number): T[]  {
++    this.checkInitialized();
++    return super.slice(start, end);
++  }
++
++  /**
++   * @inheritDoc
++   */
++  exists(cb: (item: T) => boolean): boolean {
++    this.checkInitialized();
++    return super.exists(cb);
++  }
++
++  /**
++   * @inheritDoc
++   */
++  find(cb: (item: T, index: number) => boolean): T | undefined {
++    this.checkInitialized();
++    return super.find(cb);
++  }
++
++  /**
++   * @inheritDoc
++   */
++  filter(cb: (item: T, index: number) => boolean): T[] {
++    this.checkInitialized();
++    return super.filter(cb);
++  }
++
++  /**
++   * @inheritDoc
++   */
++  map<R>(mapper: (item: T, index: number) => R): R[] {
++    this.checkInitialized();
++    return super.map(mapper);
++  }
++
++
++  /**
++   * @inheritDoc
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1): Record<T[K1] & PropertyKey, T>;
++
++  /**
++   * @inheritDoc
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1, valueKey: K2): Record<T[K1] & PropertyKey, T[K2]>;
++
++  /**
++   * @inheritDoc
++   */
++  indexBy<K1 extends keyof T, K2 extends keyof T = never>(key: K1, valueKey?: K2): Record<T[K1] & PropertyKey, T> | Record<T[K1] & PropertyKey, T[K2]> {
++    this.checkInitialized();
++    return super.indexBy(key, valueKey as never);
++  }
++
+   shouldPopulate(): boolean {
+     return this._populated && !this._lazyInitialized;
+   }
+diff --git a/packages/core/src/entity/EntityAssigner.ts b/packages/core/src/entity/EntityAssigner.ts
+index 84f201be2..37fdf70cf 100644
+--- a/packages/core/src/entity/EntityAssigner.ts
++++ b/packages/core/src/entity/EntityAssigner.ts
+@@ -52,7 +52,7 @@ export class EntityAssigner {
+     let value = data[propName];
+     const prop = { ...props[propName], name: propName } as EntityProperty<T>;
+ 
+-    if (prop && !prop.nullable && value == null) {
++    if (propName in props && !prop.nullable && value == null) {
+       throw new Error(`You must pass a non-${value} value to the property ${propName} of entity ${(entity as Dictionary).constructor.name}.`);
+     }
+ 
+@@ -185,7 +185,7 @@ export class EntityAssigner {
+       }
+ 
+       /* istanbul ignore next */
+-      if (options.updateNestedEntities && !options.updateByPrimaryKey && helper(collection[idx])?.isInitialized()) {
++      if (options.updateNestedEntities && !options.updateByPrimaryKey && collection[idx] && helper(collection[idx])?.isInitialized()) {
+         return EntityAssigner.assign(collection[idx], item, options);
+       }
+ 
+@@ -271,7 +271,6 @@ export interface AssignOptions {
+   merge?: boolean;
+   schema?: string;
+   em?: EntityManager;
+-  /** @internal */
+ }
+ 
+ interface InternalAssignOptions extends AssignOptions {
+diff --git a/packages/core/src/entity/EntityHelper.ts b/packages/core/src/entity/EntityHelper.ts
+index 05968497e..385babbc5 100644
+--- a/packages/core/src/entity/EntityHelper.ts
++++ b/packages/core/src/entity/EntityHelper.ts
+@@ -1,14 +1,13 @@
+ import { inspect } from 'util';
+ 
+ import type { EntityManager } from '../EntityManager';
+-import type { AnyEntity, Dictionary, EntityMetadata, EntityProperty, IHydrator } from '../typings';
++import { EntityRepositoryType, OptionalProps, PrimaryKeyProp, PrimaryKeyType, type AnyEntity, type Dictionary, type EntityMetadata, type EntityProperty, type IHydrator } from '../typings';
+ import { EntityTransformer } from '../serialization/EntityTransformer';
+ import { Reference } from './Reference';
+ import { Utils } from '../utils/Utils';
+ import { WrappedEntity } from './WrappedEntity';
+ import { ReferenceType } from '../enums';
+ import { helper } from './wrap';
+-import { EntityRepositoryType, OptionalProps, PrimaryKeyProp, PrimaryKeyType } from '../typings';
+ 
+ export class EntityHelper {
+ 
+diff --git a/packages/core/src/entity/EntityLoader.ts b/packages/core/src/entity/EntityLoader.ts
+index 1d2fc4718..121d31c98 100644
+--- a/packages/core/src/entity/EntityLoader.ts
++++ b/packages/core/src/entity/EntityLoader.ts
+@@ -4,8 +4,7 @@ import { QueryHelper } from '../utils/QueryHelper';
+ import { Utils } from '../utils/Utils';
+ import { ValidationError } from '../errors';
+ import type { Collection } from './Collection';
+-import type { LockMode, PopulateHint, QueryOrderMap } from '../enums';
+-import { LoadStrategy, QueryOrder, ReferenceType } from '../enums';
++import { LoadStrategy, QueryOrder, ReferenceType, type LockMode, type PopulateHint, type QueryOrderMap } from '../enums';
+ import { Reference } from './Reference';
+ import type { EntityField, FindOptions } from '../drivers/IDatabaseDriver';
+ import type { MetadataStorage } from '../metadata/MetadataStorage';
+diff --git a/packages/core/src/entity/WrappedEntity.ts b/packages/core/src/entity/WrappedEntity.ts
+index 28b7c8fa2..7a4ac75ac 100644
+--- a/packages/core/src/entity/WrappedEntity.ts
++++ b/packages/core/src/entity/WrappedEntity.ts
+@@ -4,11 +4,9 @@ import type {
+   AnyEntity, ConnectionType, Dictionary, EntityData, EntityDictionary, EntityMetadata, IHydrator,
+   IWrappedEntityInternal, Populate, PopulateOptions, Primary, AutoPath, Loaded,
+ } from '../typings';
+-import type { IdentifiedReference } from './Reference';
+-import { Reference } from './Reference';
++import { Reference, type IdentifiedReference } from './Reference';
+ import { EntityTransformer } from '../serialization/EntityTransformer';
+-import type { AssignOptions } from './EntityAssigner';
+-import { EntityAssigner } from './EntityAssigner';
++import { EntityAssigner, type AssignOptions } from './EntityAssigner';
+ import type { EntityLoaderOptions } from './EntityLoader';
+ import { Utils } from '../utils/Utils';
+ import type { LockMode } from '../enums';
+diff --git a/packages/core/src/enums.ts b/packages/core/src/enums.ts
+index afad5f430..6b3a5fee6 100644
+--- a/packages/core/src/enums.ts
++++ b/packages/core/src/enums.ts
+@@ -170,6 +170,8 @@ export type TransactionEventType = EventType.beforeTransactionStart | EventType.
+ export interface TransactionOptions {
+   ctx?: Transaction;
+   isolationLevel?: IsolationLevel;
++  readOnly?: boolean;
++  clear?: boolean;
+   flushMode?: FlushMode;
+   ignoreNestedTransactions?: boolean;
+ }
+diff --git a/packages/core/src/events/EventManager.ts b/packages/core/src/events/EventManager.ts
+index 15b26e4d8..ca383ebbb 100644
+--- a/packages/core/src/events/EventManager.ts
++++ b/packages/core/src/events/EventManager.ts
+@@ -1,8 +1,7 @@
+ import type { AnyEntity, AsyncFunction, EntityMetadata } from '../typings';
+ import type { EventArgs, EventSubscriber, FlushEventArgs, TransactionEventArgs } from './EventSubscriber';
+ import { Utils } from '../utils';
+-import type { TransactionEventType } from '../enums';
+-import { EventType } from '../enums';
++import { EventType, type TransactionEventType } from '../enums';
+ 
+ export class EventManager {
+ 
+diff --git a/packages/core/src/index.ts b/packages/core/src/index.ts
+index 287a877dc..ef74f4a7c 100644
+--- a/packages/core/src/index.ts
++++ b/packages/core/src/index.ts
+@@ -6,7 +6,7 @@
+ export {
+   Constructor, ConnectionType, Dictionary, PrimaryKeyType, PrimaryKeyProp, Primary, IPrimaryKey, ObjectQuery, FilterQuery, IWrappedEntity, EntityName, EntityData, Highlighter,
+   AnyEntity, EntityClass, EntityProperty, EntityMetadata, QBFilterQuery, PopulateOptions, Populate, Loaded, New, LoadedReference, LoadedCollection, IMigrator, IMigrationGenerator,
+-  GetRepository, EntityRepositoryType, MigrationObject, DeepPartial, PrimaryProperty, Cast, IsUnknown, EntityDictionary, EntityDTO, MigrationDiff,
++  GetRepository, EntityRepositoryType, MigrationObject, DeepPartial, PrimaryProperty, Cast, IsUnknown, EntityDictionary, EntityDTO, MigrationDiff, GenerateOptions,
+   IEntityGenerator, ISeedManager, EntityClassGroup, OptionalProps, RequiredEntityData, CheckCallback, SimpleColumnMeta, Rel, Ref,
+ } from './typings';
+ export * from './enums';
+diff --git a/packages/core/src/metadata/EntitySchema.ts b/packages/core/src/metadata/EntitySchema.ts
+index 60db61e3f..80e0c4775 100644
+--- a/packages/core/src/metadata/EntitySchema.ts
++++ b/packages/core/src/metadata/EntitySchema.ts
+@@ -1,5 +1,4 @@
+-import type { AnyEntity, Constructor, DeepPartial, Dictionary, EntityName, EntityProperty, ExcludeFunctions, ExpandProperty } from '../typings';
+-import { EntityMetadata } from '../typings';
++import { EntityMetadata, type AnyEntity, type Constructor, type DeepPartial, type Dictionary, type EntityName, type EntityProperty, type ExcludeFunctions, type ExpandProperty } from '../typings';
+ import type {
+   EmbeddedOptions, EnumOptions, IndexOptions, ManyToManyOptions, ManyToOneOptions, OneToManyOptions, OneToOneOptions, PrimaryKeyOptions, PropertyOptions,
+   SerializedPrimaryKeyOptions, UniqueOptions,
+diff --git a/packages/core/src/metadata/MetadataDiscovery.ts b/packages/core/src/metadata/MetadataDiscovery.ts
+index 387963337..cbbd0ab79 100644
+--- a/packages/core/src/metadata/MetadataDiscovery.ts
++++ b/packages/core/src/metadata/MetadataDiscovery.ts
+@@ -1,8 +1,7 @@
+ import { basename, extname } from 'path';
+ import globby from 'globby';
+ 
+-import type { AnyEntity, Constructor, Dictionary, EntityClass, EntityClassGroup, EntityProperty } from '../typings';
+-import { EntityMetadata } from '../typings';
++import { EntityMetadata, type AnyEntity, type Constructor, type Dictionary, type EntityClass, type EntityClassGroup, type EntityProperty } from '../typings';
+ import { Utils } from '../utils/Utils';
+ import type { Configuration } from '../utils/Configuration';
+ import { MetadataValidator } from './MetadataValidator';
+@@ -106,7 +105,7 @@ export class MetadataDiscovery {
+     await this.discoverDirectories(paths);
+     await this.discoverReferences(refs);
+     await this.discoverMissingTargets();
+-    this.validator.validateDiscovered(this.discovered, options.warnWhenNoEntities, options.checkDuplicateTableNames);
++    this.validator.validateDiscovered(this.discovered, options.warnWhenNoEntities, options.checkDuplicateTableNames, options.checkDuplicateEntities);
+ 
+     return this.discovered;
+   }
+@@ -316,6 +315,8 @@ export class MetadataDiscovery {
+           .forEach(k => delete (prop as Dictionary)[k]);
+       });
+ 
++    delete (copy as Dictionary).checks;
++
+     // base entity without properties might not have path, but nothing to cache there
+     if (meta.path) {
+       await this.cache.set(meta.className + extname(meta.path), copy, meta.path);
+@@ -951,11 +952,12 @@ export class MetadataDiscovery {
+   private initDefaultValue(meta: EntityMetadata, prop: EntityProperty): void {
+     try {
+       // try to create two entity instances to detect the value is stable
++      const now = Date.now();
+       const entity1 = new meta.class();
+       const entity2 = new meta.class();
+ 
+-      // we compare the two values by reference, this will discard things like `new Date()`
+-      if (entity1[prop.name] != null && entity1[prop.name] === entity2[prop.name]) {
++      // we compare the two values by reference, this will discard things like `new Date()` or `Date.now()`
++      if (entity1[prop.name] != null && entity1[prop.name] === entity2[prop.name] && entity1[prop.name] !== now) {
+         prop.default ??= entity1[prop.name];
+       }
+     } catch {
+diff --git a/packages/core/src/metadata/MetadataStorage.ts b/packages/core/src/metadata/MetadataStorage.ts
+index 55b98c224..79e39f51e 100644
+--- a/packages/core/src/metadata/MetadataStorage.ts
++++ b/packages/core/src/metadata/MetadataStorage.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityData } from '../typings';
+-import { EntityMetadata } from '../typings';
++import { EntityMetadata, type Dictionary, type EntityData } from '../typings';
+ import { Utils } from '../utils/Utils';
+ import { MetadataError } from '../errors';
+ import type { EntityManager } from '../EntityManager';
+diff --git a/packages/core/src/metadata/MetadataValidator.ts b/packages/core/src/metadata/MetadataValidator.ts
+index 595a2cd37..c5a8d33e1 100644
+--- a/packages/core/src/metadata/MetadataValidator.ts
++++ b/packages/core/src/metadata/MetadataValidator.ts
+@@ -53,14 +53,14 @@ export class MetadataValidator {
+     }
+   }
+ 
+-  validateDiscovered(discovered: EntityMetadata[], warnWhenNoEntities?: boolean, checkDuplicateTableNames?: boolean): void {
++  validateDiscovered(discovered: EntityMetadata[], warnWhenNoEntities?: boolean, checkDuplicateTableNames?: boolean, checkDuplicateEntities = true): void {
+     if (discovered.length === 0 && warnWhenNoEntities) {
+       throw MetadataError.noEntityDiscovered();
+     }
+ 
+     const duplicates = Utils.findDuplicates(discovered.map(meta => meta.className));
+ 
+-    if (duplicates.length > 0) {
++    if (duplicates.length > 0 && checkDuplicateEntities) {
+       throw MetadataError.duplicateEntityDiscovered(duplicates);
+     }
+ 
+@@ -70,7 +70,7 @@ export class MetadataValidator {
+       return (meta.schema ? '.' + meta.schema : '') + tableName;
+     }));
+ 
+-    if (duplicateTableNames.length > 0 && checkDuplicateTableNames) {
++    if (duplicateTableNames.length > 0 && checkDuplicateTableNames && checkDuplicateEntities) {
+       throw MetadataError.duplicateEntityDiscovered(duplicateTableNames, 'table names');
+     }
+ 
+diff --git a/packages/core/src/platforms/Platform.ts b/packages/core/src/platforms/Platform.ts
+index 10af25b79..048444461 100644
+--- a/packages/core/src/platforms/Platform.ts
++++ b/packages/core/src/platforms/Platform.ts
+@@ -1,7 +1,6 @@
+ import { clone } from '../utils/clone';
+ import { EntityRepository } from '../entity';
+-import type { NamingStrategy } from '../naming-strategy';
+-import { UnderscoreNamingStrategy } from '../naming-strategy';
++import { UnderscoreNamingStrategy, type NamingStrategy } from '../naming-strategy';
+ import type { Constructor, EntityProperty, IEntityGenerator, IMigrator, IPrimaryKey, ISchemaGenerator, PopulateOptions, Primary, EntityMetadata, SimpleColumnMeta } from '../typings';
+ import { ExceptionConverter } from './ExceptionConverter';
+ import type { EntityManager } from '../EntityManager';
+@@ -205,7 +204,7 @@ export abstract class Platform {
+ 
+   getEnumTypeDeclarationSQL(column: { items?: unknown[]; fieldNames: string[]; length?: number; unsigned?: boolean; autoincrement?: boolean }): string {
+     if (column.items?.every(item => Utils.isString(item))) {
+-      return `enum('${column.items.join("', '")}')`;
++      return `enum('${column.items.join("','")}')`;
+     }
+ 
+     return this.getTinyIntTypeDeclarationSQL(column);
+diff --git a/packages/core/src/types/ArrayType.ts b/packages/core/src/types/ArrayType.ts
+index 5106c73ca..228ce6c31 100644
+--- a/packages/core/src/types/ArrayType.ts
++++ b/packages/core/src/types/ArrayType.ts
+@@ -1,5 +1,4 @@
+-import type { TransformContext } from './Type';
+-import { Type } from './Type';
++import { Type, type TransformContext } from './Type';
+ import { Utils } from '../utils';
+ import type { EntityProperty } from '../typings';
+ import type { Platform } from '../platforms';
+diff --git a/packages/core/src/types/EnumType.ts b/packages/core/src/types/EnumType.ts
+index 1bbc79d2e..cd60448ab 100644
+--- a/packages/core/src/types/EnumType.ts
++++ b/packages/core/src/types/EnumType.ts
+@@ -5,7 +5,7 @@ import type { EntityProperty } from '../typings';
+ export class EnumType extends Type<string | null | undefined> {
+ 
+   getColumnType(prop: EntityProperty, platform: Platform) {
+-    return platform.getEnumTypeDeclarationSQL(prop);
++    return prop.columnTypes?.[0] ?? platform.getEnumTypeDeclarationSQL(prop);
+   }
+ 
+   compareAsType(): string {
+diff --git a/packages/core/src/types/JsonType.ts b/packages/core/src/types/JsonType.ts
+index 8a42d5761..1eb7bf98f 100644
+--- a/packages/core/src/types/JsonType.ts
++++ b/packages/core/src/types/JsonType.ts
+@@ -1,5 +1,4 @@
+-import type { TransformContext } from './Type';
+-import { Type } from './Type';
++import { Type, type TransformContext } from './Type';
+ import type { Platform } from '../platforms';
+ import type { EntityMetadata, EntityProperty } from '../typings';
+ 
+diff --git a/packages/core/src/typings.ts b/packages/core/src/typings.ts
+index d49b39275..08dff3dda 100644
+--- a/packages/core/src/typings.ts
++++ b/packages/core/src/typings.ts
+@@ -1,16 +1,16 @@
+ import type { Transaction } from './connections';
+-import type { Cascade, EventType, LoadStrategy, LockMode, QueryOrderMap } from './enums';
+-import { ReferenceType } from './enums';
+-import type {
+-  AssignOptions,
+-  Collection,
+-  EntityFactory,
+-  EntityIdentifier,
+-  EntityLoaderOptions,
+-  EntityRepository,
+-  IdentifiedReference,
++import { ReferenceType, type Cascade, type EventType, type LoadStrategy, type LockMode, type QueryOrderMap } from './enums';
++import {
++  EntityHelper,
++  Reference,
++  type AssignOptions,
++  type Collection,
++  type EntityFactory,
++  type EntityIdentifier,
++  type EntityLoaderOptions,
++  type EntityRepository,
++  type IdentifiedReference,
+ } from './entity';
+-import { EntityHelper, Reference } from './entity';
+ import type { SerializationContext } from './serialization';
+ import type { EntitySchema, MetadataStorage } from './metadata';
+ import type { Type, types } from './types';
+@@ -109,7 +109,7 @@ export type FilterQuery<T> =
+   | NonNullable<ExpandScalar<Primary<T>>>
+   | NonNullable<EntityProps<T> & OperatorMap<T>>
+   | FilterQuery<T>[];
+-export type QBFilterQuery<T = any> = FilterQuery<T> | Dictionary;
++export type QBFilterQuery<T = any> = ObjectQuery<T> | Dictionary;
+ 
+ export interface IWrappedEntity<
+   T,
+@@ -583,8 +583,16 @@ export interface ISchemaGenerator {
+   clearDatabase(options?: { schema?: string }): Promise<void>;
+ }
+ 
++export interface GenerateOptions {
++  baseDir?: string;
++  save?: boolean;
++  schema?: string;
++  skipTables?: string[];
++  skipColumns?: Record<string, string[]>;
++}
++
+ export interface IEntityGenerator {
+-  generate(options?: { baseDir?: string; save?: boolean; schema?: string }): Promise<string[]>;
++  generate(options?: GenerateOptions): Promise<string[]>;
+ }
+ 
+ type UmzugMigration = { name: string; path?: string };
+diff --git a/packages/core/src/unit-of-work/ChangeSetComputer.ts b/packages/core/src/unit-of-work/ChangeSetComputer.ts
+index 52f26f326..36ca05593 100644
+--- a/packages/core/src/unit-of-work/ChangeSetComputer.ts
++++ b/packages/core/src/unit-of-work/ChangeSetComputer.ts
+@@ -1,10 +1,8 @@
+-import type { Configuration } from '../utils';
+-import { Utils } from '../utils';
++import { Utils, type Configuration } from '../utils';
+ import type { MetadataStorage } from '../metadata';
+ import type { AnyEntity, EntityData, EntityProperty } from '../typings';
+ import { ChangeSet, ChangeSetType } from './ChangeSet';
+-import type { Collection, EntityValidator } from '../entity';
+-import { helper } from '../entity';
++import { helper, type Collection, type EntityValidator } from '../entity';
+ import type { Platform } from '../platforms';
+ import { ReferenceType } from '../enums';
+ 
+@@ -167,6 +165,8 @@ export class ChangeSetComputer {
+       } else {
+         changeSet.payload[prop.name] = target.getItems(false).map((item: AnyEntity) => item.__helper!.__identifier ?? item.__helper!.getPrimaryKey());
+       }
++    } else if (prop.reference === ReferenceType.ONE_TO_MANY && target.getSnapshot() === undefined) {
++      this.collectionUpdates.add(target);
+     } else {
+       target.setDirty(false); // inverse side with only populated items, nothing to persist
+     }
+diff --git a/packages/core/src/unit-of-work/ChangeSetPersister.ts b/packages/core/src/unit-of-work/ChangeSetPersister.ts
+index f0fbb7fa7..7f224a277 100644
+--- a/packages/core/src/unit-of-work/ChangeSetPersister.ts
++++ b/packages/core/src/unit-of-work/ChangeSetPersister.ts
+@@ -1,12 +1,9 @@
+ import type { MetadataStorage } from '../metadata';
+ import type { AnyEntity, Dictionary, EntityData, EntityDictionary, EntityMetadata, EntityProperty, FilterQuery, IHydrator, IPrimaryKey } from '../typings';
+-import type { EntityFactory, EntityValidator, Collection } from '../entity';
+-import { EntityIdentifier, helper } from '../entity';
+-import type { ChangeSet } from './ChangeSet';
+-import { ChangeSetType } from './ChangeSet';
++import { EntityIdentifier, helper, type EntityFactory, type EntityValidator, type Collection } from '../entity';
++import { ChangeSetType, type ChangeSet } from './ChangeSet';
+ import type { QueryResult } from '../connections';
+-import type { Configuration } from '../utils';
+-import { Utils } from '../utils';
++import { Utils, type Configuration } from '../utils';
+ import type { DriverMethodOptions, IDatabaseDriver } from '../drivers';
+ import { OptimisticLockError } from '../errors';
+ import { ReferenceType } from '../enums';
+@@ -352,6 +349,7 @@ export class ChangeSetPersister {
+     for (const changeSet of changeSets) {
+       const data = map.get(helper(changeSet.entity).getSerializedPrimaryKey());
+       this.hydrator.hydrate<T>(changeSet.entity, meta, data as EntityData<T>, this.factory, 'full', false, true);
++      Object.assign(changeSet.payload, data); // merge to the changeset payload, so it gets saved to the entity snapshot
+     }
+   }
+ 
+@@ -380,10 +378,10 @@ export class ChangeSetPersister {
+    * No need to handle composite keys here as they need to be set upfront.
+    * We do need to map to the change set payload too, as it will be used in the originalEntityData for new entities.
+    */
+-  mapReturnedValues<T extends object>(entity: T, payload: EntityDictionary<T>, row: Dictionary | undefined, meta: EntityMetadata<T>): void {
++  mapReturnedValues<T extends object>(entity: T, payload: EntityDictionary<T>, row: Dictionary | undefined, meta: EntityMetadata<T>, override = false): void {
+     if (this.platform.usesReturningStatement() && row && Utils.hasObjectKeys(row)) {
+       const data = meta.props.reduce((ret, prop) => {
+-        if (prop.fieldNames && row[prop.fieldNames[0]] != null && entity[prop.name] == null) {
++        if (prop.fieldNames && row[prop.fieldNames[0]] != null && (override || entity[prop.name] == null)) {
+           ret[prop.name] = row[prop.fieldNames[0]];
+         }
+ 
+diff --git a/packages/core/src/unit-of-work/UnitOfWork.ts b/packages/core/src/unit-of-work/UnitOfWork.ts
+index e368069b2..3145290a6 100644
+--- a/packages/core/src/unit-of-work/UnitOfWork.ts
++++ b/packages/core/src/unit-of-work/UnitOfWork.ts
+@@ -438,7 +438,7 @@ export class UnitOfWork {
+       }
+ 
+       // there is a value, and it is still a self-reference (e.g. not replaced by user manually)
+-      if (rel?.[inverse] && entity === Reference.unwrapReference(rel[inverse])) {
++      if (!Utils.isCollection(rel) && rel?.[inverse] && entity === Reference.unwrapReference(rel[inverse])) {
+         delete helper(rel).__data[inverse];
+       }
+     }
+diff --git a/packages/core/src/utils/Configuration.ts b/packages/core/src/utils/Configuration.ts
+index d71d95aae..dae2db0e2 100644
+--- a/packages/core/src/utils/Configuration.ts
++++ b/packages/core/src/utils/Configuration.ts
+@@ -2,8 +2,7 @@ import { inspect } from 'util';
+ import { pathExistsSync } from 'fs-extra';
+ 
+ import type { NamingStrategy } from '../naming-strategy';
+-import type { CacheAdapter } from '../cache';
+-import { FileCacheAdapter, NullCacheAdapter } from '../cache';
++import { FileCacheAdapter, NullCacheAdapter, type CacheAdapter } from '../cache';
+ import type { EntityRepository } from '../entity/EntityRepository';
+ import type {
+   AnyEntity,
+@@ -22,8 +21,7 @@ import type {
+ } from '../typings';
+ import { ObjectHydrator } from '../hydration';
+ import { NullHighlighter } from '../utils/NullHighlighter';
+-import type { Logger, LoggerNamespace, LoggerOptions } from '../logging';
+-import { DefaultLogger, colors } from '../logging';
++import { DefaultLogger, colors, type Logger, type LoggerNamespace, type LoggerOptions } from '../logging';
+ import { Utils } from '../utils/Utils';
+ import type { EntityManager } from '../EntityManager';
+ import type { Platform } from '../platforms';
+@@ -41,6 +39,7 @@ import { EntityComparator } from './EntityComparator';
+ import type { Type } from '../types/Type';
+ import type { MikroORM } from '../MikroORM';
+ 
++
+ export class Configuration<D extends IDatabaseDriver = IDatabaseDriver> {
+ 
+   static readonly DEFAULTS: MikroORMOptions = {
+@@ -56,6 +55,7 @@ export class Configuration<D extends IDatabaseDriver = IDatabaseDriver> {
+       checkDuplicateTableNames: true,
+       alwaysAnalyseProperties: true,
+       disableDynamicFileAccess: false,
++      checkDuplicateEntities: true,
+     },
+     strict: false,
+     validate: false,
+@@ -503,6 +503,7 @@ export interface MikroORMOptions<D extends IDatabaseDriver = IDatabaseDriver> ex
+     alwaysAnalyseProperties?: boolean;
+     disableDynamicFileAccess?: boolean;
+     getMappedType?: (type: string, platform: Platform) => Type<unknown> | undefined;
++    checkDuplicateEntities?: boolean;
+   };
+   /** @deprecated type option will be removed in v6, use `defineConfig` exported from the driver package to define your ORM config */
+   type?: keyof typeof Configuration.PLATFORMS;
+@@ -538,6 +539,7 @@ export interface MikroORMOptions<D extends IDatabaseDriver = IDatabaseDriver> ex
+   context: (name: string) => EntityManager | undefined;
+   contextName: string;
+   allowGlobalContext: boolean;
++  disableIdentityMap?: boolean;
+   logger: (message: string) => void;
+   loggerFactory?: (options: LoggerOptions) => Logger;
+   findOneOrFailHandler: (entityName: string, where: Dictionary | IPrimaryKey) => Error;
+@@ -569,6 +571,7 @@ export interface MikroORMOptions<D extends IDatabaseDriver = IDatabaseDriver> ex
+     expiration?: number;
+     adapter?: { new(...params: any[]): CacheAdapter };
+     options?: Dictionary;
++    global?: boolean | number | [string, number];
+   };
+   metadataProvider: { new(config: Configuration): MetadataProvider };
+   seeder: SeederOptions;
+diff --git a/packages/core/src/utils/ConfigurationLoader.ts b/packages/core/src/utils/ConfigurationLoader.ts
+index 5b752503e..9094654f2 100644
+--- a/packages/core/src/utils/ConfigurationLoader.ts
++++ b/packages/core/src/utils/ConfigurationLoader.ts
+@@ -4,8 +4,7 @@ import { isAbsolute, join } from 'path';
+ import { platform } from 'os';
+ import { fileURLToPath } from 'url';
+ import type { IDatabaseDriver } from '../drivers';
+-import type { Options } from './Configuration';
+-import { Configuration } from './Configuration';
++import { Configuration, type Options } from './Configuration';
+ import { Utils } from './Utils';
+ import type { Dictionary } from '../typings';
+ import { colors } from '../logging/colors';
+@@ -142,7 +141,7 @@ export class ConfigurationLoader {
+ 
+     if (Object.entries(options?.paths ?? {}).length > 0) {
+       Utils.requireFrom('tsconfig-paths', tsConfigPath).register({
+-        baseUrl: options.baseUrl,
++        baseUrl: options.baseUrl ?? '.',
+         paths: options.paths,
+       });
+     }
+diff --git a/packages/core/src/utils/Utils.ts b/packages/core/src/utils/Utils.ts
+index a43325369..d9b866773 100644
+--- a/packages/core/src/utils/Utils.ts
++++ b/packages/core/src/utils/Utils.ts
+@@ -1,10 +1,8 @@
+ import { createRequire } from 'module';
+-import type { GlobbyOptions } from 'globby';
+-import globby from 'globby';
++import globby, { type GlobbyOptions } from 'globby';
+ import { extname, isAbsolute, join, normalize, relative, resolve } from 'path';
+ import { platform } from 'os';
+-import type { URL } from 'url';
+-import { fileURLToPath, pathToFileURL } from 'url';
++import { type URL, fileURLToPath, pathToFileURL } from 'url';
+ import { pathExists } from 'fs-extra';
+ import { createHash } from 'crypto';
+ // @ts-ignore
+diff --git a/packages/core/src/utils/index.ts b/packages/core/src/utils/index.ts
+index 482661717..93bd5a42a 100644
+--- a/packages/core/src/utils/index.ts
++++ b/packages/core/src/utils/index.ts
+@@ -7,3 +7,4 @@ export * from './QueryHelper';
+ export * from './NullHighlighter';
+ export * from './EntityComparator';
+ export * from './AbstractSchemaGenerator';
++export * from './upsert-utils';
+diff --git a/packages/core/src/utils/upsert-utils.ts b/packages/core/src/utils/upsert-utils.ts
+new file mode 100644
+index 000000000..b951b744c
+--- /dev/null
++++ b/packages/core/src/utils/upsert-utils.ts
+@@ -0,0 +1,40 @@
++import type { EntityData, EntityMetadata } from '../typings';
++import type { UpsertOptions } from '../drivers/IDatabaseDriver';
++
++/** @internal */
++export function getOnConflictFields<T>(data: EntityData<T>, uniqueFields: (keyof T)[], options: UpsertOptions<T>): (keyof T)[] {
++  if (options.onConflictMergeFields) {
++    return options.onConflictMergeFields;
++  }
++
++  const keys = Object.keys(data).filter(f => !uniqueFields.includes(f as keyof T)) as (keyof T)[];
++
++  if (options.onConflictExcludeFields) {
++    return keys.filter(f => !options.onConflictExcludeFields!.includes(f));
++  }
++
++  return keys;
++}
++
++/** @internal */
++export function getOnConflictReturningFields<T>(meta: EntityMetadata<T> | undefined, data: EntityData<T>, uniqueFields: (keyof T)[], options: UpsertOptions<T>): (keyof T)[] | '*' {
++  if (!meta) {
++    return '*';
++  }
++
++  const keys = meta.comparableProps.filter(p => !p.lazy && !p.embeddable && !uniqueFields.includes(p.name)).map(p => p.name) as (keyof T)[];
++
++  if (options.onConflictAction === 'ignore') {
++    return keys;
++  }
++
++  if (options.onConflictMergeFields) {
++    return keys.filter(key => !options.onConflictMergeFields!.includes(key));
++  }
++
++  if (options.onConflictExcludeFields) {
++    return [...new Set(keys.concat(...options.onConflictExcludeFields))];
++  }
++
++  return keys.filter(key => !(key in data));
++}
+diff --git a/packages/entity-generator/CHANGELOG.md b/packages/entity-generator/CHANGELOG.md
+index 8245ce6cc..4de654956 100644
+--- a/packages/entity-generator/CHANGELOG.md
++++ b/packages/entity-generator/CHANGELOG.md
+@@ -3,6 +3,22 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Bug Fixes
++
++* **entity-generator:** respect `precision` and `scale` in numeric column type ([3a52c39](https://github.com/mikro-orm/mikro-orm/commit/3a52c399ce5188125704c29417f8587a02c05637))
++
++
++### Features
++
++* **entity-generator:** allow skipping some tables or columns ([e603108](https://github.com/mikro-orm/mikro-orm/commit/e603108445ed97b05cb48dd60830bb04cb095d57)), closes [#4584](https://github.com/mikro-orm/mikro-orm/issues/4584)
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ 
+diff --git a/packages/entity-generator/package.json b/packages/entity-generator/package.json
+index 4552f9dff..f0992fd46 100644
+--- a/packages/entity-generator/package.json
++++ b/packages/entity-generator/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/entity-generator",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,11 +58,11 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
++    "@mikro-orm/knex": "^5.8.0",
+     "fs-extra": "11.1.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0"
+diff --git a/packages/entity-generator/src/EntityGenerator.ts b/packages/entity-generator/src/EntityGenerator.ts
+index 4aeb7ffb3..4b3b462a3 100644
+--- a/packages/entity-generator/src/EntityGenerator.ts
++++ b/packages/entity-generator/src/EntityGenerator.ts
+@@ -1,8 +1,6 @@
+ import { ensureDir, writeFile } from 'fs-extra';
+-import type { EntityProperty, EntityMetadata, MikroORM } from '@mikro-orm/core';
+-import { ReferenceType, Utils } from '@mikro-orm/core';
+-import type { EntityManager } from '@mikro-orm/knex';
+-import { DatabaseSchema } from '@mikro-orm/knex';
++import { ReferenceType, Utils, type EntityMetadata, type EntityProperty, type GenerateOptions, type MikroORM } from '@mikro-orm/core';
++import { DatabaseSchema, type EntityManager } from '@mikro-orm/knex';
+ import { SourceFile } from './SourceFile';
+ import { EntitySchemaSourceFile } from './EntitySchemaSourceFile';
+ 
+@@ -22,14 +20,36 @@ export class EntityGenerator {
+     orm.config.registerExtension('@mikro-orm/entity-generator', new EntityGenerator(orm.em as EntityManager));
+   }
+ 
+-  async generate(options: { baseDir?: string; save?: boolean; schema?: string } = {}): Promise<string[]> {
++  async generate(options: GenerateOptions = {}): Promise<string[]> {
+     const baseDir = Utils.normalizePath(options.baseDir ?? (this.config.get('baseDir') + '/generated-entities'));
+     const schema = await DatabaseSchema.create(this.connection, this.platform, this.config);
+ 
+-    const metadata = schema.getTables()
++    let metadata = schema.getTables()
+       .filter(table => !options.schema || table.schema === options.schema)
+       .sort((a, b) => a.name!.localeCompare(b.name!))
+-      .map(table => table.getEntityDeclaration(this.namingStrategy, this.helper));
++      .map(table => {
++        const skipColumns = options.skipColumns?.[table.getShortestName()];
++        if (skipColumns) {
++          table.getColumns().forEach(col => {
++            if (skipColumns.includes(col.name)) {
++              table.removeColumn(col.name);
++            }
++          });
++        }
++        return table.getEntityDeclaration(this.namingStrategy, this.helper);
++      });
++
++    for (const meta of metadata) {
++      for (const prop of meta.relations) {
++        if (options.skipTables?.includes(prop.referencedTableName)) {
++          prop.reference = ReferenceType.SCALAR;
++          const meta2 = metadata.find(m => m.className === prop.type)!;
++          prop.type = meta2.getPrimaryProps().map(pk => pk.type).join(' | ');
++        }
++      }
++    }
++
++    metadata = metadata.filter(table => !options.skipTables || !options.skipTables.includes(table.tableName));
+ 
+     this.detectManyToManyRelations(metadata);
+ 
+@@ -71,7 +91,12 @@ export class EntityGenerator {
+         meta.relations.every(prop => prop.reference === ReferenceType.MANY_TO_ONE)  // all relations are m:1
+       ) {
+         meta.pivotTable = true;
+-        const owner = metadata.find(m => m.className === meta.relations[0].type)!;
++        const owner = metadata.find(m => m.className === meta.relations[0].type);
++
++        if (!owner) {
++          continue;
++        }
++
+         const name = this.namingStrategy.columnNameToProperty(meta.tableName.replace(new RegExp('^' + owner.tableName + '_'), ''));
+         owner.addProperty({
+           name,
+diff --git a/packages/entity-generator/src/EntitySchemaSourceFile.ts b/packages/entity-generator/src/EntitySchemaSourceFile.ts
+index 9e09a6c35..85b5f9b5f 100644
+--- a/packages/entity-generator/src/EntitySchemaSourceFile.ts
++++ b/packages/entity-generator/src/EntitySchemaSourceFile.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityProperty } from '@mikro-orm/core';
+-import { ReferenceType, Utils } from '@mikro-orm/core';
++import { ReferenceType, Utils, type Dictionary, type EntityProperty } from '@mikro-orm/core';
+ import { SourceFile } from './SourceFile';
+ 
+ export class EntitySchemaSourceFile extends SourceFile {
+diff --git a/packages/entity-generator/src/SourceFile.ts b/packages/entity-generator/src/SourceFile.ts
+index 4761dbcfe..4aa1d2904 100644
+--- a/packages/entity-generator/src/SourceFile.ts
++++ b/packages/entity-generator/src/SourceFile.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityMetadata, EntityOptions, EntityProperty, NamingStrategy, Platform } from '@mikro-orm/core';
+-import { ReferenceType, UnknownType, Utils } from '@mikro-orm/core';
++import { DateType, DecimalType, ReferenceType, UnknownType, Utils, type Dictionary, type EntityMetadata, type EntityOptions, type EntityProperty, type NamingStrategy, type Platform } from '@mikro-orm/core';
+ 
+ export class SourceFile {
+ 
+@@ -264,11 +263,24 @@ export class SourceFile {
+     const columnType2 = mappedType2.getColumnType({ ...prop, autoincrement: false }, this.platform);
+ 
+     if (columnType1 !== columnType2 || [mappedType1, mappedType2].some(t => t instanceof UnknownType)) {
+-      options.columnType = this.quote(prop.columnTypes[0]);
++      options.columnType = this.quote(columnType2);
+     }
+ 
+-    if (prop.length) {
+-      options.length = prop.length;
++    const assign = (key: keyof EntityProperty) => {
++      if (prop[key] != null) {
++        options[key] = prop[key];
++      }
++    };
++
++    if (!(mappedType2 instanceof DateType) && !options.columnType) {
++      assign('length');
++    }
++
++    // those are already included in the `columnType` in most cases, and when that option is present, they would be ignored anyway
++    /* istanbul ignore next */
++    if (mappedType2 instanceof DecimalType && !options.columnType) {
++      assign('precision');
++      assign('scale');
+     }
+   }
+ 
+diff --git a/packages/knex/CHANGELOG.md b/packages/knex/CHANGELOG.md
+index 3d5ec54b3..c979aa8a6 100644
+--- a/packages/knex/CHANGELOG.md
++++ b/packages/knex/CHANGELOG.md
+@@ -3,6 +3,32 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Bug Fixes
++
++* **core:** ensure partial loading respects advanced mapped type methods ([72554fd](https://github.com/mikro-orm/mikro-orm/commit/72554fddf8fae907c47fed2e22820960bee296fa)), closes [#4622](https://github.com/mikro-orm/mikro-orm/issues/4622)
++* **core:** map property names to column names in `qb.onConflict()` ([e38d126](https://github.com/mikro-orm/mikro-orm/commit/e38d126b219d5b004a3dfeb777a0c9cad59e0502)), closes [#4483](https://github.com/mikro-orm/mikro-orm/issues/4483)
++* **core:** remove old items from 1:m collections via `set()` even if not initialized ([b03e165](https://github.com/mikro-orm/mikro-orm/commit/b03e1656d6bf0a626bdca2f4395ef3a221acfcbf))
++* **core:** respect explicit schema name of pivot tables ([af74491](https://github.com/mikro-orm/mikro-orm/commit/af74491aaa3706d205fa3526d4eff4eb31ecd9ee)), closes [#4516](https://github.com/mikro-orm/mikro-orm/issues/4516)
++* **core:** respect filters with joined loading strategy ([#4683](https://github.com/mikro-orm/mikro-orm/issues/4683)) ([847c35a](https://github.com/mikro-orm/mikro-orm/commit/847c35a5ae263ea876012747308994d458b1a5f0)), closes [#704](https://github.com/mikro-orm/mikro-orm/issues/704) [#2440](https://github.com/mikro-orm/mikro-orm/issues/2440)
++* **core:** use join on conditions for `populateWhere` ([#4682](https://github.com/mikro-orm/mikro-orm/issues/4682)) ([99177cc](https://github.com/mikro-orm/mikro-orm/commit/99177cc94f9b0347c2e0a5e41dcbe347936e74b3)), closes [#3871](https://github.com/mikro-orm/mikro-orm/issues/3871)
++* **entity-generator:** respect `precision` and `scale` in numeric column type ([3a52c39](https://github.com/mikro-orm/mikro-orm/commit/3a52c399ce5188125704c29417f8587a02c05637))
++* **query-builder:** apply join condition to the target entity in M:N relations ([c78d812](https://github.com/mikro-orm/mikro-orm/commit/c78d812e53f4ac6b12ad186e327f1e9fbcaf30b6)), closes [#4644](https://github.com/mikro-orm/mikro-orm/issues/4644)
++
++
++### Features
++
++* **core:** allow fine-grained control over `em.upsert()` ([#4669](https://github.com/mikro-orm/mikro-orm/issues/4669)) ([ab0ddee](https://github.com/mikro-orm/mikro-orm/commit/ab0ddee271149dd201e5661fa38f6d7b1b9054ef)), closes [#4325](https://github.com/mikro-orm/mikro-orm/issues/4325) [#4602](https://github.com/mikro-orm/mikro-orm/issues/4602)
++* **entity-generator:** allow skipping some tables or columns ([e603108](https://github.com/mikro-orm/mikro-orm/commit/e603108445ed97b05cb48dd60830bb04cb095d57)), closes [#4584](https://github.com/mikro-orm/mikro-orm/issues/4584)
++* **sql:** add `readOnly` option to `em.begin()` and `em.transactional()` ([86bb7d4](https://github.com/mikro-orm/mikro-orm/commit/86bb7d4f99f37409180274c4e13c0bac82d4f334))
++* **sql:** allow specifying query comments ([06d4d20](https://github.com/mikro-orm/mikro-orm/commit/06d4d203cc28e33d664b48b907d3e372fc90f516))
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/knex
+diff --git a/packages/knex/package.json b/packages/knex/package.json
+index 33c8dfad2..75d539443 100644
+--- a/packages/knex/package.json
++++ b/packages/knex/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/knex",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -63,7 +63,7 @@
+     "sqlstring": "2.3.3"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/knex/src/AbstractSqlConnection.ts b/packages/knex/src/AbstractSqlConnection.ts
+index 6914e3991..62a58132a 100644
+--- a/packages/knex/src/AbstractSqlConnection.ts
++++ b/packages/knex/src/AbstractSqlConnection.ts
+@@ -1,10 +1,8 @@
+-import type { Knex } from 'knex';
+-import { knex } from 'knex';
++import { knex, type Knex } from 'knex';
+ import { readFile } from 'fs-extra';
+-import type {
+-  AnyEntity, Configuration, ConnectionOptions, EntityData, IsolationLevel, QueryResult,
+-  Transaction, TransactionEventBroadcaster } from '@mikro-orm/core';
+-import { Connection, EventType, Utils,
++import { Connection, EventType, Utils, type
++  AnyEntity, type Configuration, type ConnectionOptions, type EntityData, type IsolationLevel, type QueryResult, type
++  Transaction, type TransactionEventBroadcaster,
+ } from '@mikro-orm/core';
+ import type { AbstractSqlPlatform } from './AbstractSqlPlatform';
+ import { MonkeyPatchable } from './MonkeyPatchable';
+@@ -44,7 +42,7 @@ export abstract class AbstractSqlConnection extends Connection {
+     }
+   }
+ 
+-  async transactional<T>(cb: (trx: Transaction<Knex.Transaction>) => Promise<T>, options: { isolationLevel?: IsolationLevel; ctx?: Knex.Transaction; eventBroadcaster?: TransactionEventBroadcaster } = {}): Promise<T> {
++  async transactional<T>(cb: (trx: Transaction<Knex.Transaction>) => Promise<T>, options: { isolationLevel?: IsolationLevel; readOnly?: boolean; ctx?: Knex.Transaction; eventBroadcaster?: TransactionEventBroadcaster } = {}): Promise<T> {
+     const trx = await this.begin(options);
+ 
+     try {
+@@ -58,12 +56,15 @@ export abstract class AbstractSqlConnection extends Connection {
+     }
+   }
+ 
+-  async begin(options: { isolationLevel?: IsolationLevel; ctx?: Knex.Transaction; eventBroadcaster?: TransactionEventBroadcaster } = {}): Promise<Knex.Transaction> {
++  async begin(options: { isolationLevel?: IsolationLevel; readOnly?: boolean; ctx?: Knex.Transaction; eventBroadcaster?: TransactionEventBroadcaster } = {}): Promise<Knex.Transaction> {
+     if (!options.ctx) {
+       await options.eventBroadcaster?.dispatchEvent(EventType.beforeTransactionStart);
+     }
+ 
+-    const trx = await (options.ctx || this.client).transaction(null, { isolationLevel: options.isolationLevel });
++    const trx = await (options.ctx || this.client).transaction(null, {
++      isolationLevel: options.isolationLevel,
++      readOnly: options.readOnly,
++    });
+ 
+     if (!options.ctx) {
+       await options.eventBroadcaster?.dispatchEvent(EventType.afterTransactionStart, trx);
+diff --git a/packages/knex/src/AbstractSqlDriver.ts b/packages/knex/src/AbstractSqlDriver.ts
+index 101b8c7f5..f53f63878 100644
+--- a/packages/knex/src/AbstractSqlDriver.ts
++++ b/packages/knex/src/AbstractSqlDriver.ts
+@@ -1,11 +1,47 @@
+ import type { Knex } from 'knex';
+-import type {
+-  AnyEntity, Collection, ConnectionType, Configuration, Constructor, CountOptions, DeleteOptions, Dictionary,
+-  DriverMethodOptions, EntityData, EntityDictionary, EntityField, EntityManager, EntityMetadata, EntityName, EntityProperty, FilterQuery,
+-  FindOneOptions, FindOptions, IDatabaseDriver, LockOptions, NativeInsertUpdateManyOptions, NativeInsertUpdateOptions,
+-  PopulateOptions, Primary, QueryOrderMap, QueryResult, RequiredEntityData, Transaction,
++import {
++  type AnyEntity,
++  type Collection,
++  type Configuration,
++  type ConnectionType,
++  type Constructor,
++  type CountOptions,
++  DatabaseDriver,
++  type DeleteOptions,
++  type Dictionary,
++  type DriverMethodOptions,
++  type EntityData,
++  type EntityDictionary,
++  type EntityField,
++  type EntityManager,
++  EntityManagerType,
++  type EntityMetadata,
++  type EntityName,
++  type EntityProperty,
++  type FilterQuery,
++  type FindOneOptions,
++  type FindOptions,
++  getOnConflictFields,
++  getOnConflictReturningFields,
++  helper,
++  type IDatabaseDriver,
++  LoadStrategy,
++  type LockOptions,
++  type NativeInsertUpdateManyOptions,
++  type NativeInsertUpdateOptions,
++  type PopulateOptions,
++  type Primary,
++  QueryFlag,
++  QueryHelper,
++  type QueryOrderMap,
++  type QueryResult,
++  ReferenceType,
++  type RequiredEntityData,
++  type Transaction,
++  type UpsertManyOptions,
++  type UpsertOptions,
++  Utils,
+ } from '@mikro-orm/core';
+-import { DatabaseDriver, EntityManagerType, helper, LoadStrategy, QueryFlag, QueryHelper, ReferenceType, Utils } from '@mikro-orm/core';
+ import type { AbstractSqlConnection } from './AbstractSqlConnection';
+ import type { AbstractSqlPlatform } from './AbstractSqlPlatform';
+ import { QueryBuilder, QueryType } from './query';
+@@ -59,6 +95,9 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+       .orderBy([...Utils.asArray(options.orderBy), ...joinedPropsOrderBy])
+       .groupBy(options.groupBy!)
+       .having(options.having!)
++      .indexHint(options.indexHint!)
++      .comment(options.comments!)
++      .hintComment(options.hintComments!)
+       .withSchema(this.getSchemaName(meta, options));
+ 
+     if (options.limit !== undefined) {
+@@ -73,7 +112,7 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+     const result = await this.rethrow(qb.execute('all'));
+ 
+     if (joinedProps.length > 0) {
+-      return this.mergeJoinedResult(result, meta);
++      return this.mergeJoinedResult(result, meta, joinedProps);
+     }
+ 
+     return result;
+@@ -152,7 +191,10 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+   protected async wrapVirtualExpressionInSubquery<T extends object>(meta: EntityMetadata<T>, expression: string, where: FilterQuery<T>, options: FindOptions<T, any>): Promise<T[]>;
+   protected async wrapVirtualExpressionInSubquery<T extends object>(meta: EntityMetadata<T>, expression: string, where: FilterQuery<T>, options: FindOptions<T, any>, type = QueryType.SELECT): Promise<unknown> {
+     const qb = this.createQueryBuilder(meta.className, options?.ctx, options.connectionType, options.convertCustomTypes)
+-      .limit(options?.limit, options?.offset);
++      .limit(options?.limit, options?.offset)
++      .indexHint(options.indexHint!)
++      .comment(options.comments!)
++      .hintComment(options.hintComments!);
+ 
+     if (options.orderBy) {
+       qb.orderBy(options.orderBy);
+@@ -279,6 +321,9 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+     }
+ 
+     const qb = this.createQueryBuilder(entityName, options.ctx, options.connectionType, false)
++      .indexHint(options.indexHint!)
++      .comment(options.comments!)
++      .hintComment(options.hintComments!)
+       .groupBy(options.groupBy!)
+       .having(options.having!)
+       .populate(options.populate as unknown as PopulateOptions<T>[] ?? [])
+@@ -403,7 +448,7 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+     return res;
+   }
+ 
+-  async nativeUpdate<T extends object>(entityName: string, where: FilterQuery<T>, data: EntityDictionary<T>, options: NativeInsertUpdateOptions<T> = {}): Promise<QueryResult<T>> {
++  async nativeUpdate<T extends object>(entityName: string, where: FilterQuery<T>, data: EntityDictionary<T>, options: NativeInsertUpdateOptions<T> & UpsertOptions<T> = {}): Promise<QueryResult<T>> {
+     options.convertCustomTypes ??= true;
+     const meta = this.metadata.find<T>(entityName);
+     const pks = this.getPrimaryKeyFields(entityName);
+@@ -421,12 +466,20 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+ 
+       if (options.upsert) {
+         /* istanbul ignore next */
+-        const uniqueFields = Utils.isPlainObject(where) ? Object.keys(where) : meta!.primaryKeys;
+-        /* istanbul ignore next */
++        const uniqueFields = options.onConflictFields ?? (Utils.isPlainObject(where) ? Object.keys(where) : meta!.primaryKeys) as (keyof T)[];
++        const returning = getOnConflictReturningFields(meta, data, uniqueFields, options);
+         qb.insert(data as T)
+-          .onConflict(uniqueFields.map(p => meta?.properties[p]?.fieldNames[0] ?? p))
+-          .merge(Object.keys(data).filter(f => !uniqueFields.includes(f)))
+-          .returning(meta?.comparableProps.filter(p => !p.lazy && !p.embeddable && !(p.name in data)).map(p => p.name) ?? '*');
++          .onConflict(uniqueFields)
++          .returning(returning);
++
++        if (!options.onConflictAction || options.onConflictAction === 'merge') {
++          const fields = getOnConflictFields(data, uniqueFields, options);
++          qb.merge(fields);
++        }
++
++        if (options.onConflictAction === 'ignore') {
++          qb.ignore();
++        }
+       } else {
+         qb.update(data).where(where);
+       }
+@@ -441,18 +494,28 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+     return res;
+   }
+ 
+-  async nativeUpdateMany<T extends object>(entityName: string, where: FilterQuery<T>[], data: EntityDictionary<T>[], options: NativeInsertUpdateManyOptions<T> = {}): Promise<QueryResult<T>> {
++  async nativeUpdateMany<T extends object>(entityName: string, where: FilterQuery<T>[], data: EntityDictionary<T>[], options: NativeInsertUpdateManyOptions<T> & UpsertManyOptions<T> = {}): Promise<QueryResult<T>> {
+     options.processCollections ??= true;
+     options.convertCustomTypes ??= true;
+     const meta = this.metadata.get<T>(entityName);
+ 
+     if (options.upsert) {
+-      const uniqueFields = Utils.isPlainObject(where[0]) ? Object.keys(where[0]) : meta.primaryKeys;
+-      const qb = this.createQueryBuilder(entityName, options.ctx, 'write', options.convertCustomTypes).withSchema(this.getSchemaName(meta, options));
+-      qb.insert(data)
+-        .onConflict(uniqueFields.map(p => meta.properties[p]?.fieldNames[0] ?? p))
+-        .merge(Object.keys(data[0]).filter(f => !uniqueFields.includes(f)))
+-        .returning(meta.comparableProps.filter(p => !p.lazy && !p.embeddable && !(p.name in data[0])).map(p => p.name) ?? '*');
++      const uniqueFields = options.onConflictFields ?? (Utils.isPlainObject(where[0]) ? Object.keys(where[0]) : meta!.primaryKeys) as (keyof T)[];
++      const qb = this.createQueryBuilder<T>(entityName, options.ctx, 'write', options.convertCustomTypes).withSchema(this.getSchemaName(meta, options));
++      const returning = getOnConflictReturningFields(meta, data[0], uniqueFields, options);
++      qb.insert(data as T[])
++        .onConflict(uniqueFields)
++        .returning(returning);
++
++      if (!options.onConflictAction || options.onConflictAction === 'merge') {
++        const fields = getOnConflictFields(data[0], uniqueFields, options);
++        qb.merge(fields);
++      }
++
++      if (options.onConflictAction === 'ignore') {
++        qb.ignore();
++      }
++
+       return qb.execute('run', false);
+     }
+ 
+@@ -573,12 +636,29 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+     if (coll.property.reference === ReferenceType.ONE_TO_MANY) {
+       const cols = coll.property.referencedColumnNames;
+       const qb = this.createQueryBuilder(coll.property.type, ctx, 'write')
+-        .withSchema(this.getSchemaName(meta, options))
+-        .update({ [coll.property.mappedBy]: pks })
++        .withSchema(this.getSchemaName(meta, options));
++
++      if (coll.getSnapshot() === undefined) {
++        if (coll.property.orphanRemoval) {
++          const kqb = qb.delete({ [coll.property.mappedBy]: pks })
++            .getKnexQuery()
++            .whereNotIn(cols, insertDiff as string[][]);
++
++          return this.rethrow(this.execute<any>(kqb));
++        }
++
++        const kqb = qb.update({ [coll.property.mappedBy]: null })
++          .getKnexQuery()
++          .whereNotIn(cols, insertDiff as string[][]);
++
++        return this.rethrow(this.execute<any>(kqb));
++      }
++
++      const kqb = qb.update({ [coll.property.mappedBy]: pks })
+         .getKnexQuery()
+         .whereIn(cols, insertDiff as string[][]);
+ 
+-      return this.rethrow(this.execute<any>(qb));
++      return this.rethrow(this.execute<any>(kqb));
+     }
+ 
+     /* istanbul ignore next */
+@@ -607,24 +687,30 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+       where = { ...(where as Dictionary), ...cond } as FilterQuery<T>;
+     }
+ 
++    /* istanbul ignore if */
++    options = { ...options };
++
+     orderBy = this.getPivotOrderBy(prop, orderBy);
+-    const qb = this.createQueryBuilder<T>(prop.type, ctx, options?.connectionType)
++    const qb = this.createQueryBuilder<T>(prop.type, ctx, options.connectionType)
++      .indexHint(options.indexHint!)
++      .comment(options.comments!)
++      .hintComment(options.hintComments!)
+       .unsetFlag(QueryFlag.CONVERT_CUSTOM_TYPES)
+       .withSchema(this.getSchemaName(prop.targetMeta, options));
+     const populate = this.autoJoinOneToOneOwner(prop.targetMeta!, [{ field: prop.pivotEntity }]);
+-    const fields = this.buildFields(prop.targetMeta!, (options?.populate ?? []) as unknown as PopulateOptions<T>[], [], qb, options?.fields as Field<T>[]);
+-    qb.select(fields).populate(populate).where(where).orderBy(orderBy!).setLockMode(options?.lockMode, options?.lockTableAliases);
++    const fields = this.buildFields(prop.targetMeta!, (options.populate ?? []) as unknown as PopulateOptions<T>[], [], qb, options.fields as Field<T>[]);
++    qb.select(fields).populate(populate).where(where).orderBy(orderBy!).setLockMode(options.lockMode, options.lockTableAliases);
+ 
+-    if (owners.length === 1 && (options?.offset != null || options?.limit != null)) {
++    if (owners.length === 1 && (options.offset != null || options.limit != null)) {
+       qb.limit(options.limit, options.offset);
+     }
+ 
+-    if (prop.targetMeta!.schema !== '*' && pivotMeta.schema === '*' && options?.schema) {
++    if (prop.targetMeta!.schema !== '*' && pivotMeta.schema === '*' && options.schema) {
+       // eslint-disable-next-line dot-notation
+       qb['finalize']();
+       // eslint-disable-next-line dot-notation
+       Object.values(qb['_joins']).forEach(join => {
+-        join.schema = options.schema;
++        join.schema = options!.schema;
+       });
+     }
+ 
+@@ -684,17 +770,21 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+   /**
+    * @internal
+    */
+-  mergeJoinedResult<T extends object>(rawResults: EntityData<T>[], meta: EntityMetadata<T>): EntityData<T>[] {
++  mergeJoinedResult<T extends object>(rawResults: EntityData<T>[], meta: EntityMetadata<T>, joinedProps: PopulateOptions<T>[]): EntityData<T>[] {
+     // group by the root entity primary key first
+-    const map: Dictionary = {};
++    const map: Dictionary<Dictionary> = {};
+     const res: EntityData<T>[] = [];
+     rawResults.forEach(item => {
+       const pk = Utils.getCompositeKeyHash(item, meta);
+ 
+       if (map[pk]) {
+-        map[pk].push(item);
++        joinedProps.forEach(hint => {
++          if (Array.isArray(map[pk][hint.field]) && Array.isArray(item[hint.field])) {
++            map[pk][hint.field].push(...item[hint.field]);
++          }
++        });
+       } else {
+-        map[pk] = [item];
++        map[pk] = item;
+         res.push(item);
+       }
+     });
+@@ -836,9 +926,11 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+       deleteDiff = [];
+     }
+ 
++    const pivotMeta = this.metadata.find(prop.pivotEntity)!;
++
+     if (deleteDiff === true || deleteDiff.length > 0) {
+       const qb1 = this.createQueryBuilder(prop.pivotEntity, options?.ctx, 'write')
+-        .withSchema(this.getSchemaName(meta, options))
++        .withSchema(this.getSchemaName(pivotMeta, options))
+         .unsetFlag(QueryFlag.CONVERT_CUSTOM_TYPES);
+       const knex = qb1.getKnex();
+ 
+@@ -869,7 +961,7 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+       await Utils.runSerial(items, item => {
+         return this.createQueryBuilder(prop.pivotEntity, options?.ctx, 'write')
+           .unsetFlag(QueryFlag.CONVERT_CUSTOM_TYPES)
+-          .withSchema(this.getSchemaName(meta, options))
++          .withSchema(this.getSchemaName(pivotMeta, options))
+           .insert(item)
+           .execute('run', false);
+       });
+@@ -935,7 +1027,7 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+ 
+     if (prop.reference === ReferenceType.EMBEDDED) {
+       if (prop.object) {
+-        ret.push(prop.fieldNames[0]);
++        ret.push(prop.name);
+         return;
+       }
+ 
+@@ -951,14 +1043,7 @@ export abstract class AbstractSqlDriver<Connection extends AbstractSqlConnection
+       return;
+     }
+ 
+-    if (prop.formula) {
+-      ret.push(prop.name);
+-      return;
+-    }
+-
+-    if (prop.fieldNames) {
+-      ret.push(...prop.fieldNames);
+-    }
++    ret.push(prop.name);
+   }
+ 
+   protected buildFields<T extends object>(meta: EntityMetadata<T>, populate: PopulateOptions<T>[], joinedProps: PopulateOptions<T>[], qb: QueryBuilder<T>, fields?: Field<T>[]): Field<T>[] {
+diff --git a/packages/knex/src/AbstractSqlPlatform.ts b/packages/knex/src/AbstractSqlPlatform.ts
+index 75118ff4e..ea76da66c 100644
+--- a/packages/knex/src/AbstractSqlPlatform.ts
++++ b/packages/knex/src/AbstractSqlPlatform.ts
+@@ -1,9 +1,7 @@
+ import { escape } from 'sqlstring';
+-import type { Constructor, EntityManager, EntityRepository, IDatabaseDriver, MikroORM } from '@mikro-orm/core';
+-import { expr, JsonProperty, Platform, Utils } from '@mikro-orm/core';
++import { expr, JsonProperty, Platform, Utils, type Constructor, type EntityManager, type EntityRepository, type IDatabaseDriver, type MikroORM } from '@mikro-orm/core';
+ import { SqlEntityRepository } from './SqlEntityRepository';
+-import type { SchemaHelper } from './schema';
+-import { SchemaGenerator } from './schema';
++import { SchemaGenerator, type SchemaHelper } from './schema';
+ 
+ export abstract class AbstractSqlPlatform extends Platform {
+ 
+diff --git a/packages/knex/src/SqlEntityManager.ts b/packages/knex/src/SqlEntityManager.ts
+index e9437ad30..a7c890174 100644
+--- a/packages/knex/src/SqlEntityManager.ts
++++ b/packages/knex/src/SqlEntityManager.ts
+@@ -1,6 +1,5 @@
+ import type { Knex } from 'knex';
+-import type { AnyEntity, ConnectionType, Dictionary, EntityData, EntityName, EntityRepository, GetRepository, QueryResult } from '@mikro-orm/core';
+-import { EntityManager } from '@mikro-orm/core';
++import { EntityManager, type AnyEntity, type ConnectionType, type Dictionary, type EntityData, type EntityName, type EntityRepository, type GetRepository, type QueryResult } from '@mikro-orm/core';
+ import type { AbstractSqlDriver } from './AbstractSqlDriver';
+ import { QueryBuilder } from './query';
+ import type { SqlEntityRepository } from './SqlEntityRepository';
+diff --git a/packages/knex/src/SqlEntityRepository.ts b/packages/knex/src/SqlEntityRepository.ts
+index a8652ec48..32ca4afdc 100644
+--- a/packages/knex/src/SqlEntityRepository.ts
++++ b/packages/knex/src/SqlEntityRepository.ts
+@@ -1,6 +1,5 @@
+ import type { Knex } from 'knex';
+-import type { ConnectionType, EntityName } from '@mikro-orm/core';
+-import { EntityRepository } from '@mikro-orm/core';
++import { EntityRepository, type ConnectionType, type EntityName } from '@mikro-orm/core';
+ import type { SqlEntityManager } from './SqlEntityManager';
+ import type { QueryBuilder } from './query';
+ 
+diff --git a/packages/knex/src/query/CriteriaNode.ts b/packages/knex/src/query/CriteriaNode.ts
+index 1f42dd693..51e2a77d0 100644
+--- a/packages/knex/src/query/CriteriaNode.ts
++++ b/packages/knex/src/query/CriteriaNode.ts
+@@ -1,6 +1,5 @@
+ import { inspect } from 'util';
+-import type { Dictionary, EntityProperty, MetadataStorage } from '@mikro-orm/core';
+-import { ReferenceType, Utils } from '@mikro-orm/core';
++import { ReferenceType, Utils, type Dictionary, type EntityProperty, type MetadataStorage } from '@mikro-orm/core';
+ import type { ICriteriaNode, IQueryBuilder } from '../typings';
+ 
+ /**
+diff --git a/packages/knex/src/query/CriteriaNodeFactory.ts b/packages/knex/src/query/CriteriaNodeFactory.ts
+index 89b6ceb43..7a1fadbb9 100644
+--- a/packages/knex/src/query/CriteriaNodeFactory.ts
++++ b/packages/knex/src/query/CriteriaNodeFactory.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityMetadata, MetadataStorage } from '@mikro-orm/core';
+-import { ReferenceType, Utils, ValidationError } from '@mikro-orm/core';
++import { ReferenceType, Utils, ValidationError, type Dictionary, type EntityMetadata, type MetadataStorage } from '@mikro-orm/core';
+ import { ObjectCriteriaNode } from './ObjectCriteriaNode';
+ import { ArrayCriteriaNode } from './ArrayCriteriaNode';
+ import { ScalarCriteriaNode } from './ScalarCriteriaNode';
+diff --git a/packages/knex/src/query/ObjectCriteriaNode.ts b/packages/knex/src/query/ObjectCriteriaNode.ts
+index a5b6fa773..828279132 100644
+--- a/packages/knex/src/query/ObjectCriteriaNode.ts
++++ b/packages/knex/src/query/ObjectCriteriaNode.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary } from '@mikro-orm/core';
+-import { ReferenceType, Utils } from '@mikro-orm/core';
++import { ReferenceType, Utils, type Dictionary } from '@mikro-orm/core';
+ import { CriteriaNode } from './CriteriaNode';
+ import type { IQueryBuilder } from '../typings';
+ import { QueryType } from './enums';
+diff --git a/packages/knex/src/query/QueryBuilder.ts b/packages/knex/src/query/QueryBuilder.ts
+index e80c99078..a1d1d5a24 100644
+--- a/packages/knex/src/query/QueryBuilder.ts
++++ b/packages/knex/src/query/QueryBuilder.ts
+@@ -1,27 +1,7 @@
+ import { inspect } from 'util';
+ import type { Knex } from 'knex';
+-import type {
+-  AnyEntity,
+-  ConnectionType,
+-  Dictionary,
+-  EntityData,
+-  EntityMetadata,
+-  EntityName,
+-  EntityProperty,
+-  FilterQuery,
+-  FlatQueryOrderMap,
+-  FlushMode,
+-  GroupOperator,
+-  MetadataStorage,
+-  ObjectQuery,
+-  PopulateOptions,
+-  QBFilterQuery,
+-  QBQueryOrderMap,
+-  QueryOrderMap,
+-  QueryResult,
+-  RequiredEntityData,
+-} from '@mikro-orm/core';
+ import {
++
+   helper,
+   LoadStrategy,
+   LockMode,
+@@ -31,12 +11,29 @@ import {
+   ReferenceType,
+   serialize,
+   Utils,
+-  ValidationError,
+-} from '@mikro-orm/core';
++  ValidationError, type
++  AnyEntity, type
++  ConnectionType, type
++  Dictionary, type
++  EntityData, type
++  EntityMetadata, type
++  EntityName, type
++  EntityProperty, type
++  FilterQuery, type
++  FlatQueryOrderMap, type
++  FlushMode, type
++  GroupOperator, type
++  MetadataStorage, type
++  ObjectQuery, type
++  PopulateOptions, type
++  QBFilterQuery, type
++  QBQueryOrderMap, type
++  QueryOrderMap, type
++  QueryResult, type
++  RequiredEntityData } from '@mikro-orm/core';
+ import { QueryType } from './enums';
+ import type { AbstractSqlDriver } from '../AbstractSqlDriver';
+-import type { Alias } from './QueryBuilderHelper';
+-import { QueryBuilderHelper } from './QueryBuilderHelper';
++import { QueryBuilderHelper, type Alias } from './QueryBuilderHelper';
+ import type { SqlEntityManager } from '../SqlEntityManager';
+ import { CriteriaNodeFactory } from './CriteriaNodeFactory';
+ import type { Field, JoinOptions } from '../typings';
+@@ -62,7 +59,7 @@ import type { Field, JoinOptions } from '../typings';
+  */
+ export class QueryBuilder<T extends object = AnyEntity> {
+ 
+-  get mainAlias(): Alias {
++  get mainAlias(): Alias<T> {
+     this.ensureFromClause();
+     return this._mainAlias!;
+   }
+@@ -106,12 +103,14 @@ export class QueryBuilder<T extends object = AnyEntity> {
+   private _joinedProps = new Map<string, PopulateOptions<any>>();
+   private _cache?: boolean | number | [string, number];
+   private _indexHint?: string;
++  private _comments: string[] = [];
++  private _hintComments: string[] = [];
+   private flushMode?: FlushMode;
+   private lockMode?: LockMode;
+   private lockTables?: string[];
+   private subQueries: Dictionary<string> = {};
+-  private _mainAlias?: Alias;
+-  private _aliases: Dictionary<Alias> = {};
++  private _mainAlias?: Alias<T>;
++  private _aliases: Dictionary<Alias<any>> = {};
+   private _helper?: QueryBuilderHelper;
+   private readonly platform = this.driver.getPlatform();
+   private readonly knex = this.driver.getConnection(this.connectionType).getKnex();
+@@ -350,9 +349,16 @@ export class QueryBuilder<T extends object = AnyEntity> {
+   }
+ 
+   onConflict(fields: Field<T> | Field<T>[] = []): this {
++    const meta = this.mainAlias.metadata as EntityMetadata<T>;
+     this.ensureNotFinalized();
+-    this._onConflict = this._onConflict || [];
+-    this._onConflict.push({ fields: Utils.asArray(fields).map(f => f.toString()) });
++    this._onConflict ??= [];
++    this._onConflict.push({
++      fields: Utils.asArray(fields).flatMap(f => {
++        const key = f.toString();
++        /* istanbul ignore next */
++        return meta.properties[key]?.fieldNames ?? [key];
++      }),
++    });
+     return this;
+   }
+ 
+@@ -478,6 +484,26 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     return this;
+   }
+ 
++  /**
++   * Prepend comment to the sql query using the syntax `/* ... *&#8205;/`. Some characters are forbidden such as `/*, *&#8205;/` and `?`.
++   */
++  comment(comment: string | string[]): this {
++    this.ensureNotFinalized();
++    this._comments.push(...Utils.asArray(comment));
++    return this;
++  }
++
++  /**
++   * Add hints to the query using comment-like syntax `/*+ ... *&#8205;/`. MySQL and Oracle use this syntax for optimizer hints.
++   * Also various DB proxies and routers use this syntax to pass hints to alter their behavior. In other dialects the hints
++   * are ignored as simple comments.
++   */
++  hintComment(comment: string | string[]): this {
++    this.ensureNotFinalized();
++    this._hintComments.push(...Utils.asArray(comment));
++    return this;
++  }
++
+   /**
+    * Specifies FROM which entity's table select/update/delete will be executed, removing all previously set FROM-s.
+    * Allows setting a main string alias of the selection data.
+@@ -519,6 +545,8 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     }, this._orderBy);
+     Utils.runIfNotEmpty(() => qb.limit(this._limit!), this._limit != null);
+     Utils.runIfNotEmpty(() => qb.offset(this._offset!), this._offset);
++    Utils.runIfNotEmpty(() => this._comments.forEach(comment => qb.comment(comment)), this._comments);
++    Utils.runIfNotEmpty(() => this._hintComments.forEach(comment => qb.hintComment(comment)), this._hintComments);
+     Utils.runIfNotEmpty(() => this.helper.appendOnConflictClause(this.type ?? QueryType.SELECT, this._onConflict!, qb), this._onConflict);
+ 
+     if (this.type === QueryType.TRUNCATE && this.platform.usesCascadeStatement()) {
+@@ -584,7 +612,7 @@ export class QueryBuilder<T extends object = AnyEntity> {
+    * @internal
+    */
+   getAliasMap(): Dictionary<string> {
+-    return Object.fromEntries(Object.entries(this._aliases).map(([key, value]: [string, Alias]) => [key, value.entityName]));
++    return Object.fromEntries(Object.entries(this._aliases).map(([key, value]: [string, Alias<any>]) => [key, value.entityName]));
+   }
+ 
+   /**
+@@ -614,13 +642,13 @@ export class QueryBuilder<T extends object = AnyEntity> {
+ 
+     if (method === 'all' && Array.isArray(res)) {
+       const map: Dictionary = {};
+-      const mapped = res.map(r => this.driver.mapResult(r, meta, this._populate, this, map)) as unknown as U;
++      const mapped = res.map(r => this.driver.mapResult<T>(r, meta, this._populate, this, map)) as unknown as U;
+       await this.em?.storeCache(this._cache, cached!, mapped);
+ 
+       return mapped;
+     }
+ 
+-    const mapped = this.driver.mapResult(res, meta, this._populate, this) as unknown as U;
++    const mapped = this.driver.mapResult(res as T, meta, this._populate, this) as unknown as U;
+     await this.em?.storeCache(this._cache, cached!, mapped);
+ 
+     return mapped;
+@@ -641,7 +669,7 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     let res = await this.execute<EntityData<T>[]>('all', true);
+ 
+     if (this._joinedProps.size > 0) {
+-      res = this.driver.mergeJoinedResult(res, this.mainAlias.metadata!);
++      res = this.driver.mergeJoinedResult(res, this.mainAlias.metadata!, [...this._joinedProps.values()]);
+     }
+ 
+     const entities: T[] = [];
+@@ -757,6 +785,7 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     const properties = [
+       'flags', '_populate', '_populateWhere', '_populateMap', '_joins', '_joinedProps', '_cond', '_data', '_orderBy',
+       '_schema', '_indexHint', '_cache', 'subQueries', 'lockMode', 'lockTables', '_groupBy', '_having', '_returning',
++      '_comments', '_hintComments',
+     ];
+     properties.forEach(prop => (qb as any)[prop] = Utils.copy(this[prop]));
+ 
+@@ -898,6 +927,11 @@ export class QueryBuilder<T extends object = AnyEntity> {
+         return;
+       }
+ 
++      if (prop && prop.fieldNames.length > 1) {
++        ret.push(...prop.fieldNames.map(f => this.helper.mapper(f, this.type) as string));
++        return;
++      }
++
+       ret.push(this.helper.mapper(field, this.type) as string);
+     });
+ 
+@@ -1054,6 +1088,8 @@ export class QueryBuilder<T extends object = AnyEntity> {
+         .forEach(field => this.addSelect(field));
+     }
+ 
++    this.processPopulateWhere();
++
+     QueryHelper.processObjectParams(this._data);
+     QueryHelper.processObjectParams(this._cond);
+     QueryHelper.processObjectParams(this._having);
+@@ -1074,6 +1110,46 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     this.finalized = true;
+   }
+ 
++  private processPopulateWhere() {
++    if (this._populateWhere == null || this._populateWhere === PopulateHint.ALL) {
++      return;
++    }
++
++    const joins = Object.values(this._joins);
++    joins.forEach(join => {
++      join.cond_ = join.cond;
++      join.cond = {};
++    });
++
++    const replaceOnConditions = (cond: Dictionary) => {
++      Object.keys(cond).forEach(k => {
++        if (Utils.isOperator(k)) {
++          if (Array.isArray(cond[k])) {
++            return cond[k].forEach((c: Dictionary) => replaceOnConditions(c));
++          }
++
++          return replaceOnConditions(cond[k]);
++        }
++
++        const [a] = this.helper.splitField(k);
++        const join = joins.find(j => j.alias === a);
++
++        if (join) {
++          join.cond = { ...join.cond, [k]: cond[k] };
++        }
++      });
++    };
++
++    if (this._populateWhere === PopulateHint.INFER) {
++      replaceOnConditions(this._cond);
++    } else if (typeof this._populateWhere === 'object') {
++      const cond = CriteriaNodeFactory
++          .createNode(this.metadata, this.mainAlias.entityName, this._populateWhere)
++          .process(this);
++      replaceOnConditions(cond);
++    }
++  }
++
+   private hasToManyJoins(): boolean {
+     return Object.values(this._joins).some(join => {
+       return [ReferenceType.ONE_TO_MANY, ReferenceType.MANY_TO_MANY].includes(join.prop.reference);
+@@ -1083,6 +1159,8 @@ export class QueryBuilder<T extends object = AnyEntity> {
+   private wrapPaginateSubQuery(meta: EntityMetadata): void {
+     const pks = this.prepareFields(meta.primaryKeys, 'sub-query') as string[];
+     const subQuery = this.clone().select(pks).groupBy(pks).limit(this._limit!);
++    // revert the on conditions added via populateWhere, we want to apply those only once
++    Object.values(subQuery._joins).forEach(join => join.cond = join.cond_ ?? {});
+ 
+     if (this._offset) {
+       subQuery.offset(this._offset);
+@@ -1137,14 +1215,7 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     (subSubQuery as Dictionary).__raw = true; // tag it as there is now way to check via `instanceof`
+     this._limit = undefined;
+     this._offset = undefined;
+-    const cond = this._cond;
+     this.select(this._fields!).where({ [Utils.getPrimaryKeyHash(meta.primaryKeys)]: { $in: subSubQuery } });
+-
+-    if (this._populateWhere === PopulateHint.INFER) {
+-      this.andWhere(cond);
+-    } else if (typeof this._populateWhere === 'object') {
+-      this.andWhere(this._populateWhere);
+-    }
+   }
+ 
+   private wrapModifySubQuery(meta: EntityMetadata): void {
+@@ -1175,20 +1246,20 @@ export class QueryBuilder<T extends object = AnyEntity> {
+     this._populateMap[field] = this._joins[field].alias;
+   }
+ 
+-  private getSchema(alias: Alias): string | undefined {
++  private getSchema(alias: Alias<any>): string | undefined {
+     const { metadata } = alias;
+     const metaSchema = metadata?.schema && metadata.schema !== '*' ? metadata.schema : undefined;
+     return this._schema ?? metaSchema ?? this.em?.config.get('schema');
+   }
+ 
+-  private createAlias(entityName: string, aliasName: string, subQuery?: Knex.QueryBuilder): Alias {
++  private createAlias<U = unknown>(entityName: string, aliasName: string, subQuery?: Knex.QueryBuilder): Alias<U> {
+     const metadata = this.metadata.find(entityName)!;
+     const alias = { aliasName, entityName, metadata, subQuery };
+     this._aliases[aliasName] = alias;
+     return alias;
+   }
+ 
+-  private createMainAlias(entityName: string, aliasName: string, subQuery?: Knex.QueryBuilder): Alias {
++  private createMainAlias(entityName: string, aliasName: string, subQuery?: Knex.QueryBuilder): Alias<T> {
+     this._mainAlias = this.createAlias(entityName, aliasName, subQuery);
+     this._helper = this.createQueryBuilderHelper();
+     return this._mainAlias;
+diff --git a/packages/knex/src/query/QueryBuilderHelper.ts b/packages/knex/src/query/QueryBuilderHelper.ts
+index 2959f4afd..0c30df6da 100644
+--- a/packages/knex/src/query/QueryBuilderHelper.ts
++++ b/packages/knex/src/query/QueryBuilderHelper.ts
+@@ -1,22 +1,20 @@
+ import type { Knex } from 'knex';
+ import { inspect } from 'util';
+-import type {
+-  Dictionary,
+-  EntityData,
+-  EntityMetadata,
+-  EntityProperty,
+-  FlatQueryOrderMap,
+-  QBFilterQuery,
+-} from '@mikro-orm/core';
+ import {
++
+   GroupOperator,
+   LockMode,
+   OptimisticLockError,
+   QueryOperator,
+   QueryOrderNumeric,
+   ReferenceType,
+-  Utils,
+-} from '@mikro-orm/core';
++  Utils, type
++  Dictionary, type
++  EntityData, type
++  EntityMetadata, type
++  EntityProperty, type
++  FlatQueryOrderMap, type
++  QBFilterQuery } from '@mikro-orm/core';
+ import { QueryType } from './enums';
+ import type { Field, JoinOptions } from '../typings';
+ import type { AbstractSqlDriver } from '../AbstractSqlDriver';
+@@ -31,7 +29,7 @@ export class QueryBuilderHelper {
+ 
+   constructor(private readonly entityName: string,
+               private readonly alias: string,
+-              private readonly aliasMap: Dictionary<Alias>,
++              private readonly aliasMap: Dictionary<Alias<any>>,
+               private readonly subQueries: Dictionary<string>,
+               private readonly knex: Knex,
+               private readonly driver: AbstractSqlDriver) { }
+@@ -176,12 +174,13 @@ export class QueryBuilderHelper {
+     const pivotMeta = this.metadata.find(prop.pivotEntity)!;
+     const ret = {
+       [`${ownerAlias}.${prop.name}#${pivotAlias}`]: {
+-        prop, type, cond, ownerAlias,
++        prop, type, ownerAlias,
+         alias: pivotAlias,
+         inverseAlias: alias,
+         joinColumns: prop.joinColumns,
+         inverseJoinColumns: prop.inverseJoinColumns,
+         primaryKeys: prop.referencedColumnNames,
++        cond: {},
+         table: pivotMeta.tableName,
+         schema: this.driver.getSchemaName(pivotMeta),
+         path: path.endsWith('[pivot]') ? path : `${path}[pivot]`,
+@@ -193,7 +192,7 @@ export class QueryBuilderHelper {
+     }
+ 
+     const prop2 = prop.owner ? pivotMeta.relations[1] : pivotMeta.relations[0];
+-    ret[`${pivotAlias}.${prop2.name}#${alias}`] = this.joinManyToOneReference(prop2, pivotAlias, alias, type);
++    ret[`${pivotAlias}.${prop2.name}#${alias}`] = this.joinManyToOneReference(prop2, pivotAlias, alias, type, cond);
+     ret[`${pivotAlias}.${prop2.name}#${alias}`].path = path;
+ 
+     return ret;
+@@ -838,9 +837,9 @@ export class QueryBuilderHelper {
+ 
+ }
+ 
+-export interface Alias {
++export interface Alias<T> {
+   aliasName: string;
+   entityName: string;
+-  metadata?: EntityMetadata;
++  metadata?: EntityMetadata<T>;
+   subQuery?: Knex.QueryBuilder;
+ }
+diff --git a/packages/knex/src/schema/DatabaseSchema.ts b/packages/knex/src/schema/DatabaseSchema.ts
+index dfa23a468..bfe32163c 100644
+--- a/packages/knex/src/schema/DatabaseSchema.ts
++++ b/packages/knex/src/schema/DatabaseSchema.ts
+@@ -1,5 +1,4 @@
+-import type { Configuration, Dictionary, EntityMetadata, EntityProperty } from '@mikro-orm/core';
+-import { ReferenceType } from '@mikro-orm/core';
++import { ReferenceType, type Configuration, type Dictionary, type EntityMetadata, type EntityProperty } from '@mikro-orm/core';
+ import { DatabaseTable } from './DatabaseTable';
+ import type { AbstractSqlConnection } from '../AbstractSqlConnection';
+ import type { Table } from '../typings';
+diff --git a/packages/knex/src/schema/DatabaseTable.ts b/packages/knex/src/schema/DatabaseTable.ts
+index e3fe8c9c7..9e90e9377 100644
+--- a/packages/knex/src/schema/DatabaseTable.ts
++++ b/packages/knex/src/schema/DatabaseTable.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityMetadata, EntityProperty, NamingStrategy } from '@mikro-orm/core';
+-import { Cascade, DateTimeType, DecimalType, EntitySchema, ReferenceType, t, Utils } from '@mikro-orm/core';
++import { Cascade, DateTimeType, DecimalType, EntitySchema, ReferenceType, t, Utils, type Dictionary, type EntityMetadata, type EntityProperty, type NamingStrategy } from '@mikro-orm/core';
+ import type { SchemaHelper } from './SchemaHelper';
+ import type { Check, Column, ForeignKey, Index } from '../typings';
+ import type { AbstractSqlPlatform } from '../AbstractSqlPlatform';
+@@ -31,6 +30,10 @@ export class DatabaseTable {
+     return this.columns[name];
+   }
+ 
++  removeColumn(name: string): void {
++    delete this.columns[name];
++  }
++
+   getIndexes(): Index[] {
+     return this.indexes;
+   }
+@@ -277,6 +280,8 @@ export class DatabaseTable {
+       primary: column.primary,
+       fieldName: column.name,
+       length: column.length,
++      precision: column.precision,
++      scale: column.scale,
+       index: index ? index.keyName : undefined,
+       unique: unique ? unique.keyName : undefined,
+       enum: !!column.enumItems?.length,
+diff --git a/packages/knex/src/schema/SchemaComparator.ts b/packages/knex/src/schema/SchemaComparator.ts
+index 33c6dff2a..e7b59de4a 100644
+--- a/packages/knex/src/schema/SchemaComparator.ts
++++ b/packages/knex/src/schema/SchemaComparator.ts
+@@ -1,6 +1,5 @@
+ import { inspect } from 'util';
+-import type { Dictionary, EntityProperty } from '@mikro-orm/core';
+-import { BooleanType, DateTimeType, JsonType, parseJsonSafe, Utils } from '@mikro-orm/core';
++import { BooleanType, DateTimeType, JsonType, parseJsonSafe, Utils, type Dictionary, type EntityProperty } from '@mikro-orm/core';
+ import type { Check, Column, ForeignKey, Index, SchemaDifference, TableDifference } from '../typings';
+ import type { DatabaseSchema } from './DatabaseSchema';
+ import type { DatabaseTable } from './DatabaseTable';
+diff --git a/packages/knex/src/schema/SchemaGenerator.ts b/packages/knex/src/schema/SchemaGenerator.ts
+index 62c618b8e..7adb4a60d 100644
+--- a/packages/knex/src/schema/SchemaGenerator.ts
++++ b/packages/knex/src/schema/SchemaGenerator.ts
+@@ -1,6 +1,5 @@
+ ﻿import type { Knex } from 'knex';
+-import type { Dictionary, EntityMetadata, MikroORM } from '@mikro-orm/core';
+-import { AbstractSchemaGenerator, Utils } from '@mikro-orm/core';
++import { AbstractSchemaGenerator, Utils, type Dictionary, type EntityMetadata, type MikroORM } from '@mikro-orm/core';
+ import type { Check, ForeignKey, Index, SchemaDifference, TableDifference } from '../typings';
+ import { DatabaseSchema } from './DatabaseSchema';
+ import type { DatabaseTable } from './DatabaseTable';
+diff --git a/packages/knex/src/schema/SchemaHelper.ts b/packages/knex/src/schema/SchemaHelper.ts
+index 0b650a907..7e0536180 100644
+--- a/packages/knex/src/schema/SchemaHelper.ts
++++ b/packages/knex/src/schema/SchemaHelper.ts
+@@ -1,6 +1,5 @@
+ import type { Knex } from 'knex';
+-import type { Connection, Dictionary } from '@mikro-orm/core';
+-import { BigIntType, EnumType, Utils } from '@mikro-orm/core';
++import { BigIntType, EnumType, Utils, type Connection, type Dictionary } from '@mikro-orm/core';
+ import type { AbstractSqlConnection } from '../AbstractSqlConnection';
+ import type { AbstractSqlPlatform } from '../AbstractSqlPlatform';
+ import type { Check, Column, Index, Table, TableDifference } from '../typings';
+diff --git a/packages/knex/src/typings.ts b/packages/knex/src/typings.ts
+index b82ed5b19..7ed68ddab 100644
+--- a/packages/knex/src/typings.ts
++++ b/packages/knex/src/typings.ts
+@@ -31,6 +31,9 @@ export interface JoinOptions {
+   path?: string;
+   prop: EntityProperty;
+   cond: Dictionary;
++  // used as cache when overriding the on condition via `populateWhere` as we need
++  // to revert the change when wrapping queries when pagination is triggered.
++  cond_?: Dictionary;
+ }
+ 
+ export interface Column {
+diff --git a/packages/mariadb/CHANGELOG.md b/packages/mariadb/CHANGELOG.md
+index 3e1bb8eb2..fae5e1646 100644
+--- a/packages/mariadb/CHANGELOG.md
++++ b/packages/mariadb/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/mariadb
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/mariadb
+diff --git a/packages/mariadb/package.json b/packages/mariadb/package.json
+index 7b0f2dfde..67168bd85 100644
+--- a/packages/mariadb/package.json
++++ b/packages/mariadb/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/mariadb",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,11 +58,11 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
++    "@mikro-orm/knex": "^5.8.0",
+     "mariadb": "2.5.6"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/mariadb/src/MariaDbConnection.ts b/packages/mariadb/src/MariaDbConnection.ts
+index cdd4d2c36..3dcf18374 100644
+--- a/packages/mariadb/src/MariaDbConnection.ts
++++ b/packages/mariadb/src/MariaDbConnection.ts
+@@ -1,6 +1,5 @@
+ import type { Connection } from 'mariadb';
+-import type { Knex } from '@mikro-orm/knex';
+-import { AbstractSqlConnection, MonkeyPatchable } from '@mikro-orm/knex';
++import { AbstractSqlConnection, MonkeyPatchable, type Knex } from '@mikro-orm/knex';
+ 
+ export class MariaDbConnection extends AbstractSqlConnection {
+ 
+diff --git a/packages/mariadb/src/MariaDbExceptionConverter.ts b/packages/mariadb/src/MariaDbExceptionConverter.ts
+index cdea9c71e..ab6f17152 100644
+--- a/packages/mariadb/src/MariaDbExceptionConverter.ts
++++ b/packages/mariadb/src/MariaDbExceptionConverter.ts
+@@ -1,8 +1,7 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+ import {
+   DeadlockException, LockWaitTimeoutException, TableExistsException, TableNotFoundException,
+   ForeignKeyConstraintViolationException, UniqueConstraintViolationException, InvalidFieldNameException, NonUniqueFieldNameException,
+-  SyntaxErrorException, ConnectionException, NotNullConstraintViolationException, ExceptionConverter, CheckConstraintViolationException,
++  SyntaxErrorException, ConnectionException, NotNullConstraintViolationException, ExceptionConverter, CheckConstraintViolationException, type Dictionary, type DriverException,
+ } from '@mikro-orm/core';
+ 
+ export class MariaDbExceptionConverter extends ExceptionConverter {
+diff --git a/packages/mariadb/src/MariaDbMikroORM.ts b/packages/mariadb/src/MariaDbMikroORM.ts
+index 2deab0ed6..bab9d971d 100644
+--- a/packages/mariadb/src/MariaDbMikroORM.ts
++++ b/packages/mariadb/src/MariaDbMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { MariaDbDriver } from './MariaDbDriver';
+ 
+ /**
+diff --git a/packages/mariadb/src/MariaDbPlatform.ts b/packages/mariadb/src/MariaDbPlatform.ts
+index c08e858d4..e581e2a2c 100644
+--- a/packages/mariadb/src/MariaDbPlatform.ts
++++ b/packages/mariadb/src/MariaDbPlatform.ts
+@@ -1,8 +1,7 @@
+ import { AbstractSqlPlatform } from '@mikro-orm/knex';
+ import { MariaDbSchemaHelper } from './MariaDbSchemaHelper';
+ import { MariaDbExceptionConverter } from './MariaDbExceptionConverter';
+-import type { SimpleColumnMeta, Type } from '@mikro-orm/core';
+-import { expr, Utils } from '@mikro-orm/core';
++import { Utils, type SimpleColumnMeta, type Type, type expr } from '@mikro-orm/core';
+ 
+ export class MariaDbPlatform extends AbstractSqlPlatform {
+ 
+diff --git a/packages/mariadb/src/MariaDbSchemaHelper.ts b/packages/mariadb/src/MariaDbSchemaHelper.ts
+index 5dadd2e1c..eb98d554f 100644
+--- a/packages/mariadb/src/MariaDbSchemaHelper.ts
++++ b/packages/mariadb/src/MariaDbSchemaHelper.ts
+@@ -1,7 +1,5 @@
+-import type { AbstractSqlConnection, Check, Column, Index, Knex, TableDifference, DatabaseTable, DatabaseSchema, Table, ForeignKey } from '@mikro-orm/knex';
+-import { SchemaHelper } from '@mikro-orm/knex';
+-import type { Dictionary, Type } from '@mikro-orm/core';
+-import { MediumIntType } from '@mikro-orm/core';
++import { SchemaHelper, type AbstractSqlConnection, type Check, type Column, type Index, type Knex, type TableDifference, type DatabaseTable, type DatabaseSchema, type Table, type ForeignKey } from '@mikro-orm/knex';
++import { MediumIntType, type Dictionary, type Type } from '@mikro-orm/core';
+ 
+ /* istanbul ignore next */
+ export class MariaDbSchemaHelper extends SchemaHelper {
+diff --git a/packages/migrations-mongodb/CHANGELOG.md b/packages/migrations-mongodb/CHANGELOG.md
+index 8b4b7ef1a..eccbf401f 100644
+--- a/packages/migrations-mongodb/CHANGELOG.md
++++ b/packages/migrations-mongodb/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/migrations-mongodb
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/migrations-mongodb
+diff --git a/packages/migrations-mongodb/package.json b/packages/migrations-mongodb/package.json
+index 07e57322c..7446b44ee 100644
+--- a/packages/migrations-mongodb/package.json
++++ b/packages/migrations-mongodb/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/migrations-mongodb",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,13 +58,13 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/mongodb": "^5.7.14",
++    "@mikro-orm/mongodb": "^5.8.0",
+     "fs-extra": "11.1.1",
+-    "mongodb": "5.7.0",
+-    "umzug": "3.2.1"
++    "mongodb": "5.8.1",
++    "umzug": "3.3.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0"
+diff --git a/packages/migrations-mongodb/src/MigrationGenerator.ts b/packages/migrations-mongodb/src/MigrationGenerator.ts
+index a620b818b..57592ba66 100644
+--- a/packages/migrations-mongodb/src/MigrationGenerator.ts
++++ b/packages/migrations-mongodb/src/MigrationGenerator.ts
+@@ -1,6 +1,5 @@
+ import { ensureDir, writeFile } from 'fs-extra';
+-import type { IMigrationGenerator, MigrationsOptions, NamingStrategy } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { Utils, type IMigrationGenerator, type MigrationsOptions, type NamingStrategy } from '@mikro-orm/core';
+ import type { MongoDriver } from '@mikro-orm/mongodb';
+ 
+ /* istanbul ignore next */
+diff --git a/packages/migrations-mongodb/src/Migrator.ts b/packages/migrations-mongodb/src/Migrator.ts
+index 29112bb5c..6cbb30150 100644
+--- a/packages/migrations-mongodb/src/Migrator.ts
++++ b/packages/migrations-mongodb/src/Migrator.ts
+@@ -1,9 +1,7 @@
+-import type { InputMigrations, MigrateDownOptions, MigrateUpOptions, MigrationParams, RunnableMigration } from 'umzug';
+-import { Umzug } from 'umzug';
++import { Umzug, type InputMigrations, type MigrateDownOptions, type MigrateUpOptions, type MigrationParams, type RunnableMigration } from 'umzug';
+ import { join } from 'path';
+ import { ensureDir } from 'fs-extra';
+-import type { Constructor, IMigrationGenerator, IMigrator, MikroORM, Transaction } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { Utils, type Constructor, type IMigrationGenerator, type IMigrator, type MikroORM, type Transaction } from '@mikro-orm/core';
+ import type { EntityManager } from '@mikro-orm/mongodb';
+ import type { Migration } from './Migration';
+ import { MigrationRunner } from './MigrationRunner';
+diff --git a/packages/migrations/CHANGELOG.md b/packages/migrations/CHANGELOG.md
+index b14b80ee6..f92fdb4e4 100644
+--- a/packages/migrations/CHANGELOG.md
++++ b/packages/migrations/CHANGELOG.md
+@@ -3,6 +3,17 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Features
++
++* **migrations:** add `Migration.getEntityManager()` helper ([79af75c](https://github.com/mikro-orm/mikro-orm/commit/79af75ceac90f1acb48628d1a2d987261f72a550)), closes [#4605](https://github.com/mikro-orm/mikro-orm/issues/4605)
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/migrations
+diff --git a/packages/migrations/package.json b/packages/migrations/package.json
+index d3851f0d8..ae522532d 100644
+--- a/packages/migrations/package.json
++++ b/packages/migrations/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/migrations",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,13 +58,13 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
++    "@mikro-orm/knex": "^5.8.0",
+     "fs-extra": "11.1.1",
+     "knex": "2.5.1",
+-    "umzug": "3.2.1"
++    "umzug": "3.3.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0"
+diff --git a/packages/migrations/src/Migration.ts b/packages/migrations/src/Migration.ts
+index 083d2ca24..d9538214b 100644
+--- a/packages/migrations/src/Migration.ts
++++ b/packages/migrations/src/Migration.ts
+@@ -1,5 +1,5 @@
+ import type { Configuration, Transaction } from '@mikro-orm/core';
+-import type { AbstractSqlDriver, Knex } from '@mikro-orm/knex';
++import type { AbstractSqlDriver, Knex, EntityManager } from '@mikro-orm/knex';
+ 
+ export type Query = string | Knex.QueryBuilder | Knex.Raw;
+ 
+@@ -7,6 +7,7 @@ export abstract class Migration {
+ 
+   private readonly queries: Query[] = [];
+   protected ctx?: Transaction<Knex.Transaction>;
++  private em?: EntityManager;
+ 
+   constructor(protected readonly driver: AbstractSqlDriver,
+               protected readonly config: Configuration) { }
+@@ -46,6 +47,19 @@ export abstract class Migration {
+     return this.driver.getConnection('write').getKnex();
+   }
+ 
++  /**
++   * Creates a cached `EntityManager` instance for this migration, which will respect
++   * the current transaction context.
++   */
++  getEntityManager(): EntityManager {
++    if (!this.em) {
++      this.em = this.driver.createEntityManager() as EntityManager;
++      this.em.setTransactionContext(this.ctx);
++    }
++
++    return this.em;
++  }
++
+   getQueries(): Query[] {
+     return this.queries;
+   }
+diff --git a/packages/migrations/src/MigrationGenerator.ts b/packages/migrations/src/MigrationGenerator.ts
+index 646fcce3e..ecce58fa2 100644
+--- a/packages/migrations/src/MigrationGenerator.ts
++++ b/packages/migrations/src/MigrationGenerator.ts
+@@ -1,6 +1,5 @@
+ import { ensureDir, writeFile } from 'fs-extra';
+-import type { IMigrationGenerator, MigrationsOptions, NamingStrategy } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { Utils, type IMigrationGenerator, type MigrationsOptions, type NamingStrategy } from '@mikro-orm/core';
+ import type { AbstractSqlDriver } from '@mikro-orm/knex';
+ 
+ export abstract class MigrationGenerator implements IMigrationGenerator {
+diff --git a/packages/migrations/src/MigrationRunner.ts b/packages/migrations/src/MigrationRunner.ts
+index 86c499d01..d3ed631dd 100644
+--- a/packages/migrations/src/MigrationRunner.ts
++++ b/packages/migrations/src/MigrationRunner.ts
+@@ -1,5 +1,4 @@
+-import type { Configuration, MigrationsOptions, Transaction } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { Utils, type Configuration, type MigrationsOptions, type Transaction } from '@mikro-orm/core';
+ import type { AbstractSqlDriver } from '@mikro-orm/knex';
+ import type { Migration } from './Migration';
+ 
+diff --git a/packages/migrations/src/Migrator.ts b/packages/migrations/src/Migrator.ts
+index 2e98fb571..6e76a9064 100644
+--- a/packages/migrations/src/Migrator.ts
++++ b/packages/migrations/src/Migrator.ts
+@@ -1,11 +1,8 @@
+-import type { InputMigrations, MigrateDownOptions, MigrateUpOptions, MigrationParams, RunnableMigration } from 'umzug';
+-import { Umzug } from 'umzug';
++import { Umzug, type InputMigrations, type MigrateDownOptions, type MigrateUpOptions, type MigrationParams, type RunnableMigration } from 'umzug';
+ import { basename, join } from 'path';
+ import { ensureDir, pathExists, writeJSON } from 'fs-extra';
+-import type { Constructor, Dictionary, IMigrationGenerator, IMigrator, MikroORM, Transaction } from '@mikro-orm/core';
+-import { t, Type, UnknownType, Utils } from '@mikro-orm/core';
+-import type { EntityManager } from '@mikro-orm/knex';
+-import { DatabaseSchema, DatabaseTable, SchemaGenerator } from '@mikro-orm/knex';
++import { t, Type, UnknownType, Utils, type Constructor, type Dictionary, type IMigrationGenerator, type IMigrator, type MikroORM, type Transaction } from '@mikro-orm/core';
++import { DatabaseSchema, DatabaseTable, SchemaGenerator, type EntityManager } from '@mikro-orm/knex';
+ import type { Migration } from './Migration';
+ import { MigrationRunner } from './MigrationRunner';
+ import { MigrationStorage } from './MigrationStorage';
+diff --git a/packages/mikro-orm/CHANGELOG.md b/packages/mikro-orm/CHANGELOG.md
+index e0c155689..f172d654d 100644
+--- a/packages/mikro-orm/CHANGELOG.md
++++ b/packages/mikro-orm/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package mikro-orm
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package mikro-orm
+diff --git a/packages/mikro-orm/package.json b/packages/mikro-orm/package.json
+index 9f6bfd74a..bc4f811f7 100644
+--- a/packages/mikro-orm/package.json
++++ b/packages/mikro-orm/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "mikro-orm",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+diff --git a/packages/mongodb/CHANGELOG.md b/packages/mongodb/CHANGELOG.md
+index 126329ab7..322183101 100644
+--- a/packages/mongodb/CHANGELOG.md
++++ b/packages/mongodb/CHANGELOG.md
+@@ -3,6 +3,18 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Features
++
++* **core:** allow fine-grained control over `em.upsert()` ([#4669](https://github.com/mikro-orm/mikro-orm/issues/4669)) ([ab0ddee](https://github.com/mikro-orm/mikro-orm/commit/ab0ddee271149dd201e5661fa38f6d7b1b9054ef)), closes [#4325](https://github.com/mikro-orm/mikro-orm/issues/4325) [#4602](https://github.com/mikro-orm/mikro-orm/issues/4602)
++* **mongo:** support indexes on embedded properties ([040896e](https://github.com/mikro-orm/mikro-orm/commit/040896e43664507d010692649d6b331567150e23)), closes [#2129](https://github.com/mikro-orm/mikro-orm/issues/2129)
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ 
+diff --git a/packages/mongodb/package.json b/packages/mongodb/package.json
+index 2c57eba3c..83d05bc00 100644
+--- a/packages/mongodb/package.json
++++ b/packages/mongodb/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/mongodb",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -59,10 +59,10 @@
+   },
+   "dependencies": {
+     "bson": "^5.4.0",
+-    "mongodb": "5.7.0"
++    "mongodb": "5.8.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/mongodb/src/MongoConnection.ts b/packages/mongodb/src/MongoConnection.ts
+index 7e68c5044..30ce3366b 100644
+--- a/packages/mongodb/src/MongoConnection.ts
++++ b/packages/mongodb/src/MongoConnection.ts
+@@ -1,38 +1,43 @@
+-import type {
+-  BulkWriteResult,
+-  ClientSession,
+-  Collection,
+-  Db,
+-  DeleteResult,
+-  Filter,
+-  InsertManyResult,
+-  InsertOneResult,
+-  MongoClientOptions,
+-  OptionalUnlessRequiredId,
+-  TransactionOptions,
+-  UpdateFilter,
+-  UpdateResult,
++import {
++  MongoClient,
++  type BulkWriteResult,
++  type ClientSession,
++  type Collection,
++  type Db,
++  type DeleteResult,
++  type Filter,
++  type InsertManyResult,
++  type InsertOneResult,
++  type MongoClientOptions,
++  type OptionalUnlessRequiredId,
++  type TransactionOptions,
++  type UpdateFilter,
++  type UpdateResult,
+ } from 'mongodb';
+-import { MongoClient } from 'mongodb';
+ import { ObjectId } from 'bson';
+ import { inspect } from 'util';
+-import type {
+-  AnyEntity,
+-  Configuration,
+-  ConnectionConfig,
+-  ConnectionOptions,
+-  ConnectionType,
+-  Dictionary,
+-  EntityData,
+-  EntityName,
+-  FilterQuery,
+-  IsolationLevel,
+-  QueryOrderMap,
+-  QueryResult,
+-  Transaction,
+-  TransactionEventBroadcaster,
++import {
++  Connection,
++  EventType,
++  QueryOrder,
++  Utils,
++  ValidationError,
++  type AnyEntity,
++  type Configuration,
++  type ConnectionConfig,
++  type ConnectionOptions,
++  type ConnectionType,
++  type Dictionary,
++  type EntityData,
++  type EntityName,
++  type FilterQuery,
++  type IsolationLevel,
++  type QueryOrderMap,
++  type QueryResult,
++  type Transaction,
++  type TransactionEventBroadcaster,
++  type UpsertOptions,
+ } from '@mikro-orm/core';
+-import { Connection, EventType, QueryOrder, Utils, ValidationError } from '@mikro-orm/core';
+ 
+ export class MongoConnection extends Connection {
+ 
+@@ -194,12 +199,12 @@ export class MongoConnection extends Connection {
+     return this.runQuery<T>('insertMany', collection, data, undefined, ctx);
+   }
+ 
+-  async updateMany<T extends object>(collection: string, where: FilterQuery<T>, data: Partial<T>, ctx?: Transaction<ClientSession>, upsert?: boolean): Promise<QueryResult<T>> {
+-    return this.runQuery<T>('updateMany', collection, data, where, ctx, upsert);
++  async updateMany<T extends object>(collection: string, where: FilterQuery<T>, data: Partial<T>, ctx?: Transaction<ClientSession>, upsert?: boolean, upsertOptions?: UpsertOptions<T>): Promise<QueryResult<T>> {
++    return this.runQuery<T>('updateMany', collection, data, where, ctx, upsert, upsertOptions);
+   }
+ 
+-  async bulkUpdateMany<T extends object>(collection: string, where: FilterQuery<T>[], data: Partial<T>[], ctx?: Transaction<ClientSession>, upsert?: boolean): Promise<QueryResult<T>> {
+-    return this.runQuery<T>('bulkUpdateMany', collection, data, where, ctx, upsert);
++  async bulkUpdateMany<T extends object>(collection: string, where: FilterQuery<T>[], data: Partial<T>[], ctx?: Transaction<ClientSession>, upsert?: boolean, upsertOptions?: UpsertOptions<T>): Promise<QueryResult<T>> {
++    return this.runQuery<T>('bulkUpdateMany', collection, data, where, ctx, upsert, upsertOptions);
+   }
+ 
+   async deleteMany<T extends object>(collection: string, where: FilterQuery<T>, ctx?: Transaction<ClientSession>): Promise<QueryResult<T>> {
+@@ -266,7 +271,7 @@ export class MongoConnection extends Connection {
+     await eventBroadcaster?.dispatchEvent(EventType.afterTransactionRollback, ctx);
+   }
+ 
+-  private async runQuery<T extends object, U extends QueryResult<T> | number = QueryResult<T>>(method: 'insertOne' | 'insertMany' | 'updateMany' | 'bulkUpdateMany' | 'deleteMany' | 'countDocuments', collection: string, data?: Partial<T> | Partial<T>[], where?: FilterQuery<T> | FilterQuery<T>[], ctx?: Transaction<ClientSession>, upsert?: boolean): Promise<U> {
++  private async runQuery<T extends object, U extends QueryResult<T> | number = QueryResult<T>>(method: 'insertOne' | 'insertMany' | 'updateMany' | 'bulkUpdateMany' | 'deleteMany' | 'countDocuments', collection: string, data?: Partial<T> | Partial<T>[], where?: FilterQuery<T> | FilterQuery<T>[], ctx?: Transaction<ClientSession>, upsert?: boolean, upsertOptions?: UpsertOptions<T>): Promise<U> {
+     collection = this.getCollectionName(collection);
+     const logger = this.config.getLogger();
+     const options: Dictionary = ctx ? { session: ctx, upsert } : { upsert };
+@@ -292,7 +297,7 @@ export class MongoConnection extends Connection {
+         res = await this.rethrow(this.getCollection<T>(collection).insertMany(data as OptionalUnlessRequiredId<T>[], options), query);
+         break;
+       case 'updateMany': {
+-        const payload = Object.keys(data!).some(k => k.startsWith('$')) ? data : this.createUpdatePayload(data as object);
++        const payload = Object.keys(data!).some(k => k.startsWith('$')) ? data : this.createUpdatePayload(data as T, upsertOptions);
+         query = log(() => `db.getCollection('${collection}').updateMany(${this.logObject(where)}, ${this.logObject(payload)}, ${this.logObject(options)});`);
+         res = await this.rethrow(this.getCollection<T>(collection).updateMany(where as Filter<T>, payload as UpdateFilter<T>, options), query) as UpdateResult;
+         break;
+@@ -304,10 +309,9 @@ export class MongoConnection extends Connection {
+         (data as T[]).forEach((row, idx) => {
+           const id = (where as Dictionary[])[idx];
+           const cond = Utils.isPlainObject(id) ? id : { _id: id };
+-          const doc = this.createUpdatePayload(row) as Dictionary;
++          const doc = this.createUpdatePayload(row, upsertOptions) as Dictionary;
+ 
+           if (upsert) {
+-            delete doc.$set._id;
+             query += log(() => `bulk.find(${this.logObject(cond)}).upsert().update(${this.logObject(doc)});\n`);
+             bulk.find(cond).upsert().update(doc);
+             return;
+@@ -345,7 +349,7 @@ export class MongoConnection extends Connection {
+     });
+   }
+ 
+-  private createUpdatePayload<T extends object>(row: T): { $set?: unknown[]; $unset?: unknown[] } {
++  private createUpdatePayload<T extends object>(row: T, upsertOptions?: UpsertOptions<T>): { $set?: unknown[]; $unset?: unknown[]; $setOnInsert?: unknown[] } {
+     const doc: Dictionary = { $set: row };
+     const keys = Object.keys(row);
+     const $unset: { $set?: unknown[]; $unset?: unknown[] } = {};
+@@ -355,6 +359,34 @@ export class MongoConnection extends Connection {
+       delete row[k];
+     });
+ 
++    if (upsertOptions) {
++      if (upsertOptions.onConflictAction === 'ignore') {
++        doc.$setOnInsert = doc.$set;
++        delete doc.$set;
++      }
++
++      if (upsertOptions.onConflictMergeFields) {
++        doc.$setOnInsert = {};
++
++        upsertOptions.onConflictMergeFields.forEach(f => {
++          doc.$setOnInsert[f] = doc.$set[f];
++          delete doc.$set[f];
++        });
++
++        const { $set, $setOnInsert } = doc;
++        doc.$set = $setOnInsert;
++        doc.$setOnInsert = $set;
++      } else if (upsertOptions.onConflictExcludeFields) {
++        doc.$setOnInsert = {};
++
++        upsertOptions.onConflictExcludeFields.forEach(f => {
++          doc.$setOnInsert[f] = doc.$set[f];
++          delete doc.$set[f];
++        });
++      }
++    }
++
++
+     if (Utils.hasObjectKeys($unset)) {
+       doc.$unset = $unset;
+ 
+diff --git a/packages/mongodb/src/MongoDriver.ts b/packages/mongodb/src/MongoDriver.ts
+index 62a208c54..c2fed6c94 100644
+--- a/packages/mongodb/src/MongoDriver.ts
++++ b/packages/mongodb/src/MongoDriver.ts
+@@ -1,11 +1,29 @@
+ import type { ClientSession } from 'mongodb';
+ import { ObjectId } from 'bson';
+-import type {
+-  EntityData, FilterQuery, Configuration, FindOneOptions, FindOptions,
+-  QueryResult, Transaction, IDatabaseDriver, EntityManager, Dictionary, PopulateOptions,
+-  CountOptions, EntityDictionary, EntityField, NativeInsertUpdateOptions, NativeInsertUpdateManyOptions,
++import {
++  DatabaseDriver,
++  EntityManagerType,
++  ReferenceType,
++  Utils,
++  type EntityData,
++  type FilterQuery,
++  type Configuration,
++  type FindOneOptions,
++  type FindOptions,
++  type QueryResult,
++  type Transaction,
++  type IDatabaseDriver,
++  type EntityManager,
++  type Dictionary,
++  type PopulateOptions,
++  type CountOptions,
++  type EntityDictionary,
++  type EntityField,
++  type NativeInsertUpdateOptions,
++  type NativeInsertUpdateManyOptions,
++  type UpsertOptions,
++  type UpsertManyOptions,
+ } from '@mikro-orm/core';
+-import { DatabaseDriver, EntityManagerType, ReferenceType, Utils } from '@mikro-orm/core';
+ import { MongoConnection } from './MongoConnection';
+ import { MongoPlatform } from './MongoPlatform';
+ import { MongoEntityManager } from './MongoEntityManager';
+@@ -100,18 +118,35 @@ export class MongoDriver extends DatabaseDriver<MongoConnection> {
+     return res as QueryResult<T>;
+   }
+ 
+-  async nativeUpdate<T extends object>(entityName: string, where: FilterQuery<T>, data: EntityDictionary<T>, options: NativeInsertUpdateOptions<T> = {}): Promise<QueryResult<T>> {
++  async nativeUpdate<T extends object>(entityName: string, where: FilterQuery<T>, data: EntityDictionary<T>, options: NativeInsertUpdateOptions<T> & UpsertOptions<T> = {}): Promise<QueryResult<T>> {
+     if (Utils.isPrimaryKey(where)) {
+       where = this.buildFilterById(entityName, where as string);
+     }
+ 
+     where = this.renameFields(entityName, where, true);
+     data = this.renameFields(entityName, data);
++    options = { ...options };
+ 
+-    return this.rethrow(this.getConnection('write').updateMany(entityName, where as object, data, options.ctx, options.upsert)) as Promise<QueryResult<T>>;
++    const meta = this.metadata.find(entityName);
++    /* istanbul ignore next */
++    const rename = (field: keyof T) => meta ? (meta.properties[field as string]?.fieldNames[0] as keyof T ?? field) : field;
++
++    if (options.onConflictFields) {
++      options.onConflictFields = options.onConflictFields.map(rename);
++    }
++
++    if (options.onConflictMergeFields) {
++      options.onConflictMergeFields = options.onConflictMergeFields.map(rename);
++    }
++
++    if (options.onConflictExcludeFields) {
++      options.onConflictExcludeFields = options.onConflictExcludeFields.map(rename);
++    }
++
++    return this.rethrow(this.getConnection('write').updateMany<T>(entityName, where as object, data as object, options.ctx, options.upsert, options));
+   }
+ 
+-  async nativeUpdateMany<T extends object>(entityName: string, where: FilterQuery<T>[], data: EntityDictionary<T>[], options: NativeInsertUpdateOptions<T> = {}): Promise<QueryResult<T>> {
++  async nativeUpdateMany<T extends object>(entityName: string, where: FilterQuery<T>[], data: EntityDictionary<T>[], options: NativeInsertUpdateOptions<T> & UpsertManyOptions<T> = {}): Promise<QueryResult<T>> {
+     where = where.map(row => {
+       if (Utils.isPlainObject(row)) {
+         return this.renameFields(entityName, row, true);
+@@ -120,8 +155,25 @@ export class MongoDriver extends DatabaseDriver<MongoConnection> {
+       return row;
+     });
+     data = data.map(row => this.renameFields(entityName, row));
++    options = { ...options };
++
++    const meta = this.metadata.find(entityName);
++    /* istanbul ignore next */
++    const rename = (field: keyof T) => meta ? (meta.properties[field as string]?.fieldNames[0] as keyof T ?? field) : field;
++
++    if (options.onConflictFields) {
++      options.onConflictFields = options.onConflictFields.map(rename);
++    }
++
++    if (options.onConflictMergeFields) {
++      options.onConflictMergeFields = options.onConflictMergeFields.map(rename);
++    }
++
++    if (options.onConflictExcludeFields) {
++      options.onConflictExcludeFields = options.onConflictExcludeFields.map(rename);
++    }
+ 
+-    return this.rethrow(this.getConnection('write').bulkUpdateMany(entityName, where as FilterQuery<object>[], data as object[], options.ctx, options.upsert)) as Promise<QueryResult<T>>;
++    return this.rethrow(this.getConnection('write').bulkUpdateMany<T>(entityName, where as object[], data as object[], options.ctx, options.upsert, options));
+   }
+ 
+   async nativeDelete<T extends object>(entityName: string, where: FilterQuery<T>, options: { ctx?: Transaction<ClientSession> } = {}): Promise<QueryResult<T>> {
+diff --git a/packages/mongodb/src/MongoEntityManager.ts b/packages/mongodb/src/MongoEntityManager.ts
+index 2f437181b..75f659a8d 100644
+--- a/packages/mongodb/src/MongoEntityManager.ts
++++ b/packages/mongodb/src/MongoEntityManager.ts
+@@ -1,5 +1,4 @@
+-import type { EntityName, EntityRepository, GetRepository, TransactionOptions, EntityManagerType } from '@mikro-orm/core';
+-import { EntityManager, Utils } from '@mikro-orm/core';
++import { EntityManager, Utils, type EntityName, type EntityRepository, type GetRepository, type TransactionOptions, type EntityManagerType } from '@mikro-orm/core';
+ import type { Collection, Document, TransactionOptions as MongoTransactionOptions } from 'mongodb';
+ import type { MongoDriver } from './MongoDriver';
+ import type { MongoEntityRepository } from './MongoEntityRepository';
+diff --git a/packages/mongodb/src/MongoEntityRepository.ts b/packages/mongodb/src/MongoEntityRepository.ts
+index d4fbb1cff..8dc9d6f67 100644
+--- a/packages/mongodb/src/MongoEntityRepository.ts
++++ b/packages/mongodb/src/MongoEntityRepository.ts
+@@ -1,5 +1,4 @@
+-import type { EntityName } from '@mikro-orm/core';
+-import { EntityRepository } from '@mikro-orm/core';
++import { EntityRepository, type EntityName } from '@mikro-orm/core';
+ import type { Collection } from 'mongodb';
+ import type { MongoEntityManager } from './MongoEntityManager';
+ 
+diff --git a/packages/mongodb/src/MongoExceptionConverter.ts b/packages/mongodb/src/MongoExceptionConverter.ts
+index 9c7063356..67a60d428 100644
+--- a/packages/mongodb/src/MongoExceptionConverter.ts
++++ b/packages/mongodb/src/MongoExceptionConverter.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+-import { UniqueConstraintViolationException, ExceptionConverter, TableExistsException } from '@mikro-orm/core';
++import { UniqueConstraintViolationException, ExceptionConverter, TableExistsException, type Dictionary, type DriverException } from '@mikro-orm/core';
+ 
+ export class MongoExceptionConverter extends ExceptionConverter {
+ 
+diff --git a/packages/mongodb/src/MongoMikroORM.ts b/packages/mongodb/src/MongoMikroORM.ts
+index 6282e48d3..0813505fe 100644
+--- a/packages/mongodb/src/MongoMikroORM.ts
++++ b/packages/mongodb/src/MongoMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { MongoDriver } from './MongoDriver';
+ 
+ /**
+diff --git a/packages/mongodb/src/MongoPlatform.ts b/packages/mongodb/src/MongoPlatform.ts
+index 7e0c40d25..1743e5e8e 100644
+--- a/packages/mongodb/src/MongoPlatform.ts
++++ b/packages/mongodb/src/MongoPlatform.ts
+@@ -1,9 +1,8 @@
+ import { ObjectId } from 'bson';
+-import type {
+-  IPrimaryKey, Primary, NamingStrategy, Constructor, EntityRepository, EntityProperty,
+-  PopulateOptions, EntityMetadata, IDatabaseDriver, EntityManager, Configuration, MikroORM,
+-} from '@mikro-orm/core';
+-import { Platform, MongoNamingStrategy, Utils, ReferenceType, MetadataError } from '@mikro-orm/core';
++import {
++ Platform, MongoNamingStrategy, Utils, ReferenceType, MetadataError, type
++  IPrimaryKey, type Primary, type NamingStrategy, type Constructor, type EntityRepository, type EntityProperty, type
++  PopulateOptions, type EntityMetadata, type IDatabaseDriver, type EntityManager, type Configuration, type MikroORM } from '@mikro-orm/core';
+ import { MongoExceptionConverter } from './MongoExceptionConverter';
+ import { MongoEntityRepository } from './MongoEntityRepository';
+ import { MongoSchemaGenerator } from './MongoSchemaGenerator';
+diff --git a/packages/mongodb/src/MongoSchemaGenerator.ts b/packages/mongodb/src/MongoSchemaGenerator.ts
+index 1f4034229..0932e8270 100644
+--- a/packages/mongodb/src/MongoSchemaGenerator.ts
++++ b/packages/mongodb/src/MongoSchemaGenerator.ts
+@@ -1,5 +1,4 @@
+-import type { Dictionary, EntityMetadata, EntityProperty, MikroORM } from '@mikro-orm/core';
+-import { AbstractSchemaGenerator, Utils } from '@mikro-orm/core';
++import { AbstractSchemaGenerator, Utils, type Dictionary, type EntityMetadata, type EntityProperty, type MikroORM } from '@mikro-orm/core';
+ import type { MongoDriver } from './MongoDriver';
+ 
+ export class MongoSchemaGenerator extends AbstractSchemaGenerator<MongoDriver> {
+@@ -146,7 +145,7 @@ export class MongoSchemaGenerator extends AbstractSchemaGenerator<MongoDriver> {
+     meta.indexes.forEach(index => {
+       let fieldOrSpec: string | Dictionary;
+       const properties = Utils.flatten(Utils.asArray(index.properties).map(prop => meta.properties[prop].fieldNames));
+-      const collection = this.connection.getCollection(meta.name!);
++      const collection = this.connection.getCollection(meta.className);
+ 
+       if (Array.isArray(index.options) && index.options.length === 2 && properties.length === 0) {
+         return res.push([collection.collectionName, collection.createIndex(index.options[0], index.options[1])]);
+@@ -183,7 +182,7 @@ export class MongoSchemaGenerator extends AbstractSchemaGenerator<MongoDriver> {
+     meta.uniques.forEach(index => {
+       const properties = Utils.flatten(Utils.asArray(index.properties).map(prop => meta.properties[prop].fieldNames));
+       const fieldOrSpec = properties.reduce((o, i) => { o[i] = 1; return o; }, {});
+-      const collection = this.connection.getCollection(meta.name!);
++      const collection = this.connection.getCollection(meta.className);
+       res.push([collection.collectionName, collection.createIndex(fieldOrSpec, {
+         name: index.name,
+         unique: true,
+@@ -199,7 +198,7 @@ export class MongoSchemaGenerator extends AbstractSchemaGenerator<MongoDriver> {
+       return [];
+     }
+ 
+-    const collection = this.connection.getCollection(meta.name!);
++    const collection = this.connection.getCollection(meta.className);
+     const fieldOrSpec = prop.fieldNames.reduce((o, i) => { o[i] = 1; return o; }, {});
+ 
+     return [[collection.collectionName, collection.createIndex(fieldOrSpec, {
+diff --git a/packages/mysql/CHANGELOG.md b/packages/mysql/CHANGELOG.md
+index f0ad672b0..3fd62bd42 100644
+--- a/packages/mysql/CHANGELOG.md
++++ b/packages/mysql/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/mysql
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/mysql
+diff --git a/packages/mysql/package.json b/packages/mysql/package.json
+index 36da837c0..1322e65fd 100644
+--- a/packages/mysql/package.json
++++ b/packages/mysql/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/mysql",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,11 +58,11 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
+-    "mysql2": "3.5.2"
++    "@mikro-orm/knex": "^5.8.0",
++    "mysql2": "3.6.0"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/mysql/src/MySqlConnection.ts b/packages/mysql/src/MySqlConnection.ts
+index faaa5fee1..33bb35703 100644
+--- a/packages/mysql/src/MySqlConnection.ts
++++ b/packages/mysql/src/MySqlConnection.ts
+@@ -1,5 +1,4 @@
+-import type { Knex } from '@mikro-orm/knex';
+-import { AbstractSqlConnection, MonkeyPatchable } from '@mikro-orm/knex';
++import { AbstractSqlConnection, MonkeyPatchable, type Knex } from '@mikro-orm/knex';
+ 
+ export class MySqlConnection extends AbstractSqlConnection {
+ 
+diff --git a/packages/mysql/src/MySqlExceptionConverter.ts b/packages/mysql/src/MySqlExceptionConverter.ts
+index 2d1213b9a..1fa530aea 100644
+--- a/packages/mysql/src/MySqlExceptionConverter.ts
++++ b/packages/mysql/src/MySqlExceptionConverter.ts
+@@ -1,8 +1,7 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+ import {
+   DeadlockException, LockWaitTimeoutException, TableExistsException, TableNotFoundException,
+   ForeignKeyConstraintViolationException, UniqueConstraintViolationException, InvalidFieldNameException, NonUniqueFieldNameException,
+-  SyntaxErrorException, ConnectionException, NotNullConstraintViolationException, ExceptionConverter, CheckConstraintViolationException,
++  SyntaxErrorException, ConnectionException, NotNullConstraintViolationException, ExceptionConverter, CheckConstraintViolationException, type Dictionary, type DriverException,
+ } from '@mikro-orm/core';
+ 
+ export class MySqlExceptionConverter extends ExceptionConverter {
+diff --git a/packages/mysql/src/MySqlMikroORM.ts b/packages/mysql/src/MySqlMikroORM.ts
+index 5c367e79f..9b7ff66d0 100644
+--- a/packages/mysql/src/MySqlMikroORM.ts
++++ b/packages/mysql/src/MySqlMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { MySqlDriver } from './MySqlDriver';
+ 
+ /**
+diff --git a/packages/mysql/src/MySqlPlatform.ts b/packages/mysql/src/MySqlPlatform.ts
+index 0de0e884c..e72dea788 100644
+--- a/packages/mysql/src/MySqlPlatform.ts
++++ b/packages/mysql/src/MySqlPlatform.ts
+@@ -1,8 +1,7 @@
+ import { AbstractSqlPlatform } from '@mikro-orm/knex';
+ import { MySqlSchemaHelper } from './MySqlSchemaHelper';
+ import { MySqlExceptionConverter } from './MySqlExceptionConverter';
+-import type { SimpleColumnMeta, Type, TransformContext } from '@mikro-orm/core';
+-import { expr, Utils } from '@mikro-orm/core';
++import { Utils, type SimpleColumnMeta, type Type, type TransformContext, type expr } from '@mikro-orm/core';
+ 
+ export class MySqlPlatform extends AbstractSqlPlatform {
+ 
+diff --git a/packages/mysql/src/MySqlSchemaHelper.ts b/packages/mysql/src/MySqlSchemaHelper.ts
+index 03f10c268..ff0389a87 100644
+--- a/packages/mysql/src/MySqlSchemaHelper.ts
++++ b/packages/mysql/src/MySqlSchemaHelper.ts
+@@ -1,7 +1,5 @@
+-import type { AbstractSqlConnection, Check, Column, Index, Knex, TableDifference, DatabaseTable, DatabaseSchema, Table, ForeignKey } from '@mikro-orm/knex';
+-import { SchemaHelper } from '@mikro-orm/knex';
+-import type { Dictionary, Type } from '@mikro-orm/core';
+-import { EnumType, StringType, TextType, MediumIntType } from '@mikro-orm/core';
++import { SchemaHelper, type AbstractSqlConnection, type Check, type Column, type Index, type Knex, type TableDifference, type DatabaseTable, type DatabaseSchema, type Table, type ForeignKey } from '@mikro-orm/knex';
++import { EnumType, StringType, TextType, MediumIntType, type Dictionary, type Type } from '@mikro-orm/core';
+ 
+ export class MySqlSchemaHelper extends SchemaHelper {
+ 
+diff --git a/packages/postgresql/CHANGELOG.md b/packages/postgresql/CHANGELOG.md
+index 142caf98b..34fccf468 100644
+--- a/packages/postgresql/CHANGELOG.md
++++ b/packages/postgresql/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/postgresql
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/postgresql
+diff --git a/packages/postgresql/package.json b/packages/postgresql/package.json
+index e39a9533d..369e79dbc 100644
+--- a/packages/postgresql/package.json
++++ b/packages/postgresql/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/postgresql",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,11 +58,11 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
+-    "pg": "8.11.1"
++    "@mikro-orm/knex": "^5.8.0",
++    "pg": "8.11.3"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/postgresql/src/PostgreSqlConnection.ts b/packages/postgresql/src/PostgreSqlConnection.ts
+index 0b846daf4..e29a6ee6d 100644
+--- a/packages/postgresql/src/PostgreSqlConnection.ts
++++ b/packages/postgresql/src/PostgreSqlConnection.ts
+@@ -1,7 +1,6 @@
+ import TypeOverrides from 'pg/lib/type-overrides';
+ import type { Dictionary } from '@mikro-orm/core';
+-import type { Knex } from '@mikro-orm/knex';
+-import { AbstractSqlConnection, MonkeyPatchable } from '@mikro-orm/knex';
++import { AbstractSqlConnection, MonkeyPatchable, type Knex } from '@mikro-orm/knex';
+ 
+ export class PostgreSqlConnection extends AbstractSqlConnection {
+ 
+diff --git a/packages/postgresql/src/PostgreSqlExceptionConverter.ts b/packages/postgresql/src/PostgreSqlExceptionConverter.ts
+index a29fed09d..65a16a100 100644
+--- a/packages/postgresql/src/PostgreSqlExceptionConverter.ts
++++ b/packages/postgresql/src/PostgreSqlExceptionConverter.ts
+@@ -1,8 +1,7 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+ import {
+   DeadlockException, ExceptionConverter, ForeignKeyConstraintViolationException, InvalidFieldNameException,
+   NonUniqueFieldNameException, NotNullConstraintViolationException, SyntaxErrorException, TableExistsException,
+-  TableNotFoundException, UniqueConstraintViolationException, CheckConstraintViolationException,
++  TableNotFoundException, UniqueConstraintViolationException, CheckConstraintViolationException, type Dictionary, type DriverException,
+ } from '@mikro-orm/core';
+ 
+ export class PostgreSqlExceptionConverter extends ExceptionConverter {
+diff --git a/packages/postgresql/src/PostgreSqlMikroORM.ts b/packages/postgresql/src/PostgreSqlMikroORM.ts
+index c8593cc07..fdc905878 100644
+--- a/packages/postgresql/src/PostgreSqlMikroORM.ts
++++ b/packages/postgresql/src/PostgreSqlMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { PostgreSqlDriver } from './PostgreSqlDriver';
+ 
+ /**
+diff --git a/packages/postgresql/src/PostgreSqlPlatform.ts b/packages/postgresql/src/PostgreSqlPlatform.ts
+index b1c622c41..c3fde7777 100644
+--- a/packages/postgresql/src/PostgreSqlPlatform.ts
++++ b/packages/postgresql/src/PostgreSqlPlatform.ts
+@@ -1,6 +1,5 @@
+ import { Client } from 'pg';
+-import type { EntityProperty, Type, SimpleColumnMeta } from '@mikro-orm/core';
+-import { expr, JsonProperty, Utils } from '@mikro-orm/core';
++import { expr, JsonProperty, Utils, type EntityProperty, type Type, type SimpleColumnMeta } from '@mikro-orm/core';
+ import { AbstractSqlPlatform } from '@mikro-orm/knex';
+ import { PostgreSqlSchemaHelper } from './PostgreSqlSchemaHelper';
+ import { PostgreSqlExceptionConverter } from './PostgreSqlExceptionConverter';
+diff --git a/packages/postgresql/src/PostgreSqlSchemaHelper.ts b/packages/postgresql/src/PostgreSqlSchemaHelper.ts
+index 15474b591..74ab80651 100644
+--- a/packages/postgresql/src/PostgreSqlSchemaHelper.ts
++++ b/packages/postgresql/src/PostgreSqlSchemaHelper.ts
+@@ -1,7 +1,5 @@
+-import type { Dictionary } from '@mikro-orm/core';
+-import { BigIntType, EnumType, Utils } from '@mikro-orm/core';
+-import type { AbstractSqlConnection, Check, Column, DatabaseSchema, DatabaseTable, ForeignKey, Index, Table, TableDifference, Knex } from '@mikro-orm/knex';
+-import { SchemaHelper } from '@mikro-orm/knex';
++import { BigIntType, EnumType, Utils, type Dictionary } from '@mikro-orm/core';
++import { SchemaHelper, type AbstractSqlConnection, type Check, type Column, type DatabaseSchema, type DatabaseTable, type ForeignKey, type Index, type Table, type TableDifference, type Knex } from '@mikro-orm/knex';
+ 
+ export class PostgreSqlSchemaHelper extends SchemaHelper {
+ 
+diff --git a/packages/reflection/CHANGELOG.md b/packages/reflection/CHANGELOG.md
+index 8e9ad4bea..06bbbd83e 100644
+--- a/packages/reflection/CHANGELOG.md
++++ b/packages/reflection/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/reflection
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/reflection
+diff --git a/packages/reflection/package.json b/packages/reflection/package.json
+index 441a66525..148d34017 100644
+--- a/packages/reflection/package.json
++++ b/packages/reflection/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/reflection",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -62,7 +62,7 @@
+     "ts-morph": "19.0.0"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0"
+diff --git a/packages/reflection/src/TsMorphMetadataProvider.ts b/packages/reflection/src/TsMorphMetadataProvider.ts
+index 7343a266a..5295a9688 100644
+--- a/packages/reflection/src/TsMorphMetadataProvider.ts
++++ b/packages/reflection/src/TsMorphMetadataProvider.ts
+@@ -1,7 +1,5 @@
+-import type { PropertyDeclaration, SourceFile } from 'ts-morph';
+-import { ModuleKind, Project } from 'ts-morph';
+-import type { EntityMetadata, EntityProperty } from '@mikro-orm/core';
+-import { MetadataError, MetadataProvider, MetadataStorage, ReferenceType, Utils } from '@mikro-orm/core';
++import { ModuleKind, Project, type PropertyDeclaration, type SourceFile } from 'ts-morph';
++import { MetadataError, MetadataProvider, MetadataStorage, ReferenceType, Utils, type EntityMetadata, type EntityProperty } from '@mikro-orm/core';
+ 
+ export class TsMorphMetadataProvider extends MetadataProvider {
+ 
+diff --git a/packages/seeder/CHANGELOG.md b/packages/seeder/CHANGELOG.md
+index 4edc9a256..314d0f0a4 100644
+--- a/packages/seeder/CHANGELOG.md
++++ b/packages/seeder/CHANGELOG.md
+@@ -3,6 +3,17 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++
++### Features
++
++* **core:** add `Collection.slice()` method ([#4608](https://github.com/mikro-orm/mikro-orm/issues/4608)) ([7c99c37](https://github.com/mikro-orm/mikro-orm/commit/7c99c37faec3f0c77fb897b0853930a75c2cd760))
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ 
+diff --git a/packages/seeder/package.json b/packages/seeder/package.json
+index 367197537..730a918a7 100644
+--- a/packages/seeder/package.json
++++ b/packages/seeder/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/seeder",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "Seeder package for MikroORM.",
+   "main": "dist/index.js",
+   "typings": "dist/index.d.ts",
+@@ -53,7 +53,7 @@
+     "globby": "11.1.0"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0"
+diff --git a/packages/seeder/src/Factory.ts b/packages/seeder/src/Factory.ts
+index 2c2900b89..54f0d4234 100644
+--- a/packages/seeder/src/Factory.ts
++++ b/packages/seeder/src/Factory.ts
+@@ -1,5 +1,4 @@
+-import type { Faker } from '@faker-js/faker';
+-import { faker } from '@faker-js/faker';
++import { faker, type Faker } from '@faker-js/faker';
+ import type { RequiredEntityData, EntityData, EntityManager, Constructor } from '@mikro-orm/core';
+ 
+ export abstract class Factory<T extends object> {
+diff --git a/packages/seeder/src/SeedManager.ts b/packages/seeder/src/SeedManager.ts
+index 5581d1150..5c985bc54 100644
+--- a/packages/seeder/src/SeedManager.ts
++++ b/packages/seeder/src/SeedManager.ts
+@@ -1,6 +1,5 @@
+ import globby from 'globby';
+-import type { Constructor, EntityManager, ISeedManager , MikroORM } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { Utils, type Constructor, type EntityManager, type ISeedManager, type MikroORM } from '@mikro-orm/core';
+ import type { Seeder } from './Seeder';
+ import { ensureDir, writeFile } from 'fs-extra';
+ 
+diff --git a/packages/sqlite/CHANGELOG.md b/packages/sqlite/CHANGELOG.md
+index 75f2db420..9a57d3928 100644
+--- a/packages/sqlite/CHANGELOG.md
++++ b/packages/sqlite/CHANGELOG.md
+@@ -3,6 +3,14 @@
+ All notable changes to this project will be documented in this file.
+ See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+ 
++# [5.8.0](https://github.com/mikro-orm/mikro-orm/compare/v5.7.14...v5.8.0) (2023-09-10)
++
++**Note:** Version bump only for package @mikro-orm/sqlite
++
++
++
++
++
+ ## [5.7.14](https://github.com/mikro-orm/mikro-orm/compare/v5.7.13...v5.7.14) (2023-07-27)
+ 
+ **Note:** Version bump only for package @mikro-orm/sqlite
+diff --git a/packages/sqlite/package.json b/packages/sqlite/package.json
+index fbbc6b672..ce5366bec 100644
+--- a/packages/sqlite/package.json
++++ b/packages/sqlite/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "@mikro-orm/sqlite",
+-  "version": "5.7.14",
++  "version": "5.8.0",
+   "description": "TypeScript ORM for Node.js based on Data Mapper, Unit of Work and Identity Map patterns. Supports MongoDB, MySQL, PostgreSQL and SQLite databases as well as usage with vanilla JavaScript.",
+   "main": "dist/index.js",
+   "module": "dist/index.mjs",
+@@ -58,13 +58,13 @@
+     "access": "public"
+   },
+   "dependencies": {
+-    "@mikro-orm/knex": "^5.7.14",
++    "@mikro-orm/knex": "^5.8.0",
+     "fs-extra": "11.1.1",
+     "sqlite3": "5.1.6",
+     "sqlstring-sqlite": "0.1.1"
+   },
+   "devDependencies": {
+-    "@mikro-orm/core": "^5.7.14"
++    "@mikro-orm/core": "^5.8.0"
+   },
+   "peerDependencies": {
+     "@mikro-orm/core": "^5.0.0",
+diff --git a/packages/sqlite/src/SqliteConnection.ts b/packages/sqlite/src/SqliteConnection.ts
+index 15773fd8c..2e2b0ad76 100644
+--- a/packages/sqlite/src/SqliteConnection.ts
++++ b/packages/sqlite/src/SqliteConnection.ts
+@@ -1,9 +1,7 @@
+ import { ensureDir, readFile } from 'fs-extra';
+ import { dirname } from 'path';
+-import type { Knex } from '@mikro-orm/knex';
+-import { AbstractSqlConnection, MonkeyPatchable } from '@mikro-orm/knex';
+-import type { Dictionary } from '@mikro-orm/core';
+-import { Utils } from '@mikro-orm/core';
++import { AbstractSqlConnection, MonkeyPatchable, type Knex } from '@mikro-orm/knex';
++import { Utils, type Dictionary } from '@mikro-orm/core';
+ 
+ export class SqliteConnection extends AbstractSqlConnection {
+ 
+diff --git a/packages/sqlite/src/SqliteExceptionConverter.ts b/packages/sqlite/src/SqliteExceptionConverter.ts
+index c55fed9a8..b82eb3678 100644
+--- a/packages/sqlite/src/SqliteExceptionConverter.ts
++++ b/packages/sqlite/src/SqliteExceptionConverter.ts
+@@ -1,7 +1,6 @@
+-import type { Dictionary, DriverException } from '@mikro-orm/core';
+ import {
+   ConnectionException, ExceptionConverter, InvalidFieldNameException, LockWaitTimeoutException, NonUniqueFieldNameException, CheckConstraintViolationException,
+-  NotNullConstraintViolationException, ReadOnlyException, SyntaxErrorException, TableExistsException, TableNotFoundException, UniqueConstraintViolationException, ForeignKeyConstraintViolationException,
++  NotNullConstraintViolationException, ReadOnlyException, SyntaxErrorException, TableExistsException, TableNotFoundException, UniqueConstraintViolationException, ForeignKeyConstraintViolationException, type Dictionary, type DriverException,
+ } from '@mikro-orm/core';
+ 
+ export class SqliteExceptionConverter extends ExceptionConverter {
+diff --git a/packages/sqlite/src/SqliteMikroORM.ts b/packages/sqlite/src/SqliteMikroORM.ts
+index 6aa24ac28..3ddbc1743 100644
+--- a/packages/sqlite/src/SqliteMikroORM.ts
++++ b/packages/sqlite/src/SqliteMikroORM.ts
+@@ -1,5 +1,4 @@
+-import { defineConfig, MikroORM } from '@mikro-orm/core';
+-import type { Options, Configuration, IDatabaseDriver } from '@mikro-orm/core';
++import { defineConfig, MikroORM, type Options, type Configuration, type IDatabaseDriver } from '@mikro-orm/core';
+ import { SqliteDriver } from './SqliteDriver';
+ 
+ /**
+diff --git a/packages/sqlite/src/SqlitePlatform.ts b/packages/sqlite/src/SqlitePlatform.ts
+index b01bfec72..ad3369dac 100644
+--- a/packages/sqlite/src/SqlitePlatform.ts
++++ b/packages/sqlite/src/SqlitePlatform.ts
+@@ -1,7 +1,6 @@
+ // @ts-ignore
+ import { escape } from 'sqlstring-sqlite';
+-import type { EntityProperty } from '@mikro-orm/core';
+-import { expr, JsonProperty, Utils } from '@mikro-orm/core';
++import { JsonProperty, Utils, type EntityProperty, type expr } from '@mikro-orm/core';
+ import { AbstractSqlPlatform } from '@mikro-orm/knex';
+ import { SqliteSchemaHelper } from './SqliteSchemaHelper';
+ import { SqliteExceptionConverter } from './SqliteExceptionConverter';
+diff --git a/packages/sqlite/src/SqliteSchemaHelper.ts b/packages/sqlite/src/SqliteSchemaHelper.ts
+index 4c85a00a4..e761b002c 100644
+--- a/packages/sqlite/src/SqliteSchemaHelper.ts
++++ b/packages/sqlite/src/SqliteSchemaHelper.ts
+@@ -1,6 +1,5 @@
+ import type { Connection, Dictionary } from '@mikro-orm/core';
+-import type { AbstractSqlConnection, Index, Check } from '@mikro-orm/knex';
+-import { SchemaHelper } from '@mikro-orm/knex';
++import { SchemaHelper, type AbstractSqlConnection, type Index, type Check } from '@mikro-orm/knex';
+ 
+ export class SqliteSchemaHelper extends SchemaHelper {
+ 

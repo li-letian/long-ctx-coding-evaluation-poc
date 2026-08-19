@@ -1,0 +1,54 @@
+diff --git a/packages/common/src/ee/AiAgent/schemas/filters/numberFilters.ts b/packages/common/src/ee/AiAgent/schemas/filters/numberFilters.ts
+index 9a7dd3ac770f3..bc8f7cc101e3d 100644
+--- a/packages/common/src/ee/AiAgent/schemas/filters/numberFilters.ts
++++ b/packages/common/src/ee/AiAgent/schemas/filters/numberFilters.ts
+@@ -18,7 +18,9 @@ const numberFilterSchema = z.union([
+     z.object({
+         operator: z.union([
+             z.literal(FilterOperator.LESS_THAN),
++            z.literal(FilterOperator.LESS_THAN_OR_EQUAL),
+             z.literal(FilterOperator.GREATER_THAN),
++            z.literal(FilterOperator.GREATER_THAN_OR_EQUAL),
+         ]),
+         values: z.array(z.number()).length(1),
+     }),
+diff --git a/packages/frontend/src/components/common/Filters/FilterInputs/utils.ts b/packages/frontend/src/components/common/Filters/FilterInputs/utils.ts
+index a2a6cd1b2281b..810de24b22690 100644
+--- a/packages/frontend/src/components/common/Filters/FilterInputs/utils.ts
++++ b/packages/frontend/src/components/common/Filters/FilterInputs/utils.ts
+@@ -81,7 +81,9 @@ export const getFilterOperatorOptions = (
+                 FilterOperator.EQUALS,
+                 FilterOperator.NOT_EQUALS,
+                 FilterOperator.LESS_THAN,
++                FilterOperator.LESS_THAN_OR_EQUAL,
+                 FilterOperator.GREATER_THAN,
++                FilterOperator.GREATER_THAN_OR_EQUAL,
+                 FilterOperator.IN_BETWEEN,
+                 FilterOperator.NOT_IN_BETWEEN,
+             ]);
+diff --git a/packages/frontend/src/components/common/Filters/FilterRuleForm.tsx b/packages/frontend/src/components/common/Filters/FilterRuleForm.tsx
+index 0f5e2ab1c4afc..6c7aab3797678 100644
+--- a/packages/frontend/src/components/common/Filters/FilterRuleForm.tsx
++++ b/packages/frontend/src/components/common/Filters/FilterRuleForm.tsx
+@@ -110,7 +110,7 @@ const FilterRuleForm: FC<Props> = ({
+             />
+             <Select
+                 size="xs"
+-                w="150px"
++                w="175px"
+                 sx={{ flexShrink: 0 }}
+                 withinPortal={popoverProps?.withinPortal}
+                 onDropdownOpen={popoverProps?.onOpen}
+diff --git a/packages/frontend/src/components/common/Filters/utils/getPlaceholderByFilterTypeAndOperator.ts b/packages/frontend/src/components/common/Filters/utils/getPlaceholderByFilterTypeAndOperator.ts
+index 598fed4d34718..51b6548562910 100644
+--- a/packages/frontend/src/components/common/Filters/utils/getPlaceholderByFilterTypeAndOperator.ts
++++ b/packages/frontend/src/components/common/Filters/utils/getPlaceholderByFilterTypeAndOperator.ts
+@@ -26,6 +26,8 @@ export const getPlaceholderByFilterTypeAndOperator = ({
+                     return singleValue ? 'Enter value' : 'Enter value(s)';
+                 case FilterOperator.LESS_THAN:
+                 case FilterOperator.GREATER_THAN:
++                case FilterOperator.LESS_THAN_OR_EQUAL:
++                case FilterOperator.GREATER_THAN_OR_EQUAL:
+                     return 'Enter value(s)';
+                 case FilterOperator.NULL:
+                 case FilterOperator.NOT_NULL:

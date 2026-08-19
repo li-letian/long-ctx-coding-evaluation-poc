@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "bugfix"
+tags = [ "typescript", "backend", "nestjs",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_js__nestjs__nest-10474"
+source_benchmark = "swe_gen_js"
+repo = "nestjs/nest"
+base_commit = "60d286d22e49951494d6ec959097e169faeb7a0b"
+language = "typescript"
+task_type = "bug_fix"
+context_bracket = "512K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 2
+efferent_coupling = 26
+change_entropy = 1.55751674559861
+probe_hard = true

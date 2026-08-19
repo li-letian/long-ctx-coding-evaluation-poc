@@ -1,0 +1,734 @@
+diff --git a/.github/workflows/test-template.yml b/.github/workflows/test-template.yml
+index 39c35aff5f59..df467b781e43 100644
+--- a/.github/workflows/test-template.yml
++++ b/.github/workflows/test-template.yml
+@@ -244,7 +244,7 @@ jobs:
+       fail-fast: false
+       matrix:
+         clientRuntime: ['node', 'wasm-engine-edge']
+-        flavor: ['js_pg', 'js_neon', 'js_libsql', 'js_planetscale', 'js_d1', 'js_better_sqlite3']
++        flavor: ['js_pg', 'js_neon', 'js_libsql', 'js_planetscale', 'js_d1', 'js_better_sqlite3', 'js_mssql']
+         shard: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
+         node: [20]
+         previewFeatures: ['', ',relationJoins']
+@@ -257,7 +257,7 @@ jobs:
+           timeout_minutes: 10
+           max_attempts: 5
+           retry_wait_seconds: 120
+-          command: docker compose -f docker/docker-compose.yml up --wait --detach postgres neon_wsproxy planetscale_proxy
++          command: docker compose -f docker/docker-compose.yml up --wait --detach postgres neon_wsproxy planetscale_proxy mssql
+ 
+       - name: Install & build
+         uses: ./.github/actions/setup
+@@ -355,7 +355,7 @@ jobs:
+     strategy:
+       fail-fast: false
+       matrix:
+-        flavor: ['js_pg', 'js_libsql', 'js_d1', 'js_better_sqlite3', 'js_planetscale']
++        flavor: ['js_pg', 'js_libsql', 'js_d1', 'js_better_sqlite3', 'js_planetscale', 'js_mssql']
+         shard: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
+         node: [20]
+         previewFeatures: ['driverAdapters,queryCompiler']
+@@ -368,7 +368,7 @@ jobs:
+           timeout_minutes: 10
+           max_attempts: 5
+           retry_wait_seconds: 120
+-          command: docker compose -f docker/docker-compose.yml up --wait --detach postgres planetscale_proxy
++          command: docker compose -f docker/docker-compose.yml up --wait --detach postgres planetscale_proxy mssql
+ 
+       - name: Install & build
+         uses: ./.github/actions/setup
+diff --git a/packages/client-engine-runtime/src/interpreter/renderQuery.test.ts b/packages/client-engine-runtime/src/interpreter/renderQuery.test.ts
+index e0d78e98937e..22eddc5b8e2a 100644
+--- a/packages/client-engine-runtime/src/interpreter/renderQuery.test.ts
++++ b/packages/client-engine-runtime/src/interpreter/renderQuery.test.ts
+@@ -27,9 +27,9 @@ test('no template and scalar list parameter', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE id = ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE id = ' },
+           { type: 'parameter' },
+-          { type: 'stringChunk', value: ' AND numbers = ' },
++          { type: 'stringChunk', chunk: ' AND numbers = ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -54,9 +54,9 @@ test('transforms IN template', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE "userId" IN ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE "userId" IN ' },
+           { type: 'parameterTuple' },
+-          { type: 'stringChunk', value: ' OFFSET ' },
++          { type: 'stringChunk', chunk: ' OFFSET ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -81,9 +81,9 @@ test('transforms IN template with empty list', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE "userId" IN ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE "userId" IN ' },
+           { type: 'parameterTuple' },
+-          { type: 'stringChunk', value: ' OFFSET ' },
++          { type: 'stringChunk', chunk: ' OFFSET ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -108,9 +108,9 @@ test('handles singleton list in IN template', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE "userId" IN ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE "userId" IN ' },
+           { type: 'parameterTuple' },
+-          { type: 'stringChunk', value: ' OFFSET ' },
++          { type: 'stringChunk', chunk: ' OFFSET ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -135,9 +135,9 @@ test('treats non-array element as a singleton list in IN template', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE "userId" IN ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE "userId" IN ' },
+           { type: 'parameterTuple' },
+-          { type: 'stringChunk', value: ' OFFSET ' },
++          { type: 'stringChunk', chunk: ' OFFSET ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -162,11 +162,11 @@ test("transforms IN template, doesn't touch scalar list", () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'SELECT * FROM users WHERE "userId" IN ' },
++          { type: 'stringChunk', chunk: 'SELECT * FROM users WHERE "userId" IN ' },
+           { type: 'parameterTuple' },
+-          { type: 'stringChunk', value: ' AND numbers = ' },
++          { type: 'stringChunk', chunk: ' AND numbers = ' },
+           { type: 'parameter' },
+-          { type: 'stringChunk', value: ' OFFSET ' },
++          { type: 'stringChunk', chunk: ' OFFSET ' },
+           { type: 'parameter' },
+         ],
+         placeholderFormat: {
+@@ -191,8 +191,8 @@ test('transforms INSERT VALUES template', () => {
+       {
+         type: 'templateSql',
+         fragments: [
+-          { type: 'stringChunk', value: 'INSERT INTO "public"."_CategoryToPost" ("A", "B") VALUES ' },
+-          { type: 'parameterTupleList' },
++          { type: 'stringChunk', chunk: 'INSERT INTO "public"."_CategoryToPost" ("A", "B") VALUES ' },
++          { type: 'parameterTupleList', itemPrefix: '(', itemSeparator: ',', itemSuffix: ')', groupSeparator: ',' },
+         ],
+         placeholderFormat: {
+           prefix: '$',
+diff --git a/packages/client/tests/functional/_utils/getTestSuitePlan.ts b/packages/client/tests/functional/_utils/getTestSuitePlan.ts
+index 7b188cc9b944..b38ef50b965a 100644
+--- a/packages/client/tests/functional/_utils/getTestSuitePlan.ts
++++ b/packages/client/tests/functional/_utils/getTestSuitePlan.ts
+@@ -205,6 +205,7 @@ const excludeEnvToProviderFlavorMap = {
+   TEST_SKIP_LIBSQL: AdapterProviders.JS_LIBSQL,
+   TEST_SKIP_D1: AdapterProviders.JS_D1,
+   TEST_SKIP_BETTER_SQLITE3: AdapterProviders.JS_BETTER_SQLITE3,
++  TEST_SKIP_MSSQL: AdapterProviders.JS_MSSQL,
+ }
+ 
+ function getExclusionsFromEnv(exclusionMap: Record<string, string>) {
+diff --git a/packages/client/tests/functional/_utils/providers.ts b/packages/client/tests/functional/_utils/providers.ts
+index 480cbb0758ce..fe447776c4a0 100644
+--- a/packages/client/tests/functional/_utils/providers.ts
++++ b/packages/client/tests/functional/_utils/providers.ts
+@@ -14,6 +14,7 @@ export enum AdapterProviders {
+   JS_LIBSQL = 'js_libsql',
+   JS_D1 = 'js_d1',
+   JS_BETTER_SQLITE3 = 'js_better_sqlite3',
++  JS_MSSQL = 'js_mssql',
+ 
+   // TODO: what to do with Vitess? It's not a driver adapter, but it's a flavor of MySQL.
+   VITESS_8 = 'vitess_8',
+@@ -32,7 +33,7 @@ export const adaptersForProvider = {
+   [Providers.SQLITE]: [AdapterProviders.JS_LIBSQL, AdapterProviders.JS_D1, AdapterProviders.JS_BETTER_SQLITE3],
+   [Providers.MONGODB]: [],
+   [Providers.COCKROACHDB]: [],
+-  [Providers.SQLSERVER]: [],
++  [Providers.SQLSERVER]: [AdapterProviders.JS_MSSQL],
+ } satisfies Record<Providers, AdapterProviders[]>
+ 
+ export const relationModesForAdapter = {
+@@ -43,6 +44,7 @@ export const relationModesForAdapter = {
+   [AdapterProviders.JS_D1]: undefined,
+   [AdapterProviders.JS_BETTER_SQLITE3]: undefined,
+   [AdapterProviders.VITESS_8]: RelationModes.PRISMA,
++  [AdapterProviders.JS_MSSQL]: undefined,
+ } satisfies Record<AdapterProviders, RelationModes | undefined>
+ 
+ export const allProviders = Object.values(Providers).map((p) => ({ provider: p }))
+diff --git a/packages/client/tests/functional/_utils/setupTestSuiteClient.ts b/packages/client/tests/functional/_utils/setupTestSuiteClient.ts
+index 86c3cd26103b..5c525bb1a0b7 100644
+--- a/packages/client/tests/functional/_utils/setupTestSuiteClient.ts
++++ b/packages/client/tests/functional/_utils/setupTestSuiteClient.ts
+@@ -294,5 +294,28 @@ export function setupTestSuiteClientDriverAdapter({
+     }
+   }
+ 
++  if (driverAdapter === AdapterProviders.JS_MSSQL) {
++    const { PrismaMssql } = require('@prisma/adapter-mssql') as typeof import('@prisma/adapter-mssql')
++
++    const [, server, port, database, user, password] =
++      datasourceInfo.databaseUrl.match(
++        /^sqlserver:\/\/([^:;]+):(\d+);database=([^;]+);user=([^;]+);password=([^;]+);/,
++      ) || []
++
++    return {
++      adapter: new PrismaMssql({
++        user,
++        password,
++        database,
++        server,
++        port: Number(port),
++        options: {
++          trustServerCertificate: true,
++        },
++      }),
++      __internal,
++    }
++  }
++
+   throw new Error(`No Driver Adapter support for ${driverAdapter}`)
+ }
+diff --git a/packages/client/tests/functional/batch-transaction-isolation-level/tests.ts b/packages/client/tests/functional/batch-transaction-isolation-level/tests.ts
+index d6a00f927cd9..cccdbf9ebf56 100644
+--- a/packages/client/tests/functional/batch-transaction-isolation-level/tests.ts
++++ b/packages/client/tests/functional/batch-transaction-isolation-level/tests.ts
+@@ -83,7 +83,7 @@ testMatrix.setupTestSuite(
+       await prisma.$transaction([prisma.user.findFirst({}), prisma.user.findFirst({})])
+ 
+       const match = queries.find((q) => q.includes('SET TRANSACTION ISOLATION LEVEL'))
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expect(match).toBeDefined()
+       } else {
+         expect(match).toBeUndefined()
+diff --git a/packages/client/tests/functional/client-engine-known-failures-js_mssql.txt b/packages/client/tests/functional/client-engine-known-failures-js_mssql.txt
+new file mode 100644
+index 000000000000..a50e7a79990d
+--- /dev/null
++++ b/packages/client/tests/functional/client-engine-known-failures-js_mssql.txt
+@@ -0,0 +1,32 @@
++extensions.tx (provider=sqlserver, js_mssql) extended client in tx can rollback via custom call
++extensions.tx (provider=sqlserver, js_mssql) extended client in tx can rollback via normal call
++filter-count-relations (provider=sqlserver, js_mssql) nested relation
++interactive-transactions (provider=sqlserver, js_mssql) batching raw rollback
++interactive-transactions (provider=sqlserver, js_mssql) batching rollback
++interactive-transactions (provider=sqlserver, js_mssql) timeout default
++interactive-transactions (provider=sqlserver, js_mssql) timeout override
++interactive-transactions (provider=sqlserver, js_mssql) timeout override by PrismaClient
++issues.13766.at-unique (provider=sqlserver, js_mssql) relationMode=prisma should not prevent any updates on a model when updating a field which is not referenced in a relation
++issues.13766.at-unique (provider=sqlserver, js_mssql) relationMode=prisma should prevent updates on a model if any other relation references a field
++issues.20724 (provider=sqlserver, js_mssql) unique constraint violation modelName is not returned on error.meta should not return modelName when performing executeRaw
++issues.20724 (provider=sqlserver, js_mssql) unique constraint violation modelName is not returned on error.meta should not return modelName when performing queryRaw
++issues.20724 (provider=sqlserver, js_mssql) unique constraint violation modelName is not returned on error.meta should not return modelName when performing transactions with raw queries
++issues.9678 (provider=sqlserver, js_mssql) concurrent deleteMany/createMany
++methods.findFirstOrThrow (provider=sqlserver, js_mssql) works with transactions
++methods.findUniqueOrThrow (provider=sqlserver, js_mssql) works with transactions
++metrics.enabled (provider=sqlserver, js_mssql) after a query includes global labels in json format
++metrics.enabled (provider=sqlserver, js_mssql) after a query includes global labels in prometheus format
++metrics.enabled (provider=sqlserver, js_mssql) after a query returns metrics in json format
++metrics.enabled (provider=sqlserver, js_mssql) after a query returns metrics in prometheus format
++metrics.enabled (provider=sqlserver, js_mssql) before a query SQL Providers: should have the same keys, before and after a query
++metrics.enabled (provider=sqlserver, js_mssql) empty $metrics.json() does not crash before client is connected
++metrics.enabled (provider=sqlserver, js_mssql) empty $metrics.prometheus() does not crash before client is connected
++metrics.enabled (provider=sqlserver, js_mssql) multiple instances does not share metrics between 2 different instances of client
++tracing (provider=sqlserver, js_mssql) tracing connect should trace the implicit $connect call
++tracing (provider=sqlserver, js_mssql) tracing on crud methods create
++tracing (provider=sqlserver, js_mssql) tracing on crud methods delete
++tracing (provider=sqlserver, js_mssql) tracing on crud methods update
++tracing (provider=sqlserver, js_mssql) tracing on transactions $transaction
++tracing (provider=sqlserver, js_mssql) tracing with custom span
++tracing (provider=sqlserver, js_mssql) tracing with middleware should succeed
++unsupported-action (provider=sqlserver, js_mssql) unsupported method
+diff --git a/packages/client/tests/functional/decimal/precision/tests.ts b/packages/client/tests/functional/decimal/precision/tests.ts
+index ed9f7bc0c025..bab6fa568e6c 100644
+--- a/packages/client/tests/functional/decimal/precision/tests.ts
++++ b/packages/client/tests/functional/decimal/precision/tests.ts
+@@ -62,5 +62,9 @@ testMatrix.setupTestSuite(
+         mongo - decimals are not supported
+     `,
+     },
++    skipDriverAdapter: {
++      from: ['js_mssql'],
++      reason: `The mssql driver appears to be losing precision even when receiving a stringified decimal`,
++    },
+   },
+ )
+diff --git a/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap b/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
+index 634dd583a308..029437f0298c 100644
+--- a/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
++++ b/packages/client/tests/functional/extensions/__snapshots__/itx.ts.snap
+@@ -219,3 +219,23 @@ Invalid \`tx.user.create()\` invocation in
+ → XX await tx.user.create(
+ Unique constraint failed on the constraint: \`dbo.User\`"
+ `;
++
++exports[`extensions.itx (provider=sqlserver, js_mssql) extended client in itx can rollback via custom call 1`] = `
++"
++Invalid \`prisma.user.create()\` invocation:
++
++
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
++
++exports[`extensions.itx (provider=sqlserver, js_mssql) extended client in itx can rollback via normal call 1`] = `
++"
++Invalid \`tx.user.create()\` invocation in
++/client/tests/functional/extensions/itx.ts:0:0
++
++  XX   },
++  XX })
++  XX 
++→ XX await tx.user.create(
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
+diff --git a/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap b/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
+index 11c0741beb53..59fc634ddfb7 100644
+--- a/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
++++ b/packages/client/tests/functional/extensions/__snapshots__/tx.ts.snap
+@@ -219,3 +219,23 @@ Invalid \`xprisma.user.create()\` invocation in
+ → XX xprisma.user.create(
+ Unique constraint failed on the constraint: \`dbo.User\`"
+ `;
++
++exports[`extensions.tx (provider=sqlserver, js_mssql) extended client in tx can rollback via custom call 1`] = `
++"
++Invalid \`prisma.user.create()\` invocation:
++
++
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
++
++exports[`extensions.tx (provider=sqlserver, js_mssql) extended client in tx can rollback via normal call 1`] = `
++"
++Invalid \`xprisma.user.create()\` invocation in
++/client/tests/functional/extensions/tx.ts:0:0
++
++  XX     lastName: 'Smith',
++  XX   },
++  XX }),
++→ XX xprisma.user.create(
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
+diff --git a/packages/client/tests/functional/extensions/model.ts b/packages/client/tests/functional/extensions/model.ts
+index c2be765f1179..55e85b50a8e1 100644
+--- a/packages/client/tests/functional/extensions/model.ts
++++ b/packages/client/tests/functional/extensions/model.ts
+@@ -411,7 +411,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+           }
+           expect(fnEmitter).toHaveBeenCalledTimes(expectation.length)
+@@ -471,7 +471,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+           }
+           expect(fnEmitter).toHaveBeenCalledTimes(expectation.length)
+diff --git a/packages/client/tests/functional/extensions/query.ts b/packages/client/tests/functional/extensions/query.ts
+index 269d05da83bc..fd2ecbe692bd 100644
+--- a/packages/client/tests/functional/extensions/query.ts
++++ b/packages/client/tests/functional/extensions/query.ts
+@@ -487,7 +487,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+           }
+           expect(fnEmitter).toHaveBeenCalledTimes(expectation.length)
+@@ -535,7 +535,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+           }
+           expect(fnEmitter).toHaveBeenCalledTimes(expectation.length)
+@@ -603,7 +603,7 @@ testMatrix.setupTestSuite(
+           // Driver adapters do not issue BEGIN through the query engine.
+           expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+         }
+-        if (isSqlServer) {
++        if (isSqlServer && driverAdapter === undefined) {
+           expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+         }
+ 
+@@ -704,7 +704,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectation.unshift([{ query: expect.stringContaining('BEGIN') }])
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectation.unshift([{ query: expect.stringContaining('SET TRANSACTION') }])
+           }
+ 
+diff --git a/packages/client/tests/functional/field-reference/numeric/__snapshots__/tests.ts.snap b/packages/client/tests/functional/field-reference/numeric/__snapshots__/tests.ts.snap
+index 7957034268a5..0a3fa01864c4 100644
+--- a/packages/client/tests/functional/field-reference/numeric/__snapshots__/tests.ts.snap
++++ b/packages/client/tests/functional/field-reference/numeric/__snapshots__/tests.ts.snap
+@@ -408,6 +408,18 @@ Invalid \`prisma.product.findMany()\` invocation in
+ Input error. Expected a referenced scalar field of type BigInt but found Product.wrongType of type Int."
+ `;
+ 
++exports[`field-reference.numeric (provider=sqlserver, fieldType=BigInt, js_mssql) wrong column numeric type 1`] = `
++"
++Invalid \`prisma.product.findMany()\` invocation in
++/client/tests/functional/field-reference/numeric/tests.ts:0:0
++
++  XX 
++  XX // TODO: Edge: skipped because of the error snapshot
++  XX testIf(runtime !== 'edge')('wrong column numeric type', async () => {
++→ XX   const products = prisma.product.findMany(
++Input error. Expected a referenced scalar field of type BigInt but found Product.wrongType of type Int."
++`;
++
+ exports[`field-reference.numeric (provider=sqlserver, fieldType=Float) wrong column numeric type 1`] = `
+ "
+ Invalid \`prisma.product.findMany()\` invocation in
+@@ -420,6 +432,18 @@ Invalid \`prisma.product.findMany()\` invocation in
+ Input error. Expected a referenced scalar field of type Float but found Product.wrongType of type Int."
+ `;
+ 
++exports[`field-reference.numeric (provider=sqlserver, fieldType=Float, js_mssql) wrong column numeric type 1`] = `
++"
++Invalid \`prisma.product.findMany()\` invocation in
++/client/tests/functional/field-reference/numeric/tests.ts:0:0
++
++  XX 
++  XX // TODO: Edge: skipped because of the error snapshot
++  XX testIf(runtime !== 'edge')('wrong column numeric type', async () => {
++→ XX   const products = prisma.product.findMany(
++Input error. Expected a referenced scalar field of type Float but found Product.wrongType of type Int."
++`;
++
+ exports[`field-reference.numeric (provider=sqlserver, fieldType=Int) wrong column numeric type 1`] = `
+ "
+ Invalid \`prisma.product.findMany()\` invocation in
+@@ -431,3 +455,15 @@ Invalid \`prisma.product.findMany()\` invocation in
+ → XX   const products = prisma.product.findMany(
+ Input error. Expected a referenced scalar field of type Int but found Product.wrongType of type Float."
+ `;
++
++exports[`field-reference.numeric (provider=sqlserver, fieldType=Int, js_mssql) wrong column numeric type 1`] = `
++"
++Invalid \`prisma.product.findMany()\` invocation in
++/client/tests/functional/field-reference/numeric/tests.ts:0:0
++
++  XX 
++  XX // TODO: Edge: skipped because of the error snapshot
++  XX testIf(runtime !== 'edge')('wrong column numeric type', async () => {
++→ XX   const products = prisma.product.findMany(
++Input error. Expected a referenced scalar field of type Int but found Product.wrongType of type Float."
++`;
+diff --git a/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap b/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
+index 463f531ff812..3293dad2df7c 100644
+--- a/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
++++ b/packages/client/tests/functional/interactive-transactions/__snapshots__/tests.ts.snap
+@@ -475,3 +475,47 @@ Invalid \`prisma.user.create()\` invocation in
+ → XX await prisma.user.create(
+ Unique constraint failed on the constraint: \`dbo.User\`"
+ `;
++
++exports[`interactive-transactions (provider=sqlserver, js_mssql) batching raw rollback 1`] = `
++"
++Invalid \`prisma.$executeRaw()\` invocation:
++
++
++Raw query failed. Code: \`N/A\`. Message: \`Unique constraint failed: dbo.User\`"
++`;
++
++exports[`interactive-transactions (provider=sqlserver, js_mssql) batching rollback 1`] = `
++"
++Invalid \`prisma.user.create()\` invocation in
++/client/tests/functional/interactive-transactions/tests.ts:0:0
++
++  XX     email: 'user_1@website.com',
++  XX   },
++  XX }),
++→ XX prisma.user.create(
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
++
++exports[`interactive-transactions (provider=sqlserver, js_mssql) batching rollback within callback 1`] = `
++"
++Invalid \`tx.user.create()\` invocation in
++/client/tests/functional/interactive-transactions/tests.ts:0:0
++
++  XX   }),
++  XX ])
++  XX 
++→ XX await tx.user.create(
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
++
++exports[`interactive-transactions (provider=sqlserver, js_mssql) rollback query 1`] = `
++"
++Invalid \`prisma.user.create()\` invocation in
++/client/tests/functional/interactive-transactions/tests.ts:0:0
++
++  XX   },
++  XX })
++  XX 
++→ XX await prisma.user.create(
++Unique constraint failed on the constraint: \`dbo.User\`"
++`;
+diff --git a/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap b/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
+index 8c2e8e82be81..5f166bbd6bd2 100644
+--- a/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
++++ b/packages/client/tests/functional/issues/11740-transaction-stored-query/__snapshots__/tests.ts.snap
+@@ -287,3 +287,27 @@ Invalid \`prisma.resource.create()\` invocation in
+ → XX       const query = prisma.resource.create(
+ Unique constraint failed on the constraint: \`dbo.Resource\`"
+ `;
++
++exports[`issues.11740-transaction-stored-query (provider=sqlserver, js_mssql) stored query trigger .requestTransaction twice should fail 1`] = `
++"
++Invalid \`prisma.resource.create()\` invocation in
++/client/tests/functional/issues/11740-transaction-stored-query/tests.ts:0:0
++
++  XX })
++  XX 
++  XX testIf(engineType !== 'binary')('stored query trigger .requestTransaction twice should fail', async () => {
++→ XX   const query = prisma.resource.create(
++Unique constraint failed on the constraint: \`dbo.Resource\`"
++`;
++
++exports[`issues.11740-transaction-stored-query (provider=sqlserver, js_mssql) stored query triggered twice should fail but not exit process 1`] = `
++"
++Invalid \`prisma.resource.create()\` invocation in
++/client/tests/functional/issues/11740-transaction-stored-query/tests.ts:0:0
++
++  XX testMatrix.setupTestSuite(
++  XX   ({ engineType }) => {
++  XX     testIf(engineType !== 'binary')('stored query triggered twice should fail but not exit process', async () => {
++→ XX       const query = prisma.resource.create(
++Unique constraint failed on the constraint: \`dbo.Resource\`"
++`;
+diff --git a/packages/client/tests/functional/issues/18276-batch-order/tests.ts b/packages/client/tests/functional/issues/18276-batch-order/tests.ts
+index e3f35f78bd77..400902f73904 100644
+--- a/packages/client/tests/functional/issues/18276-batch-order/tests.ts
++++ b/packages/client/tests/functional/issues/18276-batch-order/tests.ts
+@@ -45,7 +45,7 @@ testMatrix.setupTestSuite(
+         // Driver adapters do not issue BEGIN through the query engine.
+         expectation.unshift(expect.stringContaining('BEGIN'))
+       }
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expectation.unshift(expect.stringContaining('SET TRANSACTION'))
+       }
+ 
+@@ -77,7 +77,7 @@ testMatrix.setupTestSuite(
+         // Driver adapters do not issue BEGIN through the query engine.
+         expectation.unshift(expect.stringContaining('BEGIN'))
+       }
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expectation.unshift(expect.stringContaining('SET TRANSACTION'))
+       }
+ 
+diff --git a/packages/client/tests/functional/issues/9678/tests.ts b/packages/client/tests/functional/issues/9678/tests.ts
+index 42ea82156ab8..ac07863975e4 100644
+--- a/packages/client/tests/functional/issues/9678/tests.ts
++++ b/packages/client/tests/functional/issues/9678/tests.ts
+@@ -22,7 +22,8 @@ jest.retryTimes(3)
+ testMatrix.setupTestSuite(
+   ({ provider, driverAdapter, engineType }) => {
+     // TODO: crashes the database when used with js_planetscale driver adapter
+-    testIf(!(engineType === 'client' && driverAdapter === 'js_planetscale'))(
++    // TODO: can also randomly hang for mssql
++    testIf(!(engineType === 'client' && (driverAdapter === 'js_planetscale' || driverAdapter === 'js_mssql')))(
+       'concurrent deleteMany/createMany',
+       async () => {
+         const MAX_RETRIES = 5
+diff --git a/packages/client/tests/functional/logging/tests.ts b/packages/client/tests/functional/logging/tests.ts
+index 428426aeb15c..314f0d35b6be 100644
+--- a/packages/client/tests/functional/logging/tests.ts
++++ b/packages/client/tests/functional/logging/tests.ts
+@@ -107,7 +107,7 @@ testMatrix.setupTestSuite(({ provider, driverAdapter }) => {
+       // - Since https://github.com/prisma/prisma-engines/pull/4640,
+       //   we also skip a read when possible, on SQLite.
+ 
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expect(logs.shift()?.query).toContain('SET TRANSACTION')
+       }
+       if (driverAdapter === undefined) {
+@@ -183,7 +183,7 @@ testMatrix.setupTestSuite(({ provider, driverAdapter }) => {
+       expect(logs[0].query).toContain('User.aggregate')
+       expect(logs[0].query).toContain('User.aggregate')
+     } else {
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expect(logs.shift()?.query).toContain('SET TRANSACTION')
+       }
+       if (driverAdapter === undefined) {
+@@ -249,7 +249,7 @@ testMatrix.setupTestSuite(({ provider, driverAdapter }) => {
+       expect(logs[0].query).toContain('User.aggregate')
+       expect(logs[0].query).toContain('User.aggregate')
+     } else {
+-      if (isSqlServer) {
++      if (isSqlServer && driverAdapter === undefined) {
+         expect(logs.shift()?.query).toContain('SET TRANSACTION')
+       }
+       if (driverAdapter === undefined) {
+diff --git a/packages/client/tests/functional/reconnect-failure/tests.ts b/packages/client/tests/functional/reconnect-failure/tests.ts
+index 12f6e2d53554..38b6a074dbd1 100644
+--- a/packages/client/tests/functional/reconnect-failure/tests.ts
++++ b/packages/client/tests/functional/reconnect-failure/tests.ts
+@@ -41,5 +41,10 @@ testMatrix.setupTestSuite(
+       from: [Providers.MONGODB],
+       reason: 'First query does not fail even when database does not exist.',
+     },
++    skipDriverAdapter: {
++      // TODO: fix this case
++      from: ['js_mssql'],
++      reason: 'Driver fails with `Login failed for user ...`',
++    },
+   },
+ )
+diff --git a/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-1.ts b/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-1.ts
+index a89a4389ef98..3eafd80de0cb 100644
+--- a/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-1.ts
++++ b/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-1.ts
+@@ -161,6 +161,8 @@ testMatrix.setupTestSuite(
+                   'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
+                 [AdapterProviders.JS_PG]:
+                   'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
++                [AdapterProviders.JS_MSSQL]:
++                  'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
+               },
+             }),
+           )
+@@ -242,6 +244,8 @@ testMatrix.setupTestSuite(
+                   'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
+                 [AdapterProviders.JS_PG]:
+                   'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
++                [AdapterProviders.JS_MSSQL]:
++                  'Foreign key constraint violated on the constraint: `ProfileOneToOne_userId_fkey`',
+               },
+             }),
+           )
+diff --git a/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-n.ts b/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-n.ts
+index 8b439311a678..e6f66c4c089f 100644
+--- a/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-n.ts
++++ b/packages/client/tests/functional/referentialActions-setDefault/tests_1-to-n.ts
+@@ -162,6 +162,8 @@ testMatrix.setupTestSuite(
+                   'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
+                 [AdapterProviders.JS_PG]:
+                   'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
++                [AdapterProviders.JS_MSSQL]:
++                  'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
+               },
+             }),
+           )
+@@ -242,6 +244,8 @@ testMatrix.setupTestSuite(
+                   'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
+                 [AdapterProviders.JS_PG]:
+                   'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
++                [AdapterProviders.JS_MSSQL]:
++                  'Foreign key constraint violated on the constraint: `PostOneToMany_userId_fkey`',
+               },
+             }),
+           )
+diff --git a/packages/client/tests/functional/relationMode-17255-same-actions/tests.ts b/packages/client/tests/functional/relationMode-17255-same-actions/tests.ts
+index f5d7db585203..b35bd6bbee33 100644
+--- a/packages/client/tests/functional/relationMode-17255-same-actions/tests.ts
++++ b/packages/client/tests/functional/relationMode-17255-same-actions/tests.ts
+@@ -89,6 +89,7 @@ testMatrix.setupTestSuite(
+                   [AdapterProviders.JS_NEON]: 'Foreign key constraint violated on the constraint: `Main_aliceId_fkey`',
+                   [AdapterProviders.JS_PG]: 'Foreign key constraint violated on the constraint: `Main_aliceId_fkey`',
+                   [AdapterProviders.JS_PLANETSCALE]: 'Foreign key constraint violated on the fields: (`aliceId`)',
++                  [AdapterProviders.JS_MSSQL]: 'Foreign key constraint violated on the constraint: `Main_aliceId_fkey`',
+                 },
+                 prisma: errors[onDelete],
+               }),
+diff --git a/packages/client/tests/functional/tracing/tests.ts b/packages/client/tests/functional/tracing/tests.ts
+index 156a270e484e..792f99acaa1c 100644
+--- a/packages/client/tests/functional/tracing/tests.ts
++++ b/packages/client/tests/functional/tracing/tests.ts
+@@ -112,7 +112,7 @@ testMatrix.setupTestSuite(
+     const isSqlServer = provider === Providers.SQLSERVER
+ 
+     const usesSyntheticTxQueries =
+-      driverAdapter !== undefined && ['js_d1', 'js_libsql', 'js_planetscale'].includes(driverAdapter)
++      driverAdapter !== undefined && ['js_d1', 'js_libsql', 'js_planetscale', 'js_mssql'].includes(driverAdapter)
+ 
+     beforeEach(async () => {
+       await prisma.$connect()
+@@ -362,7 +362,7 @@ testMatrix.setupTestSuite(
+ 
+       const dbQueries: Tree[] = []
+       if (tx) {
+-        if (isSqlServer) {
++        if (isSqlServer && driverAdapter === undefined) {
+           dbQueries.push(txSetIsolationLevel())
+         }
+         if (driverAdapter === undefined) {
+@@ -388,7 +388,7 @@ testMatrix.setupTestSuite(
+       if (operation === 'start') {
+         children = isMongoDb
+           ? engineConnection()
+-          : isSqlServer
++          : isSqlServer && driverAdapter === undefined
+           ? [...engineConnection(), txSetIsolationLevel(), txBegin()]
+           : driverAdapter === undefined
+           ? [...engineConnection(), txBegin()]
+@@ -475,7 +475,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectedDbQueries.unshift(txBegin())
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectedDbQueries.unshift(txSetIsolationLevel())
+           }
+         }
+@@ -509,7 +509,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectedDbQueries.unshift(txBegin())
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectedDbQueries.unshift(txSetIsolationLevel())
+           }
+         } else {
+@@ -552,7 +552,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectedDbQueries.unshift(txBegin())
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectedDbQueries.unshift(txSetIsolationLevel())
+           }
+         } else {
+@@ -640,7 +640,7 @@ testMatrix.setupTestSuite(
+             // Driver adapters do not issue BEGIN through the query engine.
+             expectedDbQueries.unshift(txBegin())
+           }
+-          if (isSqlServer) {
++          if (isSqlServer && driverAdapter === undefined) {
+             expectedDbQueries.unshift(txSetIsolationLevel())
+           }
+         }

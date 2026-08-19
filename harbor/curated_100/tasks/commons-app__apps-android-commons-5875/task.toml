@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "commons-app__apps-android-commons-5875"
+description = "# commons-app__apps-android-commons-5875"
+keywords = ["kotlin", "refactoring", "mobiledev_bench"]
+
+[metadata]
+source = "mobiledev_bench"
+repo = "commons-app/apps-android-commons"
+base_commit = "f1205c19be7dccefc2b65f4d4c95bfb36c06c23c"
+created_at = ""
+language = "kotlin"
+task_type = "refactoring"
+category = "refactoring"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "113"
+change_entropy = "3.383034733465948"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

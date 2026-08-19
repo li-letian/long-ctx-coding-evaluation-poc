@@ -1,0 +1,120 @@
+diff --git a/pkg/apis/config/v1alpha1/kwok_configuration_types.go b/pkg/apis/config/v1alpha1/kwok_configuration_types.go
+index 48f69750..e6b64fde 100644
+--- a/pkg/apis/config/v1alpha1/kwok_configuration_types.go
++++ b/pkg/apis/config/v1alpha1/kwok_configuration_types.go
+@@ -149,6 +149,10 @@ type KwokConfigurationOptions struct {
+ 	// NodeLeaseParallelism is the number of NodeLeases that are allowed to be processed in parallel.
+ 	// +default=4
+ 	NodeLeaseParallelism uint `json:"nodeLeaseParallelism,omitempty"`
++
++	// PodsOnNodeSyncParallelism is the number of workers to sync pods on nodes in parallel.
++	// +default=1
++	PodsOnNodeSyncParallelism uint `json:"podsOnNodeSyncParallelism,omitempty"`
+ }
+ 
+ // TracingConfiguration provides versioned configuration for OpenTelemetry tracing clients.
+diff --git a/pkg/apis/config/v1alpha1/zz_generated.defaults.go b/pkg/apis/config/v1alpha1/zz_generated.defaults.go
+index dd6d1c6b..45b676a9 100644
+--- a/pkg/apis/config/v1alpha1/zz_generated.defaults.go
++++ b/pkg/apis/config/v1alpha1/zz_generated.defaults.go
+@@ -67,6 +67,9 @@ func SetObjectDefaults_KwokConfiguration(in *KwokConfiguration) {
+ 	if in.Options.NodeLeaseParallelism == 0 {
+ 		in.Options.NodeLeaseParallelism = 4
+ 	}
++	if in.Options.PodsOnNodeSyncParallelism == 0 {
++		in.Options.PodsOnNodeSyncParallelism = 1
++	}
+ }
+ 
+ func SetObjectDefaults_KwokctlConfiguration(in *KwokctlConfiguration) {
+diff --git a/pkg/apis/internalversion/kwok_configuration_types.go b/pkg/apis/internalversion/kwok_configuration_types.go
+index 2d0f46fe..d201835c 100644
+--- a/pkg/apis/internalversion/kwok_configuration_types.go
++++ b/pkg/apis/internalversion/kwok_configuration_types.go
+@@ -102,6 +102,9 @@ type KwokConfigurationOptions struct {
+ 
+ 	// NodeLeaseParallelism is the number of NodeLeases that are allowed to be processed in parallel.
+ 	NodeLeaseParallelism uint
++
++	// PodsOnNodeSyncParallelism is the number of workers to sync pods on nodes in parallel.
++	PodsOnNodeSyncParallelism uint
+ }
+ 
+ // TracingConfiguration provides versioned configuration for OpenTelemetry tracing clients.
+diff --git a/pkg/apis/internalversion/zz_generated.conversion.go b/pkg/apis/internalversion/zz_generated.conversion.go
+index c45034b7..e8cc4dd1 100644
+--- a/pkg/apis/internalversion/zz_generated.conversion.go
++++ b/pkg/apis/internalversion/zz_generated.conversion.go
+@@ -1533,6 +1533,7 @@ func autoConvert_internalversion_KwokConfigurationOptions_To_v1alpha1_KwokConfig
+ 	out.NodePlayStageParallelism = in.NodePlayStageParallelism
+ 	out.NodeLeaseDurationSeconds = in.NodeLeaseDurationSeconds
+ 	out.NodeLeaseParallelism = in.NodeLeaseParallelism
++	out.PodsOnNodeSyncParallelism = in.PodsOnNodeSyncParallelism
+ 	return nil
+ }
+ 
+@@ -1574,6 +1575,7 @@ func autoConvert_v1alpha1_KwokConfigurationOptions_To_internalversion_KwokConfig
+ 	out.NodePlayStageParallelism = in.NodePlayStageParallelism
+ 	out.NodeLeaseDurationSeconds = in.NodeLeaseDurationSeconds
+ 	out.NodeLeaseParallelism = in.NodeLeaseParallelism
++	out.PodsOnNodeSyncParallelism = in.PodsOnNodeSyncParallelism
+ 	return nil
+ }
+ 
+diff --git a/pkg/kwok/cmd/root.go b/pkg/kwok/cmd/root.go
+index 99dfcbb9..8e90512a 100644
+--- a/pkg/kwok/cmd/root.go
++++ b/pkg/kwok/cmd/root.go
+@@ -292,6 +292,7 @@ func runE(ctx context.Context, flags *flagpole) error {
+ 		NodeLeaseParallelism:                  flags.Options.NodeLeaseParallelism,
+ 		NodeLeaseDurationSeconds:              flags.Options.NodeLeaseDurationSeconds,
+ 		ID:                                    id,
++		PodsOnNodeSyncParallelism:             flags.Options.PodsOnNodeSyncParallelism,
+ 	})
+ 	if err != nil {
+ 		return err
+diff --git a/pkg/kwok/controllers/controller.go b/pkg/kwok/controllers/controller.go
+index 1b39c798..e5e39d67 100644
+--- a/pkg/kwok/controllers/controller.go
++++ b/pkg/kwok/controllers/controller.go
+@@ -122,6 +122,7 @@ type Config struct {
+ 	NodePlayStageParallelism              uint
+ 	NodeLeaseDurationSeconds              uint
+ 	NodeLeaseParallelism                  uint
++	PodsOnNodeSyncParallelism             uint
+ 	ID                                    string
+ 	EnableMetrics                         bool
+ 	EnablePodCache                        bool
+@@ -339,7 +340,9 @@ func (c *Controller) startStageController(ctx context.Context, ref internalversi
+ 			return fmt.Errorf("failed to init pod controller: %w", err)
+ 		}
+ 
+-		go c.podsOnNodeSyncWorker(ctx)
++		for i := uint(0); i < c.conf.PodsOnNodeSyncParallelism; i++ {
++			go c.podsOnNodeSyncWorker(ctx)
++		}
+ 
+ 	case nodeRef:
+ 		err := c.initNodeLeaseController(ctx)
+diff --git a/site/content/en/docs/generated/apis.md b/site/content/en/docs/generated/apis.md
+index 5a77cd27..e9b5456f 100644
+--- a/site/content/en/docs/generated/apis.md
++++ b/site/content/en/docs/generated/apis.md
+@@ -2647,6 +2647,17 @@ uint
+ <p>NodeLeaseParallelism is the number of NodeLeases that are allowed to be processed in parallel.</p>
+ </td>
+ </tr>
++<tr>
++<td>
++<code>podsOnNodeSyncParallelism</code>
++<em>
++uint
++</em>
++</td>
++<td>
++<p>PodsOnNodeSyncParallelism is the number of workers to sync pods on nodes in parallel.</p>
++</td>
++</tr>
+ </tbody>
+ </table>
+ <h3 id="config.kwok.x-k8s.io/v1alpha1.KwokctlConfigurationOptions">

@@ -1,0 +1,1516 @@
+diff --git a/pkg/dataobj/internal/dataset/column_reader_test.go b/pkg/dataobj/internal/dataset/column_reader_test.go
+index bb11535e3c9bd..989ca44e9e87d 100644
+--- a/pkg/dataobj/internal/dataset/column_reader_test.go
++++ b/pkg/dataobj/internal/dataset/column_reader_test.go
+@@ -45,7 +45,7 @@ func Test_columnReader_SeekAcrossPages(t *testing.T) {
+ 	require.Greater(t, len(col.Pages), 1, "test requires multiple pages")
+ 
+ 	// Find a position near the end of the first page
+-	endFirstPage := col.Pages[0].PageInfo().RowCount - 2
++	endFirstPage := col.Pages[0].PageDesc().RowCount - 2
+ 
+ 	cr := newColumnReader(col)
+ 	_, err := cr.Seek(int64(endFirstPage), io.SeekStart)
+@@ -107,14 +107,14 @@ func buildMultiPageColumn(t *testing.T, values []string) *MemColumn {
+ 
+ 	builder, err := NewColumnBuilder("", BuilderOptions{
+ 		PageSizeHint: 128, // Small page size to force multiple pages
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	})
+ 	require.NoError(t, err)
+ 
+ 	for i, v := range values {
+-		require.NoError(t, builder.Append(i, ByteArrayValue([]byte(v))))
++		require.NoError(t, builder.Append(i, BinaryValue([]byte(v))))
+ 	}
+ 
+ 	col, err := builder.Flush()
+diff --git a/pkg/dataobj/internal/dataset/column_test.go b/pkg/dataobj/internal/dataset/column_test.go
+index f107f8aed217f..5ea1748af96b7 100644
+--- a/pkg/dataobj/internal/dataset/column_test.go
++++ b/pkg/dataobj/internal/dataset/column_test.go
+@@ -29,7 +29,7 @@ func TestColumnBuilder_ReadWrite(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		// Set the size to 0 so each column has exactly one value.
+ 		PageSizeHint: 0,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_ZSTD,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+@@ -37,18 +37,18 @@ func TestColumnBuilder_ReadWrite(t *testing.T) {
+ 	require.NoError(t, err)
+ 
+ 	for i, s := range in {
+-		require.NoError(t, b.Append(i, ByteArrayValue(s)))
++		require.NoError(t, b.Append(i, BinaryValue(s)))
+ 	}
+ 
+ 	col, err := b.Flush()
+ 	require.NoError(t, err)
+-	require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, col.Info.Type)
+-	require.Equal(t, len(in), col.Info.RowsCount)
+-	require.Equal(t, len(in)-2, col.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"}, col.Desc.Type)
++	require.Equal(t, len(in), col.Desc.RowsCount)
++	require.Equal(t, len(in)-2, col.Desc.ValuesCount) // -2 for the empty strings
+ 	require.Greater(t, len(col.Pages), 1)
+ 
+-	t.Log("Uncompressed size: ", col.Info.UncompressedSize)
+-	t.Log("Compressed size: ", col.Info.CompressedSize)
++	t.Log("Uncompressed size: ", col.Desc.UncompressedSize)
++	t.Log("Compressed size: ", col.Desc.CompressedSize)
+ 	t.Log("Pages: ", len(col.Pages))
+ 
+ 	var actual [][]byte
+@@ -69,8 +69,8 @@ func TestColumnBuilder_ReadWrite(t *testing.T) {
+ 		if val.IsNil() || val.IsZero() {
+ 			actual = append(actual, []byte{})
+ 		} else {
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, val.Type())
+-			actual = append(actual, val.ByteArray())
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, val.Type())
++			actual = append(actual, val.Binary())
+ 		}
+ 	}
+ 
+@@ -111,7 +111,7 @@ func TestColumnBuilder_MinMax(t *testing.T) {
+ 
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 301, // Slightly larger than the string length of 3 strings per page.
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_NONE,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 
+@@ -123,29 +123,29 @@ func TestColumnBuilder_MinMax(t *testing.T) {
+ 	require.NoError(t, err)
+ 
+ 	for i, s := range in {
+-		require.NoError(t, b.Append(i, ByteArrayValue([]byte(s))))
++		require.NoError(t, b.Append(i, BinaryValue([]byte(s))))
+ 	}
+ 
+ 	col, err := b.Flush()
+ 	require.NoError(t, err)
+-	require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, col.Info.Type)
+-	require.NotNil(t, col.Info.Statistics)
++	require.Equal(t, ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"}, col.Desc.Type)
++	require.NotNil(t, col.Desc.Statistics)
+ 
+-	columnMin, columnMax := getMinMax(t, col.Info.Statistics)
+-	require.Equal(t, aString, string(columnMin.ByteArray()))
+-	require.Equal(t, fString, string(columnMax.ByteArray()))
++	columnMin, columnMax := getMinMax(t, col.Desc.Statistics)
++	require.Equal(t, aString, string(columnMin.Binary()))
++	require.Equal(t, fString, string(columnMax.Binary()))
+ 
+ 	require.Len(t, col.Pages, 2)
+-	require.Equal(t, 3, col.Pages[0].Info.ValuesCount)
+-	require.Equal(t, 3, col.Pages[1].Info.ValuesCount)
++	require.Equal(t, 3, col.Pages[0].Desc.ValuesCount)
++	require.Equal(t, 3, col.Pages[1].Desc.ValuesCount)
+ 
+-	page0Min, page0Max := getMinMax(t, col.Pages[0].Info.Stats)
+-	require.Equal(t, aString, string(page0Min.ByteArray()))
+-	require.Equal(t, cString, string(page0Max.ByteArray()))
++	page0Min, page0Max := getMinMax(t, col.Pages[0].Desc.Stats)
++	require.Equal(t, aString, string(page0Min.Binary()))
++	require.Equal(t, cString, string(page0Max.Binary()))
+ 
+-	page1Min, page1Max := getMinMax(t, col.Pages[1].Info.Stats)
+-	require.Equal(t, dString, string(page1Min.ByteArray()))
+-	require.Equal(t, fString, string(page1Max.ByteArray()))
++	page1Min, page1Max := getMinMax(t, col.Pages[1].Desc.Stats)
++	require.Equal(t, dString, string(page1Min.Binary()))
++	require.Equal(t, fString, string(page1Max.Binary()))
+ }
+ 
+ func TestColumnBuilder_Cardinality(t *testing.T) {
+@@ -174,7 +174,7 @@ func TestColumnBuilder_Cardinality(t *testing.T) {
+ 
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 301, // Slightly larger than the string length of 3 strings per page.
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_NONE,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 
+@@ -186,16 +186,16 @@ func TestColumnBuilder_Cardinality(t *testing.T) {
+ 	require.NoError(t, err)
+ 
+ 	for i, s := range in {
+-		require.NoError(t, b.Append(i, ByteArrayValue([]byte(s))))
++		require.NoError(t, b.Append(i, BinaryValue([]byte(s))))
+ 	}
+ 
+ 	col, err := b.Flush()
+ 	require.NoError(t, err)
+-	require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, col.Info.Type)
+-	require.NotNil(t, col.Info.Statistics)
++	require.Equal(t, ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"}, col.Desc.Type)
++	require.NotNil(t, col.Desc.Statistics)
+ 	// we use sparse hyperloglog reprs until a certain cardinality is reached,
+ 	// so this should not be approximate at low counts.
+-	require.Equal(t, uint64(3), col.Info.Statistics.CardinalityCount)
++	require.Equal(t, uint64(3), col.Desc.Statistics.CardinalityCount)
+ }
+ 
+ func getMinMax(t *testing.T, stats *datasetmd.Statistics) (minVal, maxVal Value) {
+diff --git a/pkg/dataobj/internal/dataset/page_reader_test.go b/pkg/dataobj/internal/dataset/page_reader_test.go
+index d7ab494396323..3abd36b230b1f 100644
+--- a/pkg/dataobj/internal/dataset/page_reader_test.go
++++ b/pkg/dataobj/internal/dataset/page_reader_test.go
+@@ -27,19 +27,19 @@ var pageReaderTestStrings = []string{
+ func Test_pageReader(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1024,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+ 
+ 	page := buildPage(t, opts, pageReaderTestStrings)
+-	require.Equal(t, len(pageReaderTestStrings), page.Info.RowCount)
+-	require.Equal(t, len(pageReaderTestStrings)-2, page.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, len(pageReaderTestStrings), page.Desc.RowCount)
++	require.Equal(t, len(pageReaderTestStrings)-2, page.Desc.ValuesCount) // -2 for the empty strings
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
+ 
+-	pr := newPageReader(page, opts.Value, opts.Compression)
++	pr := newPageReader(page, opts.Type.Physical, opts.Compression)
+ 	actualValues, err := readPage(pr, 4)
+ 	require.NoError(t, err)
+ 
+@@ -50,19 +50,19 @@ func Test_pageReader(t *testing.T) {
+ func Test_pageReader_SeekToStart(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1024,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+ 
+ 	page := buildPage(t, opts, pageReaderTestStrings)
+-	require.Equal(t, len(pageReaderTestStrings), page.Info.RowCount)
+-	require.Equal(t, len(pageReaderTestStrings)-2, page.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, len(pageReaderTestStrings), page.Desc.RowCount)
++	require.Equal(t, len(pageReaderTestStrings)-2, page.Desc.ValuesCount) // -2 for the empty strings
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
+ 
+-	pr := newPageReader(page, opts.Value, opts.Compression)
++	pr := newPageReader(page, opts.Type.Physical, opts.Compression)
+ 	_, err := readPage(pr, 4)
+ 	require.NoError(t, err)
+ 
+@@ -80,24 +80,24 @@ func Test_pageReader_SeekToStart(t *testing.T) {
+ func Test_pageReader_Reset(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1024,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+ 
+ 	page := buildPage(t, opts, pageReaderTestStrings)
+-	require.Equal(t, len(pageReaderTestStrings), page.Info.RowCount)
+-	require.Equal(t, len(pageReaderTestStrings)-2, page.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, len(pageReaderTestStrings), page.Desc.RowCount)
++	require.Equal(t, len(pageReaderTestStrings)-2, page.Desc.ValuesCount) // -2 for the empty strings
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
+ 
+-	pr := newPageReader(page, opts.Value, opts.Compression)
++	pr := newPageReader(page, opts.Type.Physical, opts.Compression)
+ 	_, err := readPage(pr, 4)
+ 	require.NoError(t, err)
+ 
+ 	// Reset and read all values again.
+-	pr.Reset(page, opts.Value, opts.Compression)
++	pr.Reset(page, opts.Type.Physical, opts.Compression)
+ 
+ 	actualValues, err := readPage(pr, 4)
+ 	require.NoError(t, err)
+@@ -109,19 +109,19 @@ func Test_pageReader_Reset(t *testing.T) {
+ func Test_pageReader_SkipRows(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1024,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+ 
+ 	page := buildPage(t, opts, pageReaderTestStrings)
+-	require.Equal(t, len(pageReaderTestStrings), page.Info.RowCount)
+-	require.Equal(t, len(pageReaderTestStrings)-2, page.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, len(pageReaderTestStrings), page.Desc.RowCount)
++	require.Equal(t, len(pageReaderTestStrings)-2, page.Desc.ValuesCount) // -2 for the empty strings
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
+ 
+-	pr := newPageReader(page, opts.Value, opts.Compression)
++	pr := newPageReader(page, opts.Type.Physical, opts.Compression)
+ 
+ 	_, err := pr.Seek(4, io.SeekStart)
+ 	require.NoError(t, err)
+@@ -140,7 +140,7 @@ func buildPage(t *testing.T, opts BuilderOptions, in []string) *MemPage {
+ 	require.NoError(t, err)
+ 
+ 	for _, s := range in {
+-		require.True(t, b.Append(ByteArrayValue([]byte(s))))
++		require.True(t, b.Append(BinaryValue([]byte(s))))
+ 	}
+ 
+ 	page, err := b.Flush()
+@@ -186,8 +186,8 @@ func convertToStrings(t *testing.T, values []Value) []string {
+ 		if v.IsNil() {
+ 			out = append(out, "")
+ 		} else {
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, v.Type())
+-			out = append(out, string(v.ByteArray()))
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, v.Type())
++			out = append(out, string(v.Binary()))
+ 		}
+ 	}
+ 
+diff --git a/pkg/dataobj/internal/dataset/page_test.go b/pkg/dataobj/internal/dataset/page_test.go
+index 5e2a7c790b15d..92588d08a12ca 100644
+--- a/pkg/dataobj/internal/dataset/page_test.go
++++ b/pkg/dataobj/internal/dataset/page_test.go
+@@ -86,7 +86,7 @@ func benchmarkPageDecodeParallel(b *testing.B, workers int) {
+ 
+ 		wg.Wait()
+ 
+-		totalRead += page.Info.UncompressedSize
++		totalRead += page.Desc.UncompressedSize
+ 	}
+ 
+ 	b.ReportMetric(float64(totalRead)/1_000_000/b.Elapsed().Seconds(), "MBps/op")
+@@ -109,7 +109,7 @@ func logsTestPage(t testing.TB) *MemPage {
+ 
+ 	opts := BuilderOptions{
+ 		PageSizeHint: sb.Len() * 2,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_ZSTD,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+@@ -117,7 +117,7 @@ func logsTestPage(t testing.TB) *MemPage {
+ 	require.NoError(t, err)
+ 
+ 	for line := range strings.Lines(sb.String()) {
+-		require.True(t, builder.Append(ByteArrayValue([]byte(line))))
++		require.True(t, builder.Append(BinaryValue([]byte(line))))
+ 	}
+ 
+ 	page, err := builder.Flush()
+@@ -141,7 +141,7 @@ func Test_pageBuilder_WriteRead(t *testing.T) {
+ 
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1024,
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "data"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 	}
+@@ -149,20 +149,20 @@ func Test_pageBuilder_WriteRead(t *testing.T) {
+ 	require.NoError(t, err)
+ 
+ 	for _, s := range in {
+-		require.True(t, b.Append(ByteArrayValue([]byte(s))))
++		require.True(t, b.Append(BinaryValue([]byte(s))))
+ 	}
+ 
+ 	page, err := b.Flush()
+ 	require.NoError(t, err)
+-	require.Equal(t, len(in), page.Info.RowCount)
+-	require.Equal(t, len(in)-2, page.Info.ValuesCount) // -2 for the empty strings
++	require.Equal(t, len(in), page.Desc.RowCount)
++	require.Equal(t, len(in)-2, page.Desc.ValuesCount) // -2 for the empty strings
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
+ 
+ 	var actual []string
+ 
+-	r := newPageReader(page, opts.Value, opts.Compression)
++	r := newPageReader(page, opts.Type.Physical, opts.Compression)
+ 	for {
+ 		var values [1]Value
+ 		n, err := r.Read(context.Background(), values[:])
+@@ -178,8 +178,8 @@ func Test_pageBuilder_WriteRead(t *testing.T) {
+ 		if val.IsNil() || val.IsZero() {
+ 			actual = append(actual, "")
+ 		} else {
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, val.Type())
+-			actual = append(actual, string(val.ByteArray()))
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, val.Type())
++			actual = append(actual, string(val.Binary()))
+ 		}
+ 	}
+ 	require.Equal(t, in, actual)
+@@ -188,7 +188,7 @@ func Test_pageBuilder_WriteRead(t *testing.T) {
+ func Test_pageBuilder_Fill(t *testing.T) {
+ 	opts := BuilderOptions{
+ 		PageSizeHint: 1_500_000,
+-		Value:        datasetmd.VALUE_TYPE_INT64,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "timestamp"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_NONE,
+ 		Encoding:     datasetmd.ENCODING_TYPE_DELTA,
+ 	}
+@@ -202,9 +202,9 @@ func Test_pageBuilder_Fill(t *testing.T) {
+ 
+ 	page, err := buf.Flush()
+ 	require.NoError(t, err)
+-	require.Equal(t, page.Info.UncompressedSize, page.Info.CompressedSize)
++	require.Equal(t, page.Desc.UncompressedSize, page.Desc.CompressedSize)
+ 
+-	t.Log("Uncompressed size: ", page.Info.UncompressedSize)
+-	t.Log("Compressed size: ", page.Info.CompressedSize)
+-	t.Log("Row count: ", page.Info.RowCount)
++	t.Log("Uncompressed size: ", page.Desc.UncompressedSize)
++	t.Log("Compressed size: ", page.Desc.CompressedSize)
++	t.Log("Row count: ", page.Desc.RowCount)
+ }
+diff --git a/pkg/dataobj/internal/dataset/reader_basic_test.go b/pkg/dataobj/internal/dataset/reader_basic_test.go
+index 96fd3e4bde155..0afaae0c27546 100644
+--- a/pkg/dataobj/internal/dataset/reader_basic_test.go
++++ b/pkg/dataobj/internal/dataset/reader_basic_test.go
+@@ -112,7 +112,7 @@ func Test_basicReader_ReadColumns(t *testing.T) {
+ 			// Verify that read columns match the test data
+ 			testPerson := basicReaderTestData[row.Index]
+ 			if testPerson.middleName != "" {
+-				require.Equal(t, testPerson.middleName, string(row.Values[1].ByteArray()), "middle_name mismatch")
++				require.Equal(t, testPerson.middleName, string(row.Values[1].Binary()), "middle_name mismatch")
+ 			} else {
+ 				require.True(t, row.Values[1].IsNil(), "middle_name should be nil")
+ 			}
+@@ -160,7 +160,7 @@ func Test_basicReader_Fill(t *testing.T) {
+ 
+ 		// Verify the firstName value
+ 		expectedPerson := basicReaderTestData[row.Index]
+-		require.Equal(t, expectedPerson.firstName, string(row.Values[0].ByteArray()),
++		require.Equal(t, expectedPerson.firstName, string(row.Values[0].Binary()),
+ 			"firstName mismatch at index %d", row.Index)
+ 	}
+ }
+@@ -254,9 +254,9 @@ func buildTestDataset(t *testing.T) (Dataset, []Column) {
+ 
+ 	// Add data to each column
+ 	for i, p := range basicReaderTestData {
+-		require.NoError(t, firstNameBuilder.Append(i, ByteArrayValue([]byte(p.firstName))))
+-		require.NoError(t, middleNameBuilder.Append(i, ByteArrayValue([]byte(p.middleName))))
+-		require.NoError(t, lastNameBuilder.Append(i, ByteArrayValue([]byte(p.lastName))))
++		require.NoError(t, firstNameBuilder.Append(i, BinaryValue([]byte(p.firstName))))
++		require.NoError(t, middleNameBuilder.Append(i, BinaryValue([]byte(p.middleName))))
++		require.NoError(t, lastNameBuilder.Append(i, BinaryValue([]byte(p.lastName))))
+ 		require.NoError(t, birthYearBuilder.Append(i, Int64Value(p.birthYear)))
+ 	}
+ 
+@@ -283,7 +283,7 @@ func buildStringColumn(t *testing.T, name string) *ColumnBuilder {
+ 
+ 	builder, err := NewColumnBuilder(name, BuilderOptions{
+ 		PageSizeHint: 16, // Small page size to force multiple pages
+-		Value:        datasetmd.VALUE_TYPE_BYTE_ARRAY,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "string"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_PLAIN,
+ 
+@@ -298,7 +298,7 @@ func buildInt64Column(t *testing.T, name string) *ColumnBuilder {
+ 
+ 	builder, err := NewColumnBuilder(name, BuilderOptions{
+ 		PageSizeHint: 16, // Small page size to force multiple pages
+-		Value:        datasetmd.VALUE_TYPE_INT64,
++		Type:         ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "number"},
+ 		Compression:  datasetmd.COMPRESSION_TYPE_SNAPPY,
+ 		Encoding:     datasetmd.ENCODING_TYPE_DELTA,
+ 
+@@ -343,11 +343,11 @@ func convertToTestPersons(rows []Row) []testPerson {
+ 	for _, row := range rows {
+ 		var p testPerson
+ 
+-		p.firstName = string(row.Values[0].ByteArray())
++		p.firstName = string(row.Values[0].Binary())
+ 		if !row.Values[1].IsNil() {
+-			p.middleName = string(row.Values[1].ByteArray())
++			p.middleName = string(row.Values[1].Binary())
+ 		}
+-		p.lastName = string(row.Values[2].ByteArray())
++		p.lastName = string(row.Values[2].Binary())
+ 		p.birthYear = row.Values[3].Int64()
+ 
+ 		out = append(out, p)
+diff --git a/pkg/dataobj/internal/dataset/reader_test.go b/pkg/dataobj/internal/dataset/reader_test.go
+index 277cbc3acdb7c..3d545e8cf48cc 100644
+--- a/pkg/dataobj/internal/dataset/reader_test.go
++++ b/pkg/dataobj/internal/dataset/reader_test.go
+@@ -74,7 +74,7 @@ func Test_Reader_ReadWithPageFiltering(t *testing.T) {
+ 		Predicates: []Predicate{
+ 			EqualPredicate{
+ 				Column: columns[0], // first_name column
+-				Value:  ByteArrayValue([]byte("Henry")),
++				Value:  BinaryValue([]byte("Henry")),
+ 			},
+ 		},
+ 	})
+@@ -352,14 +352,14 @@ func buildMemDatasetWithStats(t *testing.T) (Dataset, []Column) {
+ 
+ 	dset := FromMemory([]*MemColumn{
+ 		{
+-			Info: ColumnInfo{
+-				Name:      "stream",
+-				Type:      datasetmd.VALUE_TYPE_INT64,
++			Desc: ColumnDesc{
++				Tag:       "stream",
++				Type:      ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "number"},
+ 				RowsCount: 1000, // 0 - 999
+ 			},
+ 			Pages: []*MemPage{
+ 				{
+-					Info: PageInfo{
++					Desc: PageDesc{
+ 						RowCount: 300, // 0 - 299
+ 						Stats: &datasetmd.Statistics{
+ 							MinValue: encodeInt64Value(t, 1),
+@@ -368,7 +368,7 @@ func buildMemDatasetWithStats(t *testing.T) (Dataset, []Column) {
+ 					},
+ 				},
+ 				{
+-					Info: PageInfo{
++					Desc: PageDesc{
+ 						RowCount: 700, // 300 - 999
+ 						Stats: &datasetmd.Statistics{
+ 							MinValue: encodeInt64Value(t, 2),
+@@ -379,14 +379,14 @@ func buildMemDatasetWithStats(t *testing.T) (Dataset, []Column) {
+ 			},
+ 		},
+ 		{
+-			Info: ColumnInfo{
+-				Name:      "timestamp",
+-				Type:      datasetmd.VALUE_TYPE_INT64,
++			Desc: ColumnDesc{
++				Tag:       "timestamp",
++				Type:      ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "number"},
+ 				RowsCount: 1000, // 0 - 999
+ 			},
+ 			Pages: []*MemPage{
+ 				{
+-					Info: PageInfo{
++					Desc: PageDesc{
+ 						RowCount: 250, // 0 - 249
+ 						Stats: &datasetmd.Statistics{
+ 							MinValue: encodeInt64Value(t, 0),
+@@ -395,7 +395,7 @@ func buildMemDatasetWithStats(t *testing.T) (Dataset, []Column) {
+ 					},
+ 				},
+ 				{
+-					Info: PageInfo{
++					Desc: PageDesc{
+ 						RowCount: 500, // 249 - 749
+ 						Stats: &datasetmd.Statistics{
+ 							MinValue: encodeInt64Value(t, 200),
+@@ -404,7 +404,7 @@ func buildMemDatasetWithStats(t *testing.T) (Dataset, []Column) {
+ 					},
+ 				},
+ 				{
+-					Info: PageInfo{
++					Desc: PageDesc{
+ 						RowCount: 250, // 750 - 999
+ 						Stats: &datasetmd.Statistics{
+ 							MinValue: encodeInt64Value(t, 800),
+@@ -437,22 +437,22 @@ func BenchmarkReader(b *testing.B) {
+ 		PageSizeHint: 2 * 1024 * 1024, // 2MB
+ 		Columns: []generatorColumnConfig{
+ 			{
+-				Name:              "stream",
+-				ValueType:         datasetmd.VALUE_TYPE_INT64,
++				Tag:               "stream",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "number"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_DELTA,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				CardinalityTarget: 1000,
+ 			},
+ 			{
+-				Name:              "timestamp",
+-				ValueType:         datasetmd.VALUE_TYPE_INT64,
++				Tag:               "timestamp",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "number"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_DELTA,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				CardinalityTarget: 100_000,
+ 			},
+ 			{
+-				Name:              "log",
+-				ValueType:         datasetmd.VALUE_TYPE_BYTE_ARRAY,
++				Tag:               "log",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "string"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_PLAIN,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				AvgSize:           1024,
+@@ -519,15 +519,15 @@ func BenchmarkPredicateExecution(b *testing.B) {
+ 		PageSizeHint: 100 * 1024 * 1024,
+ 		Columns: []generatorColumnConfig{
+ 			{
+-				Name:              "more_selective",
+-				ValueType:         datasetmd.VALUE_TYPE_INT64,
++				Tag:               "more_selective",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "int64"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_DELTA,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				CardinalityTarget: 500_000,
+ 			},
+ 			{
+-				Name:              "less_selective",
+-				ValueType:         datasetmd.VALUE_TYPE_INT64,
++				Tag:               "less_selective",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "int64"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_DELTA,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				CardinalityTarget: 100,
+@@ -646,8 +646,8 @@ func BenchmarkPredicateExecution(b *testing.B) {
+ }
+ 
+ type generatorColumnConfig struct {
+-	Name        string
+-	ValueType   datasetmd.ValueType
++	Tag         string
++	Type        ColumnType
+ 	Encoding    datasetmd.EncodingType
+ 	Compression datasetmd.CompressionType
+ 
+@@ -657,13 +657,13 @@ type generatorColumnConfig struct {
+ }
+ 
+ func columnValues(rng *rand.Rand, cfg generatorColumnConfig) iter.Seq[Value] {
+-	switch cfg.ValueType {
+-	case datasetmd.VALUE_TYPE_INT64, datasetmd.VALUE_TYPE_UINT64:
++	switch cfg.Type.Physical {
++	case datasetmd.PHYSICAL_TYPE_INT64, datasetmd.PHYSICAL_TYPE_UINT64:
+ 		return numberValues(rng, cfg)
+-	case datasetmd.VALUE_TYPE_BYTE_ARRAY:
++	case datasetmd.PHYSICAL_TYPE_BINARY:
+ 		return stringValues(rng, cfg)
+ 	default:
+-		panic(fmt.Sprintf("unsupported type for generation: %v", cfg.ValueType))
++		panic(fmt.Sprintf("unsupported type for generation: %v", cfg.Type.Physical))
+ 	}
+ }
+ 
+@@ -681,7 +681,7 @@ func stringValues(rng *rand.Rand, cfg generatorColumnConfig) iter.Seq[Value] {
+ 		for j := len(num); j < size; j++ {
+ 			str[j] = 'x'
+ 		}
+-		uniqueValues[i] = ByteArrayValue(str)
++		uniqueValues[i] = BinaryValue(str)
+ 	}
+ 
+ 	return func(yield func(Value) bool) {
+@@ -697,12 +697,12 @@ func numberValues(rng *rand.Rand, cfg generatorColumnConfig) iter.Seq[Value] {
+ 	return func(yield func(Value) bool) {
+ 		for {
+ 			v := rng.Int63n(cfg.CardinalityTarget)
+-			switch cfg.ValueType {
+-			case datasetmd.VALUE_TYPE_INT64:
++			switch cfg.Type.Physical {
++			case datasetmd.PHYSICAL_TYPE_INT64:
+ 				if !yield(Int64Value(v)) {
+ 					return
+ 				}
+-			case datasetmd.VALUE_TYPE_UINT64:
++			case datasetmd.PHYSICAL_TYPE_UINT64:
+ 				if !yield(Uint64Value(uint64(v))) {
+ 					return
+ 				}
+@@ -729,7 +729,7 @@ func (g *DatasetGenerator) Build(t testing.TB, seed int64) (Dataset, []Column) {
+ 
+ 		opts := BuilderOptions{
+ 			PageSizeHint: g.PageSizeHint,
+-			Value:        colCfg.ValueType,
++			Type:         colCfg.Type,
+ 			Encoding:     colCfg.Encoding,
+ 			Compression:  colCfg.Compression,
+ 			Statistics: StatisticsOptions{
+@@ -737,12 +737,12 @@ func (g *DatasetGenerator) Build(t testing.TB, seed int64) (Dataset, []Column) {
+ 			},
+ 		}
+ 
+-		if colCfg.ValueType == datasetmd.VALUE_TYPE_INT64 || colCfg.ValueType == datasetmd.VALUE_TYPE_UINT64 {
++		if colCfg.Type.Physical == datasetmd.PHYSICAL_TYPE_INT64 || colCfg.Type.Physical == datasetmd.PHYSICAL_TYPE_UINT64 {
+ 			opts.Statistics.StoreRangeStats = true
+ 		}
+ 
+ 		// Create a builder for this column
+-		builder, err := NewColumnBuilder(colCfg.Name, opts)
++		builder, err := NewColumnBuilder(colCfg.Tag, opts)
+ 		require.NoError(t, err)
+ 
+ 		// Add values to the builder
+@@ -776,16 +776,16 @@ func Test_DatasetGenerator(t *testing.T) {
+ 		PageSizeHint: 2 * 1024 * 1024, // 2MB
+ 		Columns: []generatorColumnConfig{
+ 			{
+-				Name:              "timestamp",
+-				ValueType:         datasetmd.VALUE_TYPE_INT64,
++				Tag:               "timestamp",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_INT64, Logical: "timestamp"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_DELTA,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				CardinalityTarget: 100_000,
+ 				SparsityRate:      0.0,
+ 			},
+ 			{
+-				Name:              "label",
+-				ValueType:         datasetmd.VALUE_TYPE_BYTE_ARRAY,
++				Tag:               "label",
++				Type:              ColumnType{Physical: datasetmd.PHYSICAL_TYPE_BINARY, Logical: "label"},
+ 				Encoding:          datasetmd.ENCODING_TYPE_PLAIN,
+ 				Compression:       datasetmd.COMPRESSION_TYPE_NONE,
+ 				AvgSize:           32,
+@@ -797,27 +797,27 @@ func Test_DatasetGenerator(t *testing.T) {
+ 
+ 	_, cols := g.Build(t, rand.Int63())
+ 	require.Equal(t, 2, len(cols))
+-	require.Equal(t, g.RowCount, cols[0].ColumnInfo().RowsCount)
++	require.Equal(t, g.RowCount, cols[0].ColumnDesc().RowsCount)
+ 	// TODO: Row count is < expected. Must be a result of null values at the end.
+ 	// Remove this comment once the issue is fixed.
+ 	// require.Equal(t, g.RowCount, cols[1].ColumnInfo().RowsCount)
+ 
+-	require.NotNil(t, cols[0].ColumnInfo().Statistics.CardinalityCount)
+-	require.NotNil(t, cols[1].ColumnInfo().Statistics.CardinalityCount)
++	require.NotNil(t, cols[0].ColumnDesc().Statistics.CardinalityCount)
++	require.NotNil(t, cols[1].ColumnDesc().Statistics.CardinalityCount)
+ 
+-	t.Logf("timestamp column cardinality: %d", cols[0].ColumnInfo().Statistics.CardinalityCount)
+-	t.Logf("label column cardinality: %d", cols[1].ColumnInfo().Statistics.CardinalityCount)
++	t.Logf("timestamp column cardinality: %d", cols[0].ColumnDesc().Statistics.CardinalityCount)
++	t.Logf("label column cardinality: %d", cols[1].ColumnDesc().Statistics.CardinalityCount)
+ 
+-	require.NotNil(t, cols[0].ColumnInfo().Statistics.MinValue)
+-	require.NotNil(t, cols[0].ColumnInfo().Statistics.MaxValue)
++	require.NotNil(t, cols[0].ColumnDesc().Statistics.MinValue)
++	require.NotNil(t, cols[0].ColumnDesc().Statistics.MaxValue)
+ 
+ 	var minValue, maxValue Value
+-	require.NoError(t, minValue.UnmarshalBinary(cols[0].ColumnInfo().Statistics.MinValue))
+-	require.NoError(t, maxValue.UnmarshalBinary(cols[0].ColumnInfo().Statistics.MaxValue))
++	require.NoError(t, minValue.UnmarshalBinary(cols[0].ColumnDesc().Statistics.MinValue))
++	require.NoError(t, maxValue.UnmarshalBinary(cols[0].ColumnDesc().Statistics.MaxValue))
+ 
+ 	t.Logf("timestamp column min: %d", minValue.Int64())
+ 	t.Logf("timestamp column max: %d", maxValue.Int64())
+ 
+-	t.Logf("timestamp column size: %s", humanize.Bytes(uint64(cols[0].ColumnInfo().UncompressedSize)))
+-	t.Logf("label column size: %s", humanize.Bytes(uint64(cols[1].ColumnInfo().UncompressedSize)))
++	t.Logf("timestamp column size: %s", humanize.Bytes(uint64(cols[0].ColumnDesc().UncompressedSize)))
++	t.Logf("label column size: %s", humanize.Bytes(uint64(cols[1].ColumnDesc().UncompressedSize)))
+ }
+diff --git a/pkg/dataobj/internal/dataset/value_encoding_plain_test.go b/pkg/dataobj/internal/dataset/value_encoding_plain_test.go
+index bad3a9bb8c336..fefc50a9fd5ef 100644
+--- a/pkg/dataobj/internal/dataset/value_encoding_plain_test.go
++++ b/pkg/dataobj/internal/dataset/value_encoding_plain_test.go
+@@ -31,7 +31,7 @@ func Test_plainBytesEncoder(t *testing.T) {
+ 	)
+ 
+ 	for _, v := range testStrings {
+-		require.NoError(t, enc.Encode(ByteArrayValue([]byte(v))))
++		require.NoError(t, enc.Encode(BinaryValue([]byte(v))))
+ 	}
+ 
+ 	var out []string
+@@ -44,7 +44,7 @@ func Test_plainBytesEncoder(t *testing.T) {
+ 			t.Fatal(err)
+ 		}
+ 		for _, v := range decBuf[:n] {
+-			out = append(out, string(v.ByteArray()))
++			out = append(out, string(v.Binary()))
+ 		}
+ 	}
+ 
+@@ -61,7 +61,7 @@ func Test_plainBytesEncoder_partialRead(t *testing.T) {
+ 	)
+ 
+ 	for _, v := range testStrings {
+-		require.NoError(t, enc.Encode(ByteArrayValue([]byte(v))))
++		require.NoError(t, enc.Encode(BinaryValue([]byte(v))))
+ 	}
+ 
+ 	var out []string
+@@ -74,7 +74,7 @@ func Test_plainBytesEncoder_partialRead(t *testing.T) {
+ 			t.Fatal(err)
+ 		}
+ 		for _, v := range decBuf[:n] {
+-			out = append(out, string(v.ByteArray()))
++			out = append(out, string(v.Binary()))
+ 		}
+ 	}
+ 
+@@ -91,11 +91,11 @@ func Test_plainBytesEncoder_reusingValues(t *testing.T) {
+ 	)
+ 
+ 	for _, v := range testStrings {
+-		require.NoError(t, enc.Encode(ByteArrayValue([]byte(v))))
++		require.NoError(t, enc.Encode(BinaryValue([]byte(v))))
+ 	}
+ 
+ 	for i := range decBuf {
+-		decBuf[i] = ByteArrayValue(make([]byte, 64))
++		decBuf[i] = BinaryValue(make([]byte, 64))
+ 	}
+ 
+ 	var out []string
+@@ -108,7 +108,7 @@ func Test_plainBytesEncoder_reusingValues(t *testing.T) {
+ 			t.Fatal(err)
+ 		}
+ 		for _, v := range decBuf[:n] {
+-			out = append(out, string(v.ByteArray()))
++			out = append(out, string(v.Binary()))
+ 		}
+ 	}
+ 
+@@ -120,7 +120,7 @@ func Benchmark_plainBytesEncoder_Append(b *testing.B) {
+ 
+ 	for i := 0; i < b.N; i++ {
+ 		for _, v := range testStrings {
+-			_ = enc.Encode(ByteArrayValue([]byte(v)))
++			_ = enc.Encode(BinaryValue([]byte(v)))
+ 		}
+ 	}
+ }
+@@ -135,7 +135,7 @@ func Benchmark_plainBytesDecoder_Decode(b *testing.B) {
+ 	)
+ 
+ 	for _, v := range testStrings {
+-		require.NoError(b, enc.Encode(ByteArrayValue([]byte(v))))
++		require.NoError(b, enc.Encode(BinaryValue([]byte(v))))
+ 	}
+ 
+ 	var err error
+diff --git a/pkg/dataobj/internal/dataset/value_test.go b/pkg/dataobj/internal/dataset/value_test.go
+index 4b9c6ad0ad150..d9318b2829746 100644
+--- a/pkg/dataobj/internal/dataset/value_test.go
++++ b/pkg/dataobj/internal/dataset/value_test.go
+@@ -17,7 +17,7 @@ func BenchmarkValue_Type(b *testing.B) {
+ 		{"Null", dataset.Value{}},
+ 		{"Int64Value", dataset.Int64Value(-1234)},
+ 		{"Uint64Value", dataset.Uint64Value(1234)},
+-		{"ByteArrayValue", dataset.ByteArrayValue([]byte("hello, world!"))},
++		{"ByteArrayValue", dataset.BinaryValue([]byte("hello, world!"))},
+ 	}
+ 
+ 	for _, tc := range tt {
+@@ -50,7 +50,7 @@ func BenchmarkValue_Create(b *testing.B) {
+ 
+ 	b.Run("ByteArrayValue", func(b *testing.B) {
+ 		for b.Loop() {
+-			_ = dataset.ByteArrayValue([]byte("hello, world!"))
++			_ = dataset.BinaryValue([]byte("hello, world!"))
+ 		}
+ 	})
+ }
+@@ -70,9 +70,9 @@ func BenchmarkValue_Uint64(b *testing.B) {
+ }
+ 
+ func BenchmarkValue_ByteArray(b *testing.B) {
+-	v := dataset.ByteArrayValue([]byte("hello, world!"))
++	v := dataset.BinaryValue([]byte("hello, world!"))
+ 	for b.Loop() {
+-		v.ByteArray()
++		v.Binary()
+ 	}
+ }
+ 
+@@ -88,9 +88,9 @@ func BenchmarkCompareValues(b *testing.B) {
+ 		{"uint64 < uint64", dataset.Uint64Value(1234), dataset.Uint64Value(5678)},
+ 		{"uint64 == uint64", dataset.Uint64Value(1234), dataset.Uint64Value(1234)},
+ 		{"uint64 > uint64", dataset.Uint64Value(5678), dataset.Uint64Value(1234)},
+-		{"bytearray < bytearray", dataset.ByteArrayValue([]byte("abc")), dataset.ByteArrayValue([]byte("def"))},
+-		{"bytearray == bytearray", dataset.ByteArrayValue([]byte("abc")), dataset.ByteArrayValue([]byte("abc"))},
+-		{"bytearray > bytearray", dataset.ByteArrayValue([]byte("def")), dataset.ByteArrayValue([]byte("abc"))},
++		{"bytearray < bytearray", dataset.BinaryValue([]byte("abc")), dataset.BinaryValue([]byte("def"))},
++		{"bytearray == bytearray", dataset.BinaryValue([]byte("abc")), dataset.BinaryValue([]byte("abc"))},
++		{"bytearray > bytearray", dataset.BinaryValue([]byte("def")), dataset.BinaryValue([]byte("abc"))},
+ 	}
+ 
+ 	for _, tc := range tt {
+@@ -117,55 +117,55 @@ func TestValue_MarshalBinary(t *testing.T) {
+ 
+ 	t.Run("Int64Value", func(t *testing.T) {
+ 		expect := dataset.Int64Value(-1234)
+-		require.Equal(t, datasetmd.VALUE_TYPE_INT64, expect.Type())
++		require.Equal(t, datasetmd.PHYSICAL_TYPE_INT64, expect.Type())
+ 
+ 		b, err := expect.MarshalBinary()
+ 		require.NoError(t, err)
+ 
+ 		var actual dataset.Value
+ 		require.NoError(t, actual.UnmarshalBinary(b))
+-		require.Equal(t, datasetmd.VALUE_TYPE_INT64, actual.Type())
++		require.Equal(t, datasetmd.PHYSICAL_TYPE_INT64, actual.Type())
+ 		require.Equal(t, expect.Int64(), actual.Int64())
+ 	})
+ 
+ 	t.Run("Uint64Value", func(t *testing.T) {
+ 		expect := dataset.Uint64Value(1234)
+-		require.Equal(t, datasetmd.VALUE_TYPE_UINT64, expect.Type())
++		require.Equal(t, datasetmd.PHYSICAL_TYPE_UINT64, expect.Type())
+ 
+ 		b, err := expect.MarshalBinary()
+ 		require.NoError(t, err)
+ 
+ 		var actual dataset.Value
+ 		require.NoError(t, actual.UnmarshalBinary(b))
+-		require.Equal(t, datasetmd.VALUE_TYPE_UINT64, actual.Type())
++		require.Equal(t, datasetmd.PHYSICAL_TYPE_UINT64, actual.Type())
+ 		require.Equal(t, expect.Uint64(), actual.Uint64())
+ 	})
+ 
+ 	t.Run("ByteArrayValue", func(t *testing.T) {
+ 		t.Run("Empty", func(t *testing.T) {
+-			expect := dataset.ByteArrayValue([]byte{})
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, expect.Type())
++			expect := dataset.BinaryValue([]byte{})
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, expect.Type())
+ 
+ 			b, err := expect.MarshalBinary()
+ 			require.NoError(t, err)
+ 
+ 			var actual dataset.Value
+ 			require.NoError(t, actual.UnmarshalBinary(b))
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, actual.Type())
+-			require.Equal(t, expect.ByteArray(), actual.ByteArray())
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, actual.Type())
++			require.Equal(t, expect.Binary(), actual.Binary())
+ 		})
+ 
+ 		t.Run("Non-empty", func(t *testing.T) {
+-			expect := dataset.ByteArrayValue([]byte("hello, world!"))
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, expect.Type())
++			expect := dataset.BinaryValue([]byte("hello, world!"))
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, expect.Type())
+ 
+ 			b, err := expect.MarshalBinary()
+ 			require.NoError(t, err)
+ 
+ 			var actual dataset.Value
+ 			require.NoError(t, actual.UnmarshalBinary(b))
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, actual.Type())
+-			require.Equal(t, expect.ByteArray(), actual.ByteArray())
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, actual.Type())
++			require.Equal(t, expect.Binary(), actual.Binary())
+ 		})
+ 	})
+ }
+diff --git a/pkg/dataobj/internal/util/windowing/windowing_test.go b/pkg/dataobj/internal/util/windowing/windowing_test.go
+index 41f7e56afa388..5987496424c55 100644
+--- a/pkg/dataobj/internal/util/windowing/windowing_test.go
++++ b/pkg/dataobj/internal/util/windowing/windowing_test.go
+@@ -130,9 +130,9 @@ func Test_windowPages(t *testing.T) {
+ 	}
+ }
+ 
+-type fakePageDesc struct{ Info *datasetmd.PageInfo }
++type fakePageDesc struct{ Info *datasetmd.PageDesc }
+ 
+-func (f *fakePageDesc) GetInfo() *datasetmd.PageInfo { return f.Info }
++func (f *fakePageDesc) GetInfo() *datasetmd.PageDesc { return f.Info }
+ 
+ func (f *fakePageDesc) GoString() string {
+ 	return fmt.Sprintf("(start: %d, size: %d)", f.Info.DataOffset, f.Info.DataSize)
+@@ -140,7 +140,7 @@ func (f *fakePageDesc) GoString() string {
+ 
+ func newFakePage(offset, size uint64) *fakePageDesc {
+ 	return &fakePageDesc{
+-		Info: &datasetmd.PageInfo{
++		Info: &datasetmd.PageDesc{
+ 			DataOffset: offset,
+ 			DataSize:   size,
+ 		},
+diff --git a/pkg/dataobj/sections/indexpointers/iter_test.go b/pkg/dataobj/sections/indexpointers/iter_test.go
+index 9abeac7aa195a..5784e2b1b3abd 100644
+--- a/pkg/dataobj/sections/indexpointers/iter_test.go
++++ b/pkg/dataobj/sections/indexpointers/iter_test.go
+@@ -7,28 +7,26 @@ import (
+ 	"github.com/stretchr/testify/require"
+ 
+ 	"github.com/grafana/loki/v3/pkg/dataobj/internal/dataset"
+-	"github.com/grafana/loki/v3/pkg/dataobj/internal/metadata/datasetmd"
+-	"github.com/grafana/loki/v3/pkg/dataobj/internal/metadata/indexpointersmd"
+ )
+ 
+ func TestDecodeRow(t *testing.T) {
+ 	tests := []struct {
+ 		name     string
+-		columns  []*indexpointersmd.ColumnDesc
++		columns  []*Column
+ 		row      dataset.Row
+ 		expected IndexPointer
+ 		wantErr  bool
+ 	}{
+ 		{
+ 			name: "all fields present",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("test-path")),
++					dataset.BinaryValue([]byte("test-path")),
+ 					dataset.Int64Value(1234567890000000000),
+ 					dataset.Int64Value(1234567890000000000),
+ 				},
+@@ -41,14 +39,14 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "missing path value",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("")),
++					dataset.BinaryValue([]byte("")),
+ 					dataset.Int64Value(1234567890000000000),
+ 					dataset.Int64Value(1234567890000000000),
+ 				},
+@@ -57,14 +55,14 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "missing min_timestamp value",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("test-path")),
++					dataset.BinaryValue([]byte("test-path")),
+ 					dataset.Int64Value(0),
+ 					dataset.Int64Value(1234567890000000000),
+ 				},
+@@ -73,14 +71,14 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "missing max_timestamp value",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("test-path")),
++					dataset.BinaryValue([]byte("test-path")),
+ 					dataset.Int64Value(1234567890000000000),
+ 					dataset.Int64Value(0),
+ 				},
+@@ -89,10 +87,10 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "invalid path type",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+@@ -105,15 +103,15 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "invalid min_timestamp type",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("test-path")),
+-					dataset.ByteArrayValue([]byte("invalid")),
++					dataset.BinaryValue([]byte("test-path")),
++					dataset.BinaryValue([]byte("invalid")),
+ 					dataset.Int64Value(1234567890000000000),
+ 				},
+ 			},
+@@ -121,16 +119,16 @@ func TestDecodeRow(t *testing.T) {
+ 		},
+ 		{
+ 			name: "invalid max_timestamp type",
+-			columns: []*indexpointersmd.ColumnDesc{
+-				{Type: indexpointersmd.COLUMN_TYPE_PATH, Info: &datasetmd.ColumnInfo{Name: "path"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MIN_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "min_timestamp"}},
+-				{Type: indexpointersmd.COLUMN_TYPE_MAX_TIMESTAMP, Info: &datasetmd.ColumnInfo{Name: "max_timestamp"}},
++			columns: []*Column{
++				{Name: "path", Type: ColumnTypePath},
++				{Name: "min_timestamp", Type: ColumnTypeMinTimestamp},
++				{Name: "max_timestamp", Type: ColumnTypeMaxTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("test-path")),
++					dataset.BinaryValue([]byte("test-path")),
+ 					dataset.Int64Value(1234567890000000000),
+-					dataset.ByteArrayValue([]byte("invalid")),
++					dataset.BinaryValue([]byte("invalid")),
+ 				},
+ 			},
+ 			wantErr: true,
+diff --git a/pkg/dataobj/sections/indexpointers/row_predicate_test.go b/pkg/dataobj/sections/indexpointers/row_predicate_test.go
+index c5b880a71f43e..3eb8294c9a46a 100644
+--- a/pkg/dataobj/sections/indexpointers/row_predicate_test.go
++++ b/pkg/dataobj/sections/indexpointers/row_predicate_test.go
+@@ -14,15 +14,15 @@ type fakeColumn struct{ dataset.Column }
+ var (
+ 	fakeMinTimestampColumn = &fakeColumn{
+ 		Column: &dataset.MemColumn{
+-			Info: dataset.ColumnInfo{
+-				Name: "min_timestamp",
++			Desc: dataset.ColumnDesc{
++				Tag: "min_timestamp",
+ 			},
+ 		},
+ 	}
+ 	fakeMaxTimestampColumn = &fakeColumn{
+ 		Column: &dataset.MemColumn{
+-			Info: dataset.ColumnInfo{
+-				Name: "max_timestamp",
++			Desc: dataset.ColumnDesc{
++				Tag: "max_timestamp",
+ 			},
+ 		},
+ 	}
+diff --git a/pkg/dataobj/sections/internal/columnar/columnar_test.go b/pkg/dataobj/sections/internal/columnar/columnar_test.go
+new file mode 100644
+index 0000000000000..31f7ea2739431
+--- /dev/null
++++ b/pkg/dataobj/sections/internal/columnar/columnar_test.go
+@@ -0,0 +1,157 @@
++package columnar_test
++
++import (
++	"errors"
++	"io"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++
++	"github.com/grafana/loki/v3/pkg/dataobj"
++	"github.com/grafana/loki/v3/pkg/dataobj/internal/dataset"
++	"github.com/grafana/loki/v3/pkg/dataobj/internal/metadata/datasetmd"
++	"github.com/grafana/loki/v3/pkg/dataobj/sections/internal/columnar"
++)
++
++var testColumnOptions = dataset.BuilderOptions{
++	PageSizeHint: 1024,
++	Type: dataset.ColumnType{
++		Physical: datasetmd.PHYSICAL_TYPE_BINARY,
++		Logical:  "my-data",
++	},
++	Encoding:    datasetmd.ENCODING_TYPE_PLAIN,
++	Compression: datasetmd.COMPRESSION_TYPE_NONE,
++}
++
++// Test runs a basic end-to-end test for columnar encoding. More involved tests
++// are currently delegated to section packages.
++func Test(t *testing.T) {
++	values := []dataset.Value{
++		dataset.BinaryValue([]byte("Hello, world!")),
++		dataset.BinaryValue([]byte("Goodbye, world!")),
++	}
++	column := buildColumn(t, "test-column", testColumnOptions, values)
++
++	obj := buildObject(t, []*dataset.MemColumn{column})
++
++	expectRows := []dataset.Row{
++		{Index: 0, Values: []dataset.Value{values[0]}},
++		{Index: 1, Values: []dataset.Value{values[1]}},
++	}
++	require.Equal(t, expectRows, readDataset(t, obj))
++}
++
++func buildColumn(t *testing.T, tag string, opts dataset.BuilderOptions, values []dataset.Value) *dataset.MemColumn {
++	t.Helper()
++
++	columnBuilder, err := dataset.NewColumnBuilder(tag, opts)
++	require.NoError(t, err)
++
++	for i, value := range values {
++		require.NoError(t, columnBuilder.Append(i, value))
++	}
++
++	column, err := columnBuilder.Flush()
++	require.NoError(t, err)
++	return column
++}
++
++func buildObject(t *testing.T, columns []*dataset.MemColumn) *dataobj.Object {
++	t.Helper()
++
++	testSectionType := dataobj.SectionType{
++		Namespace: "my-namespace",
++		Kind:      "my-kind",
++		Version:   columnar.FormatVersion,
++	}
++
++	objBuilder := dataobj.NewBuilder(nil)
++	sectionBuilder := newColumnarBuilder(t, testSectionType, columns)
++
++	err := objBuilder.Append(sectionBuilder)
++	require.NoError(t, err)
++
++	obj, closer, err := objBuilder.Flush()
++	require.NoError(t, err)
++	t.Cleanup(func() { _ = closer.Close() })
++
++	require.Len(t, obj.Sections(), 1, "expected exactly one section")
++	require.Equal(t, testSectionType, obj.Sections()[0].Type)
++	return obj
++}
++
++func readDataset(t *testing.T, obj *dataobj.Object) []dataset.Row {
++	t.Helper()
++
++	rawSection := obj.Sections()[0]
++
++	dec, err := columnar.NewDecoder(rawSection.Reader, rawSection.Type.Version)
++	require.NoError(t, err)
++
++	sec, err := columnar.Open(t.Context(), rawSection.Tenant, dec)
++	require.NoError(t, err)
++	require.Len(t, sec.Columns(), 1, "expected exactly one column")
++
++	// Convert our section into a dataset and read all rows.
++	dset, err := columnar.MakeDataset(sec, sec.Columns())
++	require.NoError(t, err)
++
++	reader := dataset.NewReader(dataset.ReaderOptions{
++		Dataset: dset,
++		Columns: dset.Columns(),
++	})
++
++	var rows []dataset.Row
++	for {
++		buf := make([]dataset.Row, 128)
++		n, err := reader.Read(t.Context(), buf)
++		rows = append(rows, buf[:n]...)
++
++		if err != nil && errors.Is(err, io.EOF) {
++			break
++		} else if err != nil {
++			require.NoError(t, err)
++		}
++	}
++	return rows
++}
++
++// columnarBuilder is a [dataset.SectionBuilder] which builder a columnar
++// section from a set of static in-memory columns.
++type columnarBuilder struct {
++	sectionType dataobj.SectionType
++	columns     []*dataset.MemColumn
++	t           *testing.T
++}
++
++func newColumnarBuilder(t *testing.T, secType dataobj.SectionType, columns []*dataset.MemColumn) *columnarBuilder {
++	t.Helper()
++
++	return &columnarBuilder{
++		sectionType: secType,
++		columns:     columns,
++		t:           t,
++	}
++}
++
++func (b *columnarBuilder) Type() dataobj.SectionType { return b.sectionType }
++
++func (b *columnarBuilder) Flush(w dataobj.SectionWriter) (int64, error) {
++	var enc columnar.Encoder
++
++	for _, column := range b.columns {
++		columnEnc, err := enc.OpenColumn(column.ColumnDesc())
++		require.NoError(b.t, err)
++
++		for _, page := range column.Pages {
++			require.NoError(b.t, columnEnc.AppendPage(page))
++		}
++		require.NoError(b.t, columnEnc.Commit())
++	}
++
++	return enc.Flush(w)
++}
++
++func (b *columnarBuilder) Reset() {
++	// No-op
++}
+diff --git a/pkg/dataobj/sections/logs/iter_test.go b/pkg/dataobj/sections/logs/iter_test.go
+index 268a7c66fcc56..bb73f19489aa2 100644
+--- a/pkg/dataobj/sections/logs/iter_test.go
++++ b/pkg/dataobj/sections/logs/iter_test.go
+@@ -8,34 +8,32 @@ import (
+ 	"github.com/stretchr/testify/require"
+ 
+ 	"github.com/grafana/loki/v3/pkg/dataobj/internal/dataset"
+-	"github.com/grafana/loki/v3/pkg/dataobj/internal/metadata/datasetmd"
+-	"github.com/grafana/loki/v3/pkg/dataobj/internal/metadata/logsmd"
+ )
+ 
+ func TestDecode(t *testing.T) {
+ 	tests := []struct {
+ 		name     string
+-		columns  []*logsmd.ColumnDesc
++		columns  []*Column
+ 		row      dataset.Row
+ 		expected Record
+ 		wantErr  bool
+ 	}{
+ 		{
+ 			name: "all fields present",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_STREAM_ID},
+-				{Type: logsmd.COLUMN_TYPE_TIMESTAMP},
+-				{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "app"}},
+-				{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "env"}},
+-				{Type: logsmd.COLUMN_TYPE_MESSAGE},
++			columns: []*Column{
++				{Type: ColumnTypeStreamID},
++				{Type: ColumnTypeTimestamp},
++				{Type: ColumnTypeMetadata, Name: "app"},
++				{Type: ColumnTypeMetadata, Name: "env"},
++				{Type: ColumnTypeMessage},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+ 					dataset.Int64Value(123),
+ 					dataset.Int64Value(1234567890000000000),
+-					dataset.ByteArrayValue([]byte("test-app")),
+-					dataset.ByteArrayValue([]byte("prod")),
+-					dataset.ByteArrayValue([]byte("test message")),
++					dataset.BinaryValue([]byte("test-app")),
++					dataset.BinaryValue([]byte("prod")),
++					dataset.BinaryValue([]byte("test message")),
+ 				},
+ 			},
+ 			expected: Record{
+@@ -47,18 +45,18 @@ func TestDecode(t *testing.T) {
+ 		},
+ 		{
+ 			name: "nil values are skipped",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_STREAM_ID},
+-				{Type: logsmd.COLUMN_TYPE_TIMESTAMP},
+-				{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "app"}},
+-				{Type: logsmd.COLUMN_TYPE_MESSAGE},
++			columns: []*Column{
++				{Type: ColumnTypeStreamID},
++				{Type: ColumnTypeTimestamp},
++				{Type: ColumnTypeMetadata, Name: "app"},
++				{Type: ColumnTypeMessage},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+ 					dataset.Int64Value(123),
+ 					dataset.Int64Value(1234567890000000000),
+ 					{},
+-					dataset.ByteArrayValue([]byte("test message")),
++					dataset.BinaryValue([]byte("test message")),
+ 				},
+ 			},
+ 			expected: Record{
+@@ -70,32 +68,32 @@ func TestDecode(t *testing.T) {
+ 		},
+ 		{
+ 			name: "invalid stream_id type",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_STREAM_ID},
++			columns: []*Column{
++				{Type: ColumnTypeStreamID},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("invalid")),
++					dataset.BinaryValue([]byte("invalid")),
+ 				},
+ 			},
+ 			wantErr: true,
+ 		},
+ 		{
+ 			name: "invalid timestamp type",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_TIMESTAMP},
++			columns: []*Column{
++				{Type: ColumnTypeTimestamp},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+-					dataset.ByteArrayValue([]byte("invalid")),
++					dataset.BinaryValue([]byte("invalid")),
+ 				},
+ 			},
+ 			wantErr: true,
+ 		},
+ 		{
+ 			name: "invalid metadata type",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "app"}},
++			columns: []*Column{
++				{Type: ColumnTypeMetadata, Name: "app"},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+@@ -106,8 +104,8 @@ func TestDecode(t *testing.T) {
+ 		},
+ 		{
+ 			name: "invalid message type",
+-			columns: []*logsmd.ColumnDesc{
+-				{Type: logsmd.COLUMN_TYPE_MESSAGE},
++			columns: []*Column{
++				{Type: ColumnTypeMessage},
+ 			},
+ 			row: dataset.Row{
+ 				Values: []dataset.Value{
+@@ -131,16 +129,3 @@ func TestDecode(t *testing.T) {
+ 		})
+ 	}
+ }
+-
+-func TestMetadataColumns(t *testing.T) {
+-	columns := []*logsmd.ColumnDesc{
+-		{Type: logsmd.COLUMN_TYPE_STREAM_ID},
+-		{Type: logsmd.COLUMN_TYPE_TIMESTAMP},
+-		{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "app"}},
+-		{Type: logsmd.COLUMN_TYPE_METADATA, Info: &datasetmd.ColumnInfo{Name: "env"}},
+-		{Type: logsmd.COLUMN_TYPE_MESSAGE},
+-	}
+-
+-	count := metadataColumns(columns)
+-	require.Equal(t, 2, count)
+-}
+diff --git a/pkg/dataobj/sections/logs/row_predicate_order_test.go b/pkg/dataobj/sections/logs/row_predicate_order_test.go
+index c42d77a977bce..3817afba1e1aa 100644
+--- a/pkg/dataobj/sections/logs/row_predicate_order_test.go
++++ b/pkg/dataobj/sections/logs/row_predicate_order_test.go
+@@ -390,8 +390,8 @@ type testColumn struct {
+ 
+ func (c *testColumn) ToMemColumn(t *testing.T) *dataset.MemColumn {
+ 	return &dataset.MemColumn{
+-		Info: dataset.ColumnInfo{
+-			Name:             c.name,
++		Desc: dataset.ColumnDesc{
++			Tag:              c.name,
+ 			RowsCount:        c.rowCount,
+ 			ValuesCount:      c.valueCount,
+ 			UncompressedSize: c.size,
+diff --git a/pkg/dataobj/sections/logs/table_test.go b/pkg/dataobj/sections/logs/table_test.go
+index ee2a0107fe1d4..d6381e4c90c76 100644
+--- a/pkg/dataobj/sections/logs/table_test.go
++++ b/pkg/dataobj/sections/logs/table_test.go
+@@ -32,7 +32,7 @@ func Test_table_metadataCleanup(t *testing.T) {
+ 	table, err = buf.Flush()
+ 	require.NoError(t, err)
+ 	require.Equal(t, 1, len(table.Metadatas))
+-	require.Equal(t, "bar", table.Metadatas[0].Info.Name)
++	require.Equal(t, "bar", table.Metadatas[0].Desc.Tag)
+ }
+ 
+ func initBuffer(buf *tableBuffer) {
+@@ -88,9 +88,9 @@ func Test_mergeTables(t *testing.T) {
+ 
+ 		for _, row := range rows[:n] {
+ 			require.Len(t, row.Values, 3)
+-			require.Equal(t, datasetmd.VALUE_TYPE_BYTE_ARRAY, row.Values[2].Type())
++			require.Equal(t, datasetmd.PHYSICAL_TYPE_BINARY, row.Values[2].Type())
+ 
+-			actual = append(actual, string(row.Values[2].ByteArray()))
++			actual = append(actual, string(row.Values[2].Binary()))
+ 		}
+ 	}
+ 
+diff --git a/pkg/dataobj/sections/pointers/row_predicate_test.go b/pkg/dataobj/sections/pointers/row_predicate_test.go
+index 8e87089b1a92b..6ff9d801abb76 100644
+--- a/pkg/dataobj/sections/pointers/row_predicate_test.go
++++ b/pkg/dataobj/sections/pointers/row_predicate_test.go
+@@ -14,15 +14,15 @@ type fakeColumn struct{ dataset.Column }
+ var (
+ 	fakePodColumn = &fakeColumn{
+ 		Column: &dataset.MemColumn{
+-			Info: dataset.ColumnInfo{
+-				Name: "values_bloom_filter",
++			Desc: dataset.ColumnDesc{
++				Tag: "values_bloom_filter",
+ 			},
+ 		},
+ 	}
+ 	fakeNameColumn = &fakeColumn{
+ 		Column: &dataset.MemColumn{
+-			Info: dataset.ColumnInfo{
+-				Name: "column_name",
++			Desc: dataset.ColumnDesc{
++				Tag: "column_name",
+ 			},
+ 		},
+ 	}
+@@ -82,9 +82,9 @@ func evaluateBloomExistencePredicate(p dataset.Predicate, s SectionPointer) bool
+ 	case dataset.AndPredicate:
+ 		return evaluateBloomExistencePredicate(p.Left, s) && evaluateBloomExistencePredicate(p.Right, s)
+ 	case dataset.EqualPredicate:
+-		return s.ColumnName == unsafeString(p.Value.ByteArray())
++		return s.ColumnName == unsafeString(p.Value.Binary())
+ 	case dataset.FuncPredicate:
+-		return p.Keep(p.Column, dataset.ByteArrayValue(s.ValuesBloomFilter))
++		return p.Keep(p.Column, dataset.BinaryValue(s.ValuesBloomFilter))
+ 
+ 	default:
+ 		panic("unexpected predicate")

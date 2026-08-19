@@ -1,0 +1,90 @@
+diff --git a/test/Defaults.unittest.js b/test/Defaults.unittest.js
+index 9fa3efda9bf..0eee1d1e6ea 100644
+--- a/test/Defaults.unittest.js
++++ b/test/Defaults.unittest.js
+@@ -99,7 +99,6 @@ describe("snapshots", () => {
+ 		    "css": undefined,
+ 		    "deferImport": false,
+ 		    "futureDefaults": false,
+-		    "layers": false,
+ 		    "lazyCompilation": undefined,
+ 		    "outputModule": false,
+ 		    "syncWebAssembly": false,
+diff --git a/test/__snapshots__/Cli.basictest.js.snap b/test/__snapshots__/Cli.basictest.js.snap
+index 8d0fc591dee..b6f226c220d 100644
+--- a/test/__snapshots__/Cli.basictest.js.snap
++++ b/test/__snapshots__/Cli.basictest.js.snap
+@@ -675,19 +675,6 @@ Object {
+     "multiple": false,
+     "simpleType": "boolean",
+   },
+-  "experiments-layers": Object {
+-    "configs": Array [
+-      Object {
+-        "description": "Enable module layers.",
+-        "multiple": false,
+-        "path": "experiments.layers",
+-        "type": "boolean",
+-      },
+-    ],
+-    "description": "Enable module layers.",
+-    "multiple": false,
+-    "simpleType": "boolean",
+-  },
+   "experiments-lazy-compilation": Object {
+     "configs": Array [
+       Object {
+diff --git a/test/configCases/layer/context-and-css/webpack.config.js b/test/configCases/layer/context-and-css/webpack.config.js
+index 58565788398..e2477ca4b59 100644
+--- a/test/configCases/layer/context-and-css/webpack.config.js
++++ b/test/configCases/layer/context-and-css/webpack.config.js
+@@ -8,7 +8,6 @@ module.exports = {
+ 		dark: { import: "./dark.js", layer: "dark" }
+ 	},
+ 	experiments: {
+-		layers: true,
+ 		css: true
+ 	},
+ 	optimization: {
+diff --git a/test/configCases/layer/context/webpack.config.js b/test/configCases/layer/context/webpack.config.js
+index ef301edd96d..fd16444cc76 100644
+--- a/test/configCases/layer/context/webpack.config.js
++++ b/test/configCases/layer/context/webpack.config.js
+@@ -8,9 +8,6 @@ module.exports = {
+ 		light: { import: "./light.js", layer: "light" },
+ 		dark: { import: "./dark.js", layer: "dark" }
+ 	},
+-	experiments: {
+-		layers: true
+-	},
+ 	output: {
+ 		filename: "[name].js"
+ 	},
+diff --git a/test/configCases/layer/rules/webpack.config.js b/test/configCases/layer/rules/webpack.config.js
+index 46fd920a154..b35a637a8a3 100644
+--- a/test/configCases/layer/rules/webpack.config.js
++++ b/test/configCases/layer/rules/webpack.config.js
+@@ -51,9 +51,6 @@ module.exports = {
+ 			}
+ 		]
+ 	},
+-	experiments: {
+-		layers: true
+-	},
+ 	externals: [
+ 		{
+ 			external1: "var 42",
+diff --git a/test/configCases/source-map/resource-path/webpack.config.js b/test/configCases/source-map/resource-path/webpack.config.js
+index b63a89569c5..80618c787a0 100644
+--- a/test/configCases/source-map/resource-path/webpack.config.js
++++ b/test/configCases/source-map/resource-path/webpack.config.js
+@@ -6,9 +6,6 @@ module.exports = {
+ 		__dirname: false,
+ 		__filename: false
+ 	},
+-	experiments: {
+-		layers: true
+-	},
+ 	devtool: "source-map",
+ 	entry: {
+ 		main: {

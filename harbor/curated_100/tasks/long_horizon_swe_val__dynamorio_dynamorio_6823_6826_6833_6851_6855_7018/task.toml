@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "long_horizon_swe_val__dynamorio_dynamorio_6823_6826_6833_6851_6855_7018"
+description = "# dynamorio_dynamorio_6823_6826_6833_6851_6855_7018"
+keywords = ["c", "feature_integration", "long_horizon_swe_val"]
+
+[metadata]
+source = "long_horizon_swe_val"
+repo = "dynamorio/dynamorio"
+base_commit = "05907d3a2958ace5f91b2bfcbaae8d59a2afbec4"
+created_at = ""
+language = "c"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "2"
+efferent_coupling = "22"
+change_entropy = "1.550428286919495"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

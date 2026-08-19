@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "denoland__deno-28450"
+description = "# denoland__deno-28450"
+keywords = ["rust", "feature_integration", "swe_compass"]
+
+[metadata]
+source = "swe_compass"
+repo = "denoland/deno"
+base_commit = "64f810d45c12f72818f87308cb3f82be16a88928"
+created_at = ""
+language = "rust"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "256K"
+composite_score = "11"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "76"
+change_entropy = "2.0871189334897275"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

@@ -1,0 +1,2335 @@
+diff --git a/CONTRIBUTING.md b/CONTRIBUTING.md
+index 0e70ad5f97a4..eb0518af6e32 100644
+--- a/CONTRIBUTING.md
++++ b/CONTRIBUTING.md
+@@ -321,7 +321,10 @@ List of types:
+ 
+ List of directories in the monorepo:
+ 
++- adapter-better-sqlite3
++- adapter-d1
+ - adapter-libsql
++- adapter-mmssql
+ - adapter-neon
+ - adapter-pg
+ - adapter-planetscale
+diff --git a/packages/adapter-mssql/README.md b/packages/adapter-mssql/README.md
+new file mode 100644
+index 000000000000..426582c3851a
+--- /dev/null
++++ b/packages/adapter-mssql/README.md
+@@ -0,0 +1,64 @@
++# @prisma/adapter-mssql
++
++This package contains the driver adapter for Prisma ORM that enables usage of the [`mssql`](https://www.npmjs.com/package/mssql) database driver for Microsoft SQL Server.
++
++The `mssql` driver is one of the most popular drivers in the JavaScript ecosystem for Microsoft SQL Server databases. It can be used with any SQL Server database that's accessed via TCP, including Azure SQL Database.
++
++## Usage
++
++This section explains how you can use it with Prisma ORM and the `@prisma/adapter-mssql` driver adapter. Be sure that the `DATABASE_URL` environment variable is set to your SQL Server connection string (e.g. in a `.env` file).
++
++### 1. Enable the `driverAdapters` Preview feature flag
++
++Since driver adapters are currently in [Preview](/orm/more/releases#preview), you need to enable its feature flag on the `datasource` block in your Prisma schema:
++
++```prisma
++// schema.prisma
++generator client {
++  provider        = "prisma-client-js"
++  previewFeatures = ["driverAdapters"]
++}
++
++datasource db {
++  provider = "sqlserver"
++  url      = env("DATABASE_URL")
++}
++```
++
++Once you have added the feature flag to your schema, re-generate Prisma Client:
++
++```
++npx prisma generate
++```
++
++### 2. Install the dependencies
++
++Next, install the Prisma ORM's driver adapter:
++
++```
++npm install @prisma/adapter-mssql
++```
++
++### 3. Instantiate Prisma Client using the driver adapter
++
++Finally, when you instantiate Prisma Client, you need to pass an instance of Prisma ORM's driver adapter to the `PrismaClient` constructor:
++
++```ts
++import { PrismaMssql } from '@prisma/adapter-mssql'
++import { PrismaClient } from '@prisma/client'
++
++const config = {
++  server: 'localhost',
++  port: 1433,
++  database: 'mydb',
++  user: 'sa',
++  password: 'mypassword',
++  options: {
++    encrypt: true, // Use this if you're on Windows Azure
++    trustServerCertificate: true, // Use this if you're using self-signed certificates
++  },
++}
++
++const adapter = new PrismaMssql(config)
++const prisma = new PrismaClient({ adapter })
++```
+diff --git a/packages/adapter-mssql/helpers/build.ts b/packages/adapter-mssql/helpers/build.ts
+new file mode 100644
+index 000000000000..fffcc16a7e38
+--- /dev/null
++++ b/packages/adapter-mssql/helpers/build.ts
+@@ -0,0 +1,4 @@
++import { build } from '../../../helpers/compile/build'
++import { adapterConfig } from '../../../helpers/compile/configs'
++
++void build(adapterConfig)
+diff --git a/packages/adapter-mssql/jest.config.js b/packages/adapter-mssql/jest.config.js
+new file mode 100644
+index 000000000000..43b2d1f43299
+--- /dev/null
++++ b/packages/adapter-mssql/jest.config.js
+@@ -0,0 +1,3 @@
++module.exports = {
++  preset: '../../helpers/test/presets/default.js',
++}
+diff --git a/packages/adapter-mssql/package.json b/packages/adapter-mssql/package.json
+new file mode 100644
+index 000000000000..ecf171394dfe
+--- /dev/null
++++ b/packages/adapter-mssql/package.json
+@@ -0,0 +1,50 @@
++{
++  "name": "@prisma/adapter-mssql",
++  "version": "0.0.0",
++  "description": "Prisma's driver adapter for \"mssql\"",
++  "main": "dist/index.js",
++  "module": "dist/index.mjs",
++  "types": "dist/index.d.ts",
++  "exports": {
++    ".": {
++      "require": {
++        "types": "./dist/index.d.ts",
++        "default": "./dist/index.js"
++      },
++      "import": {
++        "types": "./dist/index.d.mts",
++        "default": "./dist/index.mjs"
++      }
++    }
++  },
++  "repository": {
++    "type": "git",
++    "url": "https://github.com/prisma/prisma.git",
++    "directory": "packages/adapter-mssql"
++  },
++  "scripts": {
++    "dev": "DEV=true tsx helpers/build.ts",
++    "build": "tsx helpers/build.ts",
++    "test": "jest"
++  },
++  "files": [
++    "dist",
++    "README.md"
++  ],
++  "keywords": [],
++  "author": "Jacek Malec <jacek@prisma.io>",
++  "license": "Apache-2.0",
++  "sideEffects": false,
++  "dependencies": {
++    "@prisma/driver-adapter-utils": "workspace:*",
++    "mssql": "^11.0.1",
++    "async-mutex": "0.5.0"
++  },
++  "devDependencies": {
++    "@types/mssql": "9.1.7",
++    "@swc/core": "1.11.5",
++    "@swc/jest": "0.2.37",
++    "jest": "29.7.0",
++    "jest-junit": "16.0.0"
++  }
++}
+diff --git a/packages/adapter-mssql/src/conversion.ts b/packages/adapter-mssql/src/conversion.ts
+new file mode 100644
+index 000000000000..0cbfaea6f477
+--- /dev/null
++++ b/packages/adapter-mssql/src/conversion.ts
+@@ -0,0 +1,111 @@
++import { ColumnType, ColumnTypeEnum, DriverAdapterError, IsolationLevel } from '@prisma/driver-adapter-utils'
++import * as sql from 'mssql'
++
++export function mapColumnType(col: sql.IColumn): ColumnType {
++  switch (col.type) {
++    case sql.VarChar:
++    case sql.Char:
++    case sql.NVarChar:
++    case sql.NChar:
++    case sql.Text:
++    case sql.NText:
++    case sql.Xml:
++      return ColumnTypeEnum.Text
++
++    case sql.Bit:
++      return ColumnTypeEnum.Boolean
++
++    case sql.TinyInt:
++    case sql.SmallInt:
++    case sql.Int:
++      return ColumnTypeEnum.Int32
++
++    case sql.BigInt:
++      return ColumnTypeEnum.Int64
++
++    case sql.DateTime2:
++    case sql.SmallDateTime:
++    case sql.DateTime:
++    case sql.DateTimeOffset:
++      return ColumnTypeEnum.DateTime
++
++    case sql.Real:
++      return ColumnTypeEnum.Float
++
++    case sql.Float:
++    case sql.Money:
++    case sql.SmallMoney:
++      return ColumnTypeEnum.Double
++
++    case sql.UniqueIdentifier:
++      return ColumnTypeEnum.Uuid
++
++    case sql.Decimal:
++    case sql.Numeric:
++      return ColumnTypeEnum.Numeric
++
++    case sql.Date:
++      return ColumnTypeEnum.Date
++
++    case sql.Time:
++      return ColumnTypeEnum.Time
++
++    case sql.VarBinary:
++    case sql.Binary:
++    case sql.Image:
++      return ColumnTypeEnum.Bytes
++
++    default:
++      throw new DriverAdapterError({
++        kind: 'UnsupportedNativeDataType',
++        type: `${col.type['constructor'].name}`,
++      })
++  }
++}
++
++export function mapIsolationLevel(level: IsolationLevel): sql.IIsolationLevel {
++  switch (level) {
++    case 'READ COMMITTED':
++      return sql.ISOLATION_LEVEL.READ_COMMITTED
++    case 'READ UNCOMMITTED':
++      return sql.ISOLATION_LEVEL.READ_UNCOMMITTED
++    case 'REPEATABLE READ':
++      return sql.ISOLATION_LEVEL.REPEATABLE_READ
++    case 'SERIALIZABLE':
++      return sql.ISOLATION_LEVEL.SERIALIZABLE
++    case 'SNAPSHOT':
++      return sql.ISOLATION_LEVEL.SNAPSHOT
++    default:
++      throw new DriverAdapterError({
++        kind: 'InvalidIsolationLevel',
++        level,
++      })
++  }
++}
++
++export function mapArg(arg: unknown): unknown {
++  if (arg instanceof Uint8Array) {
++    return Buffer.from(arg)
++  }
++  if (typeof arg === 'bigint') {
++    if (arg >= BigInt(Number.MIN_SAFE_INTEGER) && arg <= BigInt(Number.MAX_SAFE_INTEGER)) {
++      return Number(arg)
++    }
++    return arg.toString()
++  }
++  return arg
++}
++
++export function mapRow(row: unknown[]): unknown[] {
++  return row.map((value) => {
++    if (value instanceof Date) {
++      return value.toISOString()
++    }
++
++    if (Buffer.isBuffer(value)) {
++      return Array.from(value)
++    }
++
++    return value
++  })
++}
+diff --git a/packages/adapter-mssql/src/errors.ts b/packages/adapter-mssql/src/errors.ts
+new file mode 100644
+index 000000000000..91cc68bf83d6
+--- /dev/null
++++ b/packages/adapter-mssql/src/errors.ts
+@@ -0,0 +1,118 @@
++import { Error as DriverAdapterErrorObject } from '@prisma/driver-adapter-utils'
++
++export function convertDriverError(error: any): DriverAdapterErrorObject {
++  if (!isDbError(error)) {
++    throw error
++  }
++
++  switch (error.number) {
++    case 3902:
++    case 3903:
++    case 3971:
++      return {
++        kind: 'TransactionAlreadyClosed',
++        cause: error.message,
++      }
++    case 8169:
++      return {
++        kind: 'InconsistentColumnData',
++        cause: error.message,
++      }
++    case 18456: {
++      const user = error.message.split("'").at(1)
++      return {
++        kind: 'AuthenticationFailed',
++        user,
++      }
++    }
++    case 4060: {
++      const db = error.message.split('"').at(1)
++      return {
++        kind: 'DatabaseDoesNotExist',
++        db,
++      }
++    }
++    case 515: {
++      const field = error.message.split(' ').at(7)?.split("'").at(1)
++      return {
++        kind: 'NullConstraintViolation',
++        constraint: field ? { fields: [field] } : undefined,
++      }
++    }
++    case 1801: {
++      const db = error.message.split("'").at(1)
++      return {
++        kind: 'DatabaseAlreadyExists',
++        db,
++      }
++    }
++    case 2627: {
++      const index = error.message.split('. ').at(1)?.split(' ').pop()?.split("'").at(1)
++      return {
++        kind: 'UniqueConstraintViolation',
++        constraint: index ? { index } : undefined,
++      }
++    }
++    case 547: {
++      const index = error.message.split('.').at(0)?.split(' ').pop()?.split('"').at(1)
++      return {
++        kind: 'ForeignKeyConstraintViolation',
++        constraint: index ? { index } : undefined,
++      }
++    }
++    case 1505: {
++      const index = error.message.split("'").at(3)
++      return {
++        kind: 'UniqueConstraintViolation',
++        constraint: index ? { index } : undefined,
++      }
++    }
++    case 2601: {
++      const index = error.message.split(' ').at(11)?.split("'").at(1)
++      return {
++        kind: 'UniqueConstraintViolation',
++        constraint: index ? { index } : undefined,
++      }
++    }
++    case 2628: {
++      const column = error.message.split("'").at(3)
++      return {
++        kind: 'LengthMismatch',
++        column,
++      }
++    }
++    case 208: {
++      const table = error.message.split(' ').at(3)?.split("'").at(1)
++      return {
++        kind: 'TableDoesNotExist',
++        table,
++      }
++    }
++    case 207: {
++      const column = error.message.split(' ').at(3)?.split("'").at(1)
++      return {
++        kind: 'ColumnNotFound',
++        column,
++      }
++    }
++    case 1205:
++      return {
++        kind: 'TransactionWriteConflict',
++      }
++    case 5828:
++      return {
++        kind: 'TooManyConnections',
++        cause: error.message,
++      }
++    default:
++      return {
++        kind: 'mssql',
++        code: Number(error.code),
++        message: error.message,
++      }
++  }
++}
++
++function isDbError(error: any): error is { message: string; code: string; number: number } {
++  return typeof error.message === 'string' && typeof error.code === 'string' && typeof error.number === 'number'
++}
+diff --git a/packages/adapter-mssql/src/index.ts b/packages/adapter-mssql/src/index.ts
+new file mode 100644
+index 000000000000..8e2f46a23bf3
+--- /dev/null
++++ b/packages/adapter-mssql/src/index.ts
+@@ -0,0 +1,1 @@
++export { PrismaMssqlAdapterFactory as PrismaMssql } from './mssql'
+diff --git a/packages/adapter-mssql/src/mssql.ts b/packages/adapter-mssql/src/mssql.ts
+new file mode 100644
+index 000000000000..72256cda3aed
+--- /dev/null
++++ b/packages/adapter-mssql/src/mssql.ts
+@@ -0,0 +1,155 @@
++import {
++  ConnectionInfo,
++  Debug,
++  DriverAdapterError,
++  IsolationLevel,
++  SqlDriverAdapter,
++  SqlDriverAdapterFactory,
++  SqlQuery,
++  SqlQueryable,
++  SqlResultSet,
++  Transaction,
++  TransactionOptions,
++} from '@prisma/driver-adapter-utils'
++import { Mutex } from 'async-mutex'
++import * as sql from 'mssql'
++
++import { name as packageName } from '../package.json'
++import { mapArg, mapColumnType, mapIsolationLevel, mapRow } from './conversion'
++import { convertDriverError } from './errors'
++
++const debug = Debug('prisma:driver-adapter:mssql')
++
++class MssqlQueryable implements SqlQueryable {
++  readonly provider = 'sqlserver'
++  readonly adapterName = packageName
++
++  constructor(private conn: sql.ConnectionPool | sql.Transaction) {}
++
++  async queryRaw(query: SqlQuery): Promise<SqlResultSet> {
++    const tag = '[js::query_raw]'
++    debug(`${tag} %O`, query)
++
++    const { recordset, columns } = await this.performIO(query)
++    return {
++      columnNames: columns?.[0]?.map((col) => col.name) ?? [],
++      columnTypes: columns?.[0]?.map(mapColumnType) ?? [],
++      rows: recordset?.map(mapRow) ?? [],
++    }
++  }
++
++  async executeRaw(query: SqlQuery): Promise<number> {
++    const tag = '[js::execute_raw]'
++    debug(`${tag} %O`, query)
++
++    return (await this.performIO(query)).rowsAffected?.[0] ?? 0
++  }
++
++  protected async performIO(query: SqlQuery): Promise<ArrayModeResult> {
++    try {
++      const req = this.conn.request()
++      req.arrayRowMode = true
++
++      for (let i = 0; i < query.args.length; i++) {
++        req.input(`P${i + 1}`, mapArg(query.args[i]))
++      }
++      const res = (await req.query(query.sql)) as unknown as ArrayModeResult
++      return res
++    } catch (e) {
++      this.onError(e)
++    }
++  }
++
++  protected onError(error: any): never {
++    debug('Error in performIO: %O', error)
++    throw new DriverAdapterError(convertDriverError(error))
++  }
++}
++
++const LOCK_TAG = Symbol()
++
++class MssqlTransaction extends MssqlQueryable implements Transaction {
++  [LOCK_TAG] = new Mutex()
++
++  constructor(private transaction: sql.Transaction, readonly options: TransactionOptions) {
++    super(transaction)
++  }
++
++  async performIO(query: SqlQuery): Promise<ArrayModeResult> {
++    const release = await this[LOCK_TAG].acquire()
++    try {
++      return await super.performIO(query)
++    } catch (e) {
++      this.onError(e)
++    } finally {
++      release()
++    }
++  }
++
++  async commit(): Promise<void> {
++    debug(`[js::commit]`)
++
++    await this.transaction.commit()
++  }
++
++  async rollback(): Promise<void> {
++    debug(`[js::rollback]`)
++
++    await this.transaction.rollback()
++  }
++}
++
++class PrismaMssqlAdapter extends MssqlQueryable implements SqlDriverAdapter {
++  constructor(private pool: sql.ConnectionPool) {
++    super(pool)
++  }
++
++  executeScript(_script: string): Promise<void> {
++    throw new Error('Method not implemented.')
++  }
++
++  async startTransaction(isolationLevel?: IsolationLevel): Promise<Transaction> {
++    const options: TransactionOptions = {
++      usePhantomQuery: true,
++    }
++
++    const tag = '[js::startTransaction]'
++    debug('%s options: %O', tag, options)
++
++    const tx = this.pool.transaction()
++    try {
++      await tx.begin(isolationLevel !== undefined ? mapIsolationLevel(isolationLevel) : undefined)
++      return new MssqlTransaction(tx, options)
++    } catch (e) {
++      this.onError(e)
++    }
++  }
++
++  getConnectionInfo?(): ConnectionInfo {
++    return {
++      supportsRelationJoins: false,
++    }
++  }
++
++  async dispose(): Promise<void> {
++    await this.pool.close()
++  }
++}
++
++export class PrismaMssqlAdapterFactory implements SqlDriverAdapterFactory {
++  readonly provider = 'sqlserver'
++  readonly adapterName = packageName
++
++  constructor(private readonly config: sql.config) {}
++
++  async connect(): Promise<SqlDriverAdapter> {
++    const pool = await sql.connect(this.config)
++    return new PrismaMssqlAdapter(pool)
++  }
++}
++
++type ArrayModeResult = {
++  recordset?: unknown[][]
++  rowsAffected?: number[]
++  columns?: sql.columns[]
++}
+diff --git a/packages/adapter-mssql/tsconfig.build.json b/packages/adapter-mssql/tsconfig.build.json
+new file mode 100644
+index 000000000000..24e99d6f5a07
+--- /dev/null
++++ b/packages/adapter-mssql/tsconfig.build.json
+@@ -0,0 +1,7 @@
++{
++  "extends": "../../tsconfig.build.regular.json",
++  "compilerOptions": {
++    "outDir": "declaration"
++  },
++  "include": ["src"]
++}
+diff --git a/packages/adapter-mssql/tsconfig.json b/packages/adapter-mssql/tsconfig.json
+new file mode 100644
+index 000000000000..4082f16a5d91
+--- /dev/null
++++ b/packages/adapter-mssql/tsconfig.json
+@@ -0,0 +1,3 @@
++{
++  "extends": "../../tsconfig.json"
++}
+diff --git a/packages/bundle-size/create-gzip-files.ts b/packages/bundle-size/create-gzip-files.ts
+index 2c909dd45c60..9d2bb4398908 100644
+--- a/packages/bundle-size/create-gzip-files.ts
++++ b/packages/bundle-size/create-gzip-files.ts
+@@ -4,10 +4,11 @@ void (async () => {
+   const postgresProjects = ['da-workers-neon', 'da-workers-pg']
+   const sqliteProjects = ['da-workers-libsql', 'da-workers-libsql-web', 'da-workers-d1']
+   const mysqlProjects = ['da-workers-planetscale']
++  const mssqlProjects = ['da-workers-mssql']
+ 
+-  const nodeCompatProjects = new Set(['da-workers-pg', 'da-workers-d1', 'da-workers-planetscale'])
++  const nodeCompatProjects = new Set(['da-workers-pg', 'da-workers-d1', 'da-workers-planetscale', 'da-workers-mssql'])
+ 
+-  const projects = [...postgresProjects, ...sqliteProjects, ...mysqlProjects]
++  const projects = [...postgresProjects, ...sqliteProjects, ...mysqlProjects, ...mssqlProjects]
+ 
+   const getSchemaFile = (project: string) => {
+     if (postgresProjects.includes(project)) {
+@@ -16,6 +17,9 @@ void (async () => {
+     if (mysqlProjects.includes(project)) {
+       return `${__dirname}/schema.mysql.prisma`
+     }
++    if (mssqlProjects.includes(project)) {
++      return `${__dirname}/schema.mssql.prisma`
++    }
+     return `${__dirname}/schema.sqlite.prisma`
+   }
+ 
+diff --git a/packages/bundle-size/da-workers-mssql/index.js b/packages/bundle-size/da-workers-mssql/index.js
+new file mode 100644
+index 000000000000..e35881e2c2ec
+--- /dev/null
++++ b/packages/bundle-size/da-workers-mssql/index.js
+@@ -0,0 +1,18 @@
++import { PrismaMssql } from '@prisma/adapter-mssql'
++
++import { PrismaClient } from './client/wasm'
++
++export default {
++  async fetch(request, env) {
++    const adapter = new PrismaMssql({
++      server: env.DATABASE_URL,
++    })
++    const prisma = new PrismaClient({ adapter })
++
++    const users = await prisma.user.findMany()
++    const result = JSON.stringify(users)
++
++    // eslint-disable-next-line no-undef
++    return new Response(result)
++  },
++}
+diff --git a/packages/bundle-size/package.json b/packages/bundle-size/package.json
+index f35dc89c1e22..3e98fed3005f 100644
+--- a/packages/bundle-size/package.json
++++ b/packages/bundle-size/package.json
+@@ -12,6 +12,7 @@
+     "@libsql/client": "0.8.0",
+     "@neondatabase/serverless": "0.10.2",
+     "@planetscale/database": "1.19.0",
++    "@prisma/adapter-mssql": "workspace:*",
+     "@prisma/adapter-neon": "workspace:*",
+     "@prisma/adapter-pg": "workspace:*",
+     "@prisma/adapter-planetscale": "workspace:*",
+diff --git a/packages/bundle-size/schema.mssql.prisma b/packages/bundle-size/schema.mssql.prisma
+new file mode 100644
+index 000000000000..badc3853832f
+--- /dev/null
++++ b/packages/bundle-size/schema.mssql.prisma
+@@ -0,0 +1,1099 @@
++// Taken from https://github.com/prisma/introspection-ci/blob/automated/dev/introspection-analysis/output/postgresql_public/mastodon.log
++
++generator client {
++  provider        = "prisma-client-js"
++  previewFeatures = ["driverAdapters"]
++  output          = "client"
++}
++
++datasource db {
++  provider = "sqlserver"
++  url      = env("DATABASE_URL")
++}
++
++model account_aliases {
++  id         BigInt    @id @default(autoincrement())
++  account_id BigInt?
++  acct       String    @default("")
++  uri        String    @default("")
++  created_at DateTime
++  updated_at DateTime
++  accounts   accounts? @relation(fields: [accountsId], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accountsId BigInt?
++
++  @@index([account_id], map: "index_account_aliases_on_account_id")
++}
++
++model account_conversations {
++  id              BigInt         @id @default(autoincrement())
++  account_id      BigInt?
++  conversation_id BigInt?
++  last_status_id  BigInt?
++  lock_version    Int            @default(0)
++  unread          Boolean        @default(false)
++  accounts        accounts?      @relation(fields: [accountsId], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accountsId      BigInt?
++  conversations   conversations? @relation(fields: [conversationsId], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  conversationsId BigInt?
++
++  @@index([account_id], map: "index_account_conversations_on_account_id")
++  @@index([conversation_id], map: "index_account_conversations_on_conversation_id")
++}
++
++model account_domain_blocks {
++  id         BigInt    @id @default(autoincrement())
++  domain     String?
++  created_at DateTime
++  updated_at DateTime
++  account_id BigInt?
++  accounts   accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, domain], map: "index_account_domain_blocks_on_account_id_and_domain")
++}
++
++model account_identity_proofs {
++  id                BigInt    @id @default(autoincrement())
++  account_id        BigInt?
++  provider          String    @default("")
++  provider_username String    @default("")
++  token             String    @default("")
++  verified          Boolean   @default(false)
++  live              Boolean   @default(false)
++  created_at        DateTime
++  updated_at        DateTime
++  accounts          accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, provider, provider_username], map: "index_account_proofs_on_account_and_provider_and_username")
++  @@index([account_id], map: "index_account_identity_proofs_on_account_id")
++}
++
++model account_migrations {
++  id                                                      BigInt    @id @default(autoincrement())
++  account_id                                              BigInt?
++  acct                                                    String    @default("")
++  followers_count                                         BigInt    @default(0)
++  target_account_id                                       BigInt?
++  created_at                                              DateTime
++  updated_at                                              DateTime
++  accounts_account_migrations_account_idToaccounts        accounts? @relation("account_migrations_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_account_migrations_target_account_idToaccounts accounts? @relation("account_migrations_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_account_migrations_on_account_id")
++  @@index([target_account_id], map: "index_account_migrations_on_target_account_id")
++}
++
++model account_moderation_notes {
++  id                                                            BigInt   @id @default(autoincrement())
++  content                                                       String
++  account_id                                                    BigInt
++  target_account_id                                             BigInt
++  created_at                                                    DateTime
++  updated_at                                                    DateTime
++  accounts_account_moderation_notes_account_idToaccounts        accounts @relation("account_moderation_notes_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_account_moderation_notes_target_account_idToaccounts accounts @relation("account_moderation_notes_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_account_moderation_notes_on_account_id")
++  @@index([target_account_id], map: "index_account_moderation_notes_on_target_account_id")
++}
++
++model account_pins {
++  id                                                BigInt    @id @default(autoincrement())
++  account_id                                        BigInt?
++  target_account_id                                 BigInt?
++  created_at                                        DateTime
++  updated_at                                        DateTime
++  accounts_account_pins_target_account_idToaccounts accounts? @relation("account_pins_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_account_pins_account_idToaccounts        accounts? @relation("account_pins_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, target_account_id], map: "index_account_pins_on_account_id_and_target_account_id")
++  @@index([account_id], map: "index_account_pins_on_account_id")
++  @@index([target_account_id], map: "index_account_pins_on_target_account_id")
++}
++
++model account_stats {
++  id              BigInt    @id @default(autoincrement())
++  account_id      BigInt    @unique(map: "index_account_stats_on_account_id")
++  statuses_count  BigInt    @default(0)
++  following_count BigInt    @default(0)
++  followers_count BigInt    @default(0)
++  created_at      DateTime
++  updated_at      DateTime
++  last_status_at  DateTime?
++  lock_version    Int       @default(0)
++  accounts        accounts  @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++}
++
++model account_tag_stats {
++  id             BigInt   @id @default(autoincrement())
++  tag_id         BigInt   @unique(map: "index_account_tag_stats_on_tag_id")
++  accounts_count BigInt   @default(0)
++  hidden         Boolean  @default(false)
++  created_at     DateTime
++  updated_at     DateTime
++  tags           tags     @relation(fields: [tag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++}
++
++model account_warning_presets {
++  id         BigInt   @id @default(autoincrement())
++  text       String   @default("")
++  created_at DateTime
++  updated_at DateTime
++}
++
++model account_warnings {
++  id                                                    BigInt    @id @default(autoincrement())
++  account_id                                            BigInt?
++  target_account_id                                     BigInt?
++  action                                                Int       @default(0)
++  text                                                  String    @default("")
++  created_at                                            DateTime
++  updated_at                                            DateTime
++  accounts_account_warnings_account_idToaccounts        accounts? @relation("account_warnings_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_account_warnings_target_account_idToaccounts accounts? @relation("account_warnings_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_account_warnings_on_account_id")
++  @@index([target_account_id], map: "index_account_warnings_on_target_account_id")
++}
++
++/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
++model accounts {
++  id                                                                            BigInt                     @id @default(autoincrement())
++  username                                                                      String                     @default("")
++  domain                                                                        String?
++  secret                                                                        String                     @default("")
++  private_key                                                                   String?
++  public_key                                                                    String                     @default("")
++  remote_url                                                                    String                     @default("")
++  salmon_url                                                                    String                     @default("")
++  hub_url                                                                       String                     @default("")
++  created_at                                                                    DateTime
++  updated_at                                                                    DateTime
++  note                                                                          String                     @default("")
++  display_name                                                                  String                     @default("")
++  uri                                                                           String                     @default("")
++  url                                                                           String?
++  avatar_file_name                                                              String?
++  avatar_content_type                                                           String?
++  avatar_file_size                                                              Int?
++  avatar_updated_at                                                             DateTime?
++  header_file_name                                                              String?
++  header_content_type                                                           String?
++  header_file_size                                                              Int?
++  header_updated_at                                                             DateTime?
++  avatar_remote_url                                                             String?
++  subscription_expires_at                                                       DateTime?
++  locked                                                                        Boolean                    @default(false)
++  header_remote_url                                                             String                     @default("")
++  last_webfingered_at                                                           DateTime?
++  inbox_url                                                                     String                     @default("")
++  outbox_url                                                                    String                     @default("")
++  shared_inbox_url                                                              String                     @default("")
++  followers_url                                                                 String                     @default("")
++  protocol                                                                      Int                        @default(0)
++  memorial                                                                      Boolean                    @default(false)
++  moved_to_account_id                                                           BigInt?
++  featured_collection_url                                                       String?
++  actor_type                                                                    String?
++  discoverable                                                                  Boolean?
++  silenced_at                                                                   DateTime?
++  suspended_at                                                                  DateTime?
++  trust_level                                                                   Int?
++  account_aliases                                                               account_aliases[]
++  account_conversations                                                         account_conversations[]
++  account_domain_blocks                                                         account_domain_blocks[]
++  account_identity_proofs                                                       account_identity_proofs[]
++  account_migrations_account_migrations_account_idToaccounts                    account_migrations[]       @relation("account_migrations_account_idToaccounts")
++  account_migrations_account_migrations_target_account_idToaccounts             account_migrations[]       @relation("account_migrations_target_account_idToaccounts")
++  account_moderation_notes_account_moderation_notes_account_idToaccounts        account_moderation_notes[] @relation("account_moderation_notes_account_idToaccounts")
++  account_moderation_notes_account_moderation_notes_target_account_idToaccounts account_moderation_notes[] @relation("account_moderation_notes_target_account_idToaccounts")
++  account_pins_account_pins_target_account_idToaccounts                         account_pins[]             @relation("account_pins_target_account_idToaccounts")
++  account_pins_account_pins_account_idToaccounts                                account_pins[]             @relation("account_pins_account_idToaccounts")
++  account_stats                                                                 account_stats?
++  account_warnings_account_warnings_account_idToaccounts                        account_warnings[]         @relation("account_warnings_account_idToaccounts")
++  account_warnings_account_warnings_target_account_idToaccounts                 account_warnings[]         @relation("account_warnings_target_account_idToaccounts")
++  accounts                                                                      accounts?                  @relation("accountsToaccounts", fields: [moved_to_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  other_accounts                                                                accounts[]                 @relation("accountsToaccounts")
++  admin_action_logs                                                             admin_action_logs[]
++  announcement_mutes                                                            announcement_mutes[]
++  announcement_reactions                                                        announcement_reactions[]
++  blocks_blocks_account_idToaccounts                                            blocks[]                   @relation("blocks_account_idToaccounts")
++  blocks_blocks_target_account_idToaccounts                                     blocks[]                   @relation("blocks_target_account_idToaccounts")
++  bookmarks                                                                     bookmarks[]
++  conversation_mutes                                                            conversation_mutes[]
++  custom_filters                                                                custom_filters[]
++  favourites                                                                    favourites[]
++  featured_tags                                                                 featured_tags[]
++  follow_requests_follow_requests_account_idToaccounts                          follow_requests[]          @relation("follow_requests_account_idToaccounts")
++  follow_requests_follow_requests_target_account_idToaccounts                   follow_requests[]          @relation("follow_requests_target_account_idToaccounts")
++  follows_follows_account_idToaccounts                                          follows[]                  @relation("follows_account_idToaccounts")
++  follows_follows_target_account_idToaccounts                                   follows[]                  @relation("follows_target_account_idToaccounts")
++  imports                                                                       imports[]
++  list_accounts                                                                 list_accounts[]
++  lists                                                                         lists[]
++  media_attachments                                                             media_attachments[]
++  mentions                                                                      mentions[]
++  mutes_mutes_account_idToaccounts                                              mutes[]                    @relation("mutes_account_idToaccounts")
++  mutes_mutes_target_account_idToaccounts                                       mutes[]                    @relation("mutes_target_account_idToaccounts")
++  notifications_notifications_account_idToaccounts                              notifications[]            @relation("notifications_account_idToaccounts")
++  notifications_notifications_from_account_idToaccounts                         notifications[]            @relation("notifications_from_account_idToaccounts")
++  poll_votes                                                                    poll_votes[]
++  polls                                                                         polls[]
++  report_notes                                                                  report_notes[]
++  reports_reports_account_idToaccounts                                          reports[]                  @relation("reports_account_idToaccounts")
++  reports_reports_action_taken_by_account_idToaccounts                          reports[]                  @relation("reports_action_taken_by_account_idToaccounts")
++  reports_reports_target_account_idToaccounts                                   reports[]                  @relation("reports_target_account_idToaccounts")
++  reports_reports_assigned_account_idToaccounts                                 reports[]                  @relation("reports_assigned_account_idToaccounts")
++  scheduled_statuses                                                            scheduled_statuses[]
++  status_pins                                                                   status_pins[]
++  statuses_statuses_account_idToaccounts                                        statuses[]                 @relation("statuses_account_idToaccounts")
++  statuses_statuses_in_reply_to_account_idToaccounts                            statuses[]                 @relation("statuses_in_reply_to_account_idToaccounts")
++  tombstones                                                                    tombstones[]
++  users                                                                         users[]
++
++  @@index([moved_to_account_id], map: "index_accounts_on_moved_to_account_id")
++  @@index([uri], map: "index_accounts_on_uri")
++  @@index([url], map: "index_accounts_on_url")
++}
++
++model accounts_tags {
++  account_id BigInt
++  tag_id     BigInt
++
++  @@unique([tag_id, account_id], map: "index_accounts_tags_on_tag_id_and_account_id")
++  @@index([account_id, tag_id], map: "index_accounts_tags_on_account_id_and_tag_id")
++}
++
++model admin_action_logs {
++  id               BigInt    @id @default(autoincrement())
++  account_id       BigInt?
++  action           String    @default("")
++  target_type      String?
++  target_id        BigInt?
++  recorded_changes String    @default("")
++  created_at       DateTime
++  updated_at       DateTime
++  accounts         accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_admin_action_logs_on_account_id")
++  @@index([target_type, target_id], map: "index_admin_action_logs_on_target_type_and_target_id")
++}
++
++model announcement_mutes {
++  id              BigInt         @id @default(autoincrement())
++  account_id      BigInt?
++  announcement_id BigInt?
++  created_at      DateTime
++  updated_at      DateTime
++  accounts        accounts?      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  announcements   announcements? @relation(fields: [announcement_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, announcement_id], map: "index_announcement_mutes_on_account_id_and_announcement_id")
++  @@index([account_id], map: "index_announcement_mutes_on_account_id")
++  @@index([announcement_id], map: "index_announcement_mutes_on_announcement_id")
++}
++
++model announcement_reactions {
++  id              BigInt         @id @default(autoincrement())
++  account_id      BigInt?
++  announcement_id BigInt?
++  name            String         @default("")
++  custom_emoji_id BigInt?
++  created_at      DateTime
++  updated_at      DateTime
++  accounts        accounts?      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  announcements   announcements? @relation(fields: [announcement_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  custom_emojis   custom_emojis? @relation(fields: [custom_emoji_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, announcement_id, name], map: "index_announcement_reactions_on_account_id_and_announcement_id")
++  @@index([account_id], map: "index_announcement_reactions_on_account_id")
++  @@index([announcement_id], map: "index_announcement_reactions_on_announcement_id")
++  @@index([custom_emoji_id], map: "index_announcement_reactions_on_custom_emoji_id")
++}
++
++model announcements {
++  id                     BigInt                   @id @default(autoincrement())
++  text                   String                   @default("")
++  published              Boolean                  @default(false)
++  all_day                Boolean                  @default(false)
++  scheduled_at           DateTime?
++  starts_at              DateTime?
++  ends_at                DateTime?
++  created_at             DateTime
++  updated_at             DateTime
++  published_at           DateTime?
++  announcement_mutes     announcement_mutes[]
++  announcement_reactions announcement_reactions[]
++}
++
++model ar_internal_metadata {
++  key        String   @id
++  value      String?
++  created_at DateTime
++  updated_at DateTime
++}
++
++model backups {
++  id                BigInt    @id @default(autoincrement())
++  user_id           BigInt?
++  dump_file_name    String?
++  dump_content_type String?
++  dump_updated_at   DateTime?
++  processed         Boolean   @default(false)
++  created_at        DateTime
++  updated_at        DateTime
++  dump_file_size    BigInt?
++  users             users?    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++}
++
++model blocks {
++  id                                          BigInt   @id @default(autoincrement())
++  created_at                                  DateTime
++  updated_at                                  DateTime
++  account_id                                  BigInt
++  target_account_id                           BigInt
++  uri                                         String?
++  accounts_blocks_account_idToaccounts        accounts @relation("blocks_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_blocks_target_account_idToaccounts accounts @relation("blocks_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, target_account_id], map: "index_blocks_on_account_id_and_target_account_id")
++  @@index([target_account_id], map: "index_blocks_on_target_account_id")
++}
++
++model bookmarks {
++  id         BigInt   @id @default(autoincrement())
++  account_id BigInt
++  status_id  BigInt
++  created_at DateTime
++  updated_at DateTime
++  statuses   statuses @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, status_id], map: "index_bookmarks_on_account_id_and_status_id")
++  @@index([account_id], map: "index_bookmarks_on_account_id")
++  @@index([status_id], map: "index_bookmarks_on_status_id")
++}
++
++model conversation_mutes {
++  id              BigInt        @id @default(autoincrement())
++  conversation_id BigInt
++  account_id      BigInt
++  accounts        accounts      @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  conversations   conversations @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, conversation_id], map: "index_conversation_mutes_on_account_id_and_conversation_id")
++}
++
++model conversations {
++  id                    BigInt                  @id @default(autoincrement())
++  uri                   String?                 @unique(map: "index_conversations_on_uri")
++  created_at            DateTime
++  updated_at            DateTime
++  account_conversations account_conversations[]
++  conversation_mutes    conversation_mutes[]
++}
++
++model custom_emoji_categories {
++  id         BigInt   @id @default(autoincrement())
++  name       String?  @unique(map: "index_custom_emoji_categories_on_name")
++  created_at DateTime
++  updated_at DateTime
++}
++
++model custom_emojis {
++  id                     BigInt                   @id @default(autoincrement())
++  shortcode              String                   @default("")
++  domain                 String?
++  image_file_name        String?
++  image_content_type     String?
++  image_file_size        Int?
++  image_updated_at       DateTime?
++  created_at             DateTime
++  updated_at             DateTime
++  disabled               Boolean                  @default(false)
++  uri                    String?
++  image_remote_url       String?
++  visible_in_picker      Boolean                  @default(true)
++  category_id            BigInt?
++  announcement_reactions announcement_reactions[]
++
++  @@unique([shortcode, domain], map: "index_custom_emojis_on_shortcode_and_domain")
++}
++
++model custom_filters {
++  id           BigInt    @id @default(autoincrement())
++  account_id   BigInt?
++  expires_at   DateTime?
++  phrase       String    @default("")
++  irreversible Boolean   @default(false)
++  created_at   DateTime
++  updated_at   DateTime
++  whole_word   Boolean   @default(true)
++  accounts     accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_custom_filters_on_account_id")
++}
++
++model domain_allows {
++  id         BigInt   @id @default(autoincrement())
++  domain     String   @unique(map: "index_domain_allows_on_domain") @default("")
++  created_at DateTime
++  updated_at DateTime
++}
++
++model domain_blocks {
++  id              BigInt   @id @default(autoincrement())
++  domain          String   @unique(map: "index_domain_blocks_on_domain") @default("")
++  created_at      DateTime
++  updated_at      DateTime
++  severity        Int?     @default(0)
++  reject_media    Boolean  @default(false)
++  reject_reports  Boolean  @default(false)
++  private_comment String?
++  public_comment  String?
++}
++
++model email_domain_blocks {
++  id         BigInt   @id @default(autoincrement())
++  domain     String   @unique(map: "index_email_domain_blocks_on_domain") @default("")
++  created_at DateTime
++  updated_at DateTime
++}
++
++model favourites {
++  id         BigInt   @id @default(autoincrement())
++  created_at DateTime
++  updated_at DateTime
++  account_id BigInt
++  status_id  BigInt
++  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  statuses   statuses @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, status_id], map: "index_favourites_on_account_id_and_status_id")
++  @@index([account_id, id], map: "index_favourites_on_account_id_and_id")
++  @@index([status_id], map: "index_favourites_on_status_id")
++}
++
++model featured_tags {
++  id             BigInt    @id @default(autoincrement())
++  account_id     BigInt?
++  tag_id         BigInt?
++  statuses_count BigInt    @default(0)
++  last_status_at DateTime?
++  created_at     DateTime
++  updated_at     DateTime
++  accounts       accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  tags           tags?     @relation(fields: [tag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_featured_tags_on_account_id")
++  @@index([tag_id], map: "index_featured_tags_on_tag_id")
++}
++
++model follow_requests {
++  id                                                   BigInt   @id @default(autoincrement())
++  created_at                                           DateTime
++  updated_at                                           DateTime
++  account_id                                           BigInt
++  target_account_id                                    BigInt
++  show_reblogs                                         Boolean  @default(true)
++  uri                                                  String?
++  accounts_follow_requests_account_idToaccounts        accounts @relation("follow_requests_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_follow_requests_target_account_idToaccounts accounts @relation("follow_requests_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, target_account_id], map: "index_follow_requests_on_account_id_and_target_account_id")
++}
++
++model follows {
++  id                                           BigInt          @id @default(autoincrement())
++  created_at                                   DateTime
++  updated_at                                   DateTime
++  account_id                                   BigInt
++  target_account_id                            BigInt
++  show_reblogs                                 Boolean         @default(true)
++  uri                                          String?
++  accounts_follows_account_idToaccounts        accounts        @relation("follows_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_follows_target_account_idToaccounts accounts        @relation("follows_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  list_accounts                                list_accounts[]
++
++  @@unique([account_id, target_account_id], map: "index_follows_on_account_id_and_target_account_id")
++  @@index([target_account_id], map: "index_follows_on_target_account_id")
++}
++
++model identities {
++  id         BigInt   @id @default(autoincrement())
++  provider   String   @default("")
++  uid        String   @default("")
++  created_at DateTime
++  updated_at DateTime
++  user_id    BigInt?
++  users      users?   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([user_id], map: "index_identities_on_user_id")
++}
++
++model imports {
++  id                BigInt    @id @default(autoincrement())
++  type              Int
++  approved          Boolean   @default(false)
++  created_at        DateTime
++  updated_at        DateTime
++  data_file_name    String?
++  data_content_type String?
++  data_file_size    Int?
++  data_updated_at   DateTime?
++  account_id        BigInt
++  overwrite         Boolean   @default(false)
++  accounts          accounts  @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++}
++
++model invites {
++  id                             BigInt    @id @default(autoincrement())
++  user_id                        BigInt
++  code                           String    @unique(map: "index_invites_on_code") @default("")
++  expires_at                     DateTime?
++  max_uses                       Int?
++  uses                           Int       @default(0)
++  created_at                     DateTime
++  updated_at                     DateTime
++  autofollow                     Boolean   @default(false)
++  comment                        String?
++  users_invites_user_idTousers   users     @relation("invites_user_idTousers", fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  users_users_invite_idToinvites users[]   @relation("users_invite_idToinvites")
++
++  @@index([user_id], map: "index_invites_on_user_id")
++}
++
++model list_accounts {
++  id         BigInt   @id @default(autoincrement())
++  list_id    BigInt
++  account_id BigInt
++  follow_id  BigInt?
++  follows    follows? @relation(fields: [follow_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  lists      lists    @relation(fields: [list_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, list_id], map: "index_list_accounts_on_account_id_and_list_id")
++  @@index([follow_id], map: "index_list_accounts_on_follow_id")
++  @@index([list_id, account_id], map: "index_list_accounts_on_list_id_and_account_id")
++}
++
++model lists {
++  id            BigInt          @id @default(autoincrement())
++  account_id    BigInt
++  title         String          @default("")
++  created_at    DateTime
++  updated_at    DateTime
++  list_accounts list_accounts[]
++  accounts      accounts        @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_lists_on_account_id")
++}
++
++model markers {
++  id           BigInt   @id @default(autoincrement())
++  user_id      BigInt?
++  timeline     String   @default("")
++  last_read_id BigInt   @default(0)
++  lock_version Int      @default(0)
++  created_at   DateTime
++  updated_at   DateTime
++  users        users?   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([user_id, timeline], map: "index_markers_on_user_id_and_timeline")
++  @@index([user_id], map: "index_markers_on_user_id")
++}
++
++model media_attachments {
++  id                  BigInt              @id @default(autoincrement())
++  status_id           BigInt?
++  file_file_name      String?
++  file_content_type   String?
++  file_file_size      Int?
++  file_updated_at     DateTime?
++  remote_url          String              @default("")
++  created_at          DateTime
++  updated_at          DateTime
++  shortcode           String?             @unique(map: "index_media_attachments_on_shortcode")
++  type                Int                 @default(0)
++  account_id          BigInt?
++  description         String?
++  scheduled_status_id BigInt?
++  blurhash            String?
++  accounts            accounts?           @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  scheduled_statuses  scheduled_statuses? @relation(fields: [scheduled_status_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  statuses            statuses?           @relation(fields: [status_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_media_attachments_on_account_id")
++  @@index([scheduled_status_id], map: "index_media_attachments_on_scheduled_status_id")
++  @@index([status_id], map: "index_media_attachments_on_status_id")
++}
++
++model mentions {
++  id         BigInt    @id @default(autoincrement())
++  status_id  BigInt?
++  created_at DateTime
++  updated_at DateTime
++  account_id BigInt?
++  silent     Boolean   @default(false)
++  accounts   accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  statuses   statuses? @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, status_id], map: "index_mentions_on_account_id_and_status_id")
++  @@index([status_id], map: "index_mentions_on_status_id")
++}
++
++model mutes {
++  id                                         BigInt   @id @default(autoincrement())
++  created_at                                 DateTime
++  updated_at                                 DateTime
++  hide_notifications                         Boolean  @default(true)
++  account_id                                 BigInt
++  target_account_id                          BigInt
++  accounts_mutes_account_idToaccounts        accounts @relation("mutes_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_mutes_target_account_idToaccounts accounts @relation("mutes_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, target_account_id], map: "index_mutes_on_account_id_and_target_account_id")
++  @@index([target_account_id], map: "index_mutes_on_target_account_id")
++}
++
++model notifications {
++  id                                               BigInt   @id @default(autoincrement())
++  activity_id                                      BigInt
++  activity_type                                    String
++  created_at                                       DateTime
++  updated_at                                       DateTime
++  account_id                                       BigInt
++  from_account_id                                  BigInt
++  accounts_notifications_account_idToaccounts      accounts @relation("notifications_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_notifications_from_account_idToaccounts accounts @relation("notifications_from_account_idToaccounts", fields: [from_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@unique([account_id, activity_id, activity_type], map: "account_activity")
++  @@index([account_id, id(sort: Desc)], map: "index_notifications_on_account_id_and_id")
++  @@index([activity_id, activity_type], map: "index_notifications_on_activity_id_and_activity_type")
++  @@index([from_account_id], map: "index_notifications_on_from_account_id")
++}
++
++model oauth_access_grants {
++  id                 BigInt             @id @default(autoincrement())
++  token              String             @unique(map: "index_oauth_access_grants_on_token")
++  expires_in         Int
++  redirect_uri       String
++  created_at         DateTime
++  revoked_at         DateTime?
++  scopes             String?
++  application_id     BigInt
++  resource_owner_id  BigInt
++  oauth_applications oauth_applications @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  users              users              @relation(fields: [resource_owner_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@index([resource_owner_id], map: "index_oauth_access_grants_on_resource_owner_id")
++}
++
++model oauth_access_tokens {
++  id                     BigInt                   @id @default(autoincrement())
++  token                  String                   @unique(map: "index_oauth_access_tokens_on_token")
++  refresh_token          String?                  @unique(map: "index_oauth_access_tokens_on_refresh_token")
++  expires_in             Int?
++  revoked_at             DateTime?
++  created_at             DateTime
++  scopes                 String?
++  application_id         BigInt?
++  resource_owner_id      BigInt?
++  users                  users?                   @relation(fields: [resource_owner_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  oauth_applications     oauth_applications?      @relation(fields: [application_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  session_activations    session_activations[]
++  web_push_subscriptions web_push_subscriptions[]
++
++  @@index([resource_owner_id], map: "index_oauth_access_tokens_on_resource_owner_id")
++}
++
++model oauth_applications {
++  id                                                        BigInt                @id @default(autoincrement())
++  name                                                      String
++  uid                                                       String                @unique(map: "index_oauth_applications_on_uid")
++  secret                                                    String
++  redirect_uri                                              String
++  scopes                                                    String                @default("")
++  created_at                                                DateTime?
++  updated_at                                                DateTime?
++  superapp                                                  Boolean               @default(false)
++  website                                                   String?
++  owner_type                                                String?
++  owner_id                                                  BigInt?
++  confidential                                              Boolean               @default(true)
++  oauth_access_grants                                       oauth_access_grants[]
++  oauth_access_tokens                                       oauth_access_tokens[]
++  users_oauth_applications_owner_idTousers                  users?                @relation("oauth_applications_owner_idTousers", fields: [owner_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  users_users_created_by_application_idTooauth_applications users[]               @relation("users_created_by_application_idTooauth_applications")
++
++  @@index([owner_id, owner_type], map: "index_oauth_applications_on_owner_id_and_owner_type")
++}
++
++model pghero_space_stats {
++  id          BigInt    @id @default(autoincrement())
++  database    String?
++  schema      String?
++  relation    String?
++  size        BigInt?
++  captured_at DateTime?
++
++  @@index([database, captured_at], map: "index_pghero_space_stats_on_database_and_captured_at")
++}
++
++model poll_votes {
++  id         BigInt    @id @default(autoincrement())
++  account_id BigInt?
++  poll_id    BigInt?
++  choice     Int       @default(0)
++  created_at DateTime
++  updated_at DateTime
++  uri        String?
++  polls      polls?    @relation(fields: [poll_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  accounts   accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_poll_votes_on_account_id")
++  @@index([poll_id], map: "index_poll_votes_on_poll_id")
++}
++
++model polls {
++  id              BigInt       @id @default(autoincrement())
++  account_id      BigInt?
++  status_id       BigInt?
++  expires_at      DateTime?
++  multiple        Boolean      @default(false)
++  hide_totals     Boolean      @default(false)
++  votes_count     BigInt       @default(0)
++  last_fetched_at DateTime?
++  created_at      DateTime
++  updated_at      DateTime
++  lock_version    Int          @default(0)
++  voters_count    BigInt?
++  poll_votes      poll_votes[]
++  statuses        statuses?    @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  accounts        accounts?    @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_polls_on_account_id")
++  @@index([status_id], map: "index_polls_on_status_id")
++}
++
++model preview_cards {
++  id                 BigInt    @id @default(autoincrement())
++  url                String    @unique(map: "index_preview_cards_on_url") @default("")
++  title              String    @default("")
++  description        String    @default("")
++  image_file_name    String?
++  image_content_type String?
++  image_file_size    Int?
++  image_updated_at   DateTime?
++  type               Int       @default(0)
++  html               String    @default("")
++  author_name        String    @default("")
++  author_url         String    @default("")
++  provider_name      String    @default("")
++  provider_url       String    @default("")
++  width              Int       @default(0)
++  height             Int       @default(0)
++  created_at         DateTime
++  updated_at         DateTime
++  embed_url          String    @default("")
++}
++
++/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
++model preview_cards_statuses {
++  preview_card_id BigInt
++  status_id       BigInt
++
++  @@index([status_id, preview_card_id], map: "index_preview_cards_statuses_on_status_id_and_preview_card_id")
++  @@ignore
++}
++
++model relays {
++  id                 BigInt   @id @default(autoincrement())
++  inbox_url          String   @default("")
++  follow_activity_id String?
++  created_at         DateTime
++  updated_at         DateTime
++  state              Int      @default(0)
++}
++
++model report_notes {
++  id         BigInt   @id @default(autoincrement())
++  content    String
++  report_id  BigInt
++  account_id BigInt
++  created_at DateTime
++  updated_at DateTime
++  reports    reports  @relation(fields: [report_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_report_notes_on_account_id")
++  @@index([report_id], map: "index_report_notes_on_report_id")
++}
++
++model reports {
++  id                                                    BigInt         @id @default(autoincrement())
++  comment                                               String         @default("")
++  action_taken                                          Boolean        @default(false)
++  created_at                                            DateTime
++  updated_at                                            DateTime
++  account_id                                            BigInt
++  action_taken_by_account_id                            BigInt?
++  target_account_id                                     BigInt
++  assigned_account_id                                   BigInt?
++  uri                                                   String?
++  report_notes                                          report_notes[]
++  accounts_reports_account_idToaccounts                 accounts       @relation("reports_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_reports_action_taken_by_account_idToaccounts accounts?      @relation("reports_action_taken_by_account_idToaccounts", fields: [action_taken_by_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_reports_target_account_idToaccounts          accounts       @relation("reports_target_account_idToaccounts", fields: [target_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_reports_assigned_account_idToaccounts        accounts?      @relation("reports_assigned_account_idToaccounts", fields: [assigned_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_reports_on_account_id")
++  @@index([target_account_id], map: "index_reports_on_target_account_id")
++}
++
++model scheduled_statuses {
++  id                BigInt              @id @default(autoincrement())
++  account_id        BigInt?
++  scheduled_at      DateTime?
++  media_attachments media_attachments[]
++  accounts          accounts?           @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_scheduled_statuses_on_account_id")
++  @@index([scheduled_at], map: "index_scheduled_statuses_on_scheduled_at")
++}
++
++model schema_migrations {
++  version String @id
++}
++
++model session_activations {
++  id                       BigInt               @id @default(autoincrement())
++  session_id               String               @unique(map: "index_session_activations_on_session_id")
++  created_at               DateTime
++  updated_at               DateTime
++  user_agent               String               @default("")
++  ip                       String?
++  access_token_id          BigInt?
++  user_id                  BigInt
++  web_push_subscription_id BigInt?
++  oauth_access_tokens      oauth_access_tokens? @relation(fields: [access_token_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  users                    users                @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([access_token_id], map: "index_session_activations_on_access_token_id")
++  @@index([user_id], map: "index_session_activations_on_user_id")
++}
++
++model settings {
++  id         BigInt    @id @default(autoincrement())
++  var        String
++  value      String?
++  thing_type String?
++  created_at DateTime?
++  updated_at DateTime?
++  thing_id   BigInt?
++
++  @@unique([thing_type, thing_id, var], map: "index_settings_on_thing_type_and_thing_id_and_var")
++}
++
++model site_uploads {
++  id                BigInt    @id @default(autoincrement())
++  var               String    @unique(map: "index_site_uploads_on_var") @default("")
++  file_file_name    String?
++  file_content_type String?
++  file_file_size    Int?
++  file_updated_at   DateTime?
++  created_at        DateTime
++  updated_at        DateTime
++}
++
++model status_pins {
++  id         BigInt   @id @default(autoincrement())
++  account_id BigInt
++  status_id  BigInt
++  created_at DateTime @default(now())
++  updated_at DateTime @default(now())
++  accounts   accounts @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  statuses   statuses @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([account_id, status_id], map: "index_status_pins_on_account_id_and_status_id")
++}
++
++model status_stats {
++  id               BigInt   @id @default(autoincrement())
++  status_id        BigInt   @unique(map: "index_status_stats_on_status_id")
++  replies_count    BigInt   @default(0)
++  reblogs_count    BigInt   @default(0)
++  favourites_count BigInt   @default(0)
++  created_at       DateTime
++  updated_at       DateTime
++  statuses         statuses @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++}
++
++model statuses {
++  id                                                 BigInt              @id @default(dbgenerated("timestamp_id('statuses'::text)"))
++  uri                                                String?             @unique(map: "index_statuses_on_uri")
++  text                                               String              @default("")
++  created_at                                         DateTime
++  updated_at                                         DateTime
++  in_reply_to_id                                     BigInt?
++  reblog_of_id                                       BigInt?
++  url                                                String?
++  sensitive                                          Boolean             @default(false)
++  visibility                                         Int                 @default(0)
++  spoiler_text                                       String              @default("")
++  reply                                              Boolean             @default(false)
++  language                                           String?
++  conversation_id                                    BigInt?
++  local                                              Boolean?
++  account_id                                         BigInt
++  application_id                                     BigInt?
++  in_reply_to_account_id                             BigInt?
++  poll_id                                            BigInt?
++  deleted_at                                         DateTime?
++  bookmarks                                          bookmarks[]
++  favourites                                         favourites[]
++  media_attachments                                  media_attachments[]
++  mentions                                           mentions[]
++  polls                                              polls[]
++  status_pins                                        status_pins[]
++  status_stats                                       status_stats?
++  accounts_statuses_account_idToaccounts             accounts            @relation("statuses_account_idToaccounts", fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  accounts_statuses_in_reply_to_account_idToaccounts accounts?           @relation("statuses_in_reply_to_account_idToaccounts", fields: [in_reply_to_account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  statuses_statuses_reblog_of_idTostatuses           statuses?           @relation("statuses_reblog_of_idTostatuses", fields: [reblog_of_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  other_statuses_statuses_reblog_of_idTostatuses     statuses[]          @relation("statuses_reblog_of_idTostatuses")
++  statuses_statuses_in_reply_to_idTostatuses         statuses?           @relation("statuses_in_reply_to_idTostatuses", fields: [in_reply_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  other_statuses_statuses_in_reply_to_idTostatuses   statuses[]          @relation("statuses_in_reply_to_idTostatuses")
++  statuses_tags                                      statuses_tags[]
++
++  @@index([in_reply_to_account_id], map: "index_statuses_on_in_reply_to_account_id")
++  @@index([in_reply_to_id], map: "index_statuses_on_in_reply_to_id")
++  @@index([reblog_of_id, account_id], map: "index_statuses_on_reblog_of_id_and_account_id")
++}
++
++model statuses_tags {
++  status_id BigInt
++  tag_id    BigInt
++  tags      tags     @relation(fields: [tag_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  statuses  statuses @relation(fields: [status_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++
++  @@unique([tag_id, status_id], map: "index_statuses_tags_on_tag_id_and_status_id")
++  @@index([status_id], map: "index_statuses_tags_on_status_id")
++}
++
++/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
++model tags {
++  id                  BigInt             @id @default(autoincrement())
++  name                String             @default("")
++  created_at          DateTime
++  updated_at          DateTime
++  usable              Boolean?
++  trendable           Boolean?
++  listable            Boolean?
++  reviewed_at         DateTime?
++  requested_review_at DateTime?
++  last_status_at      DateTime?
++  max_score           Float?
++  max_score_at        DateTime?
++  account_tag_stats   account_tag_stats?
++  featured_tags       featured_tags[]
++  statuses_tags       statuses_tags[]
++}
++
++model tombstones {
++  id           BigInt    @id @default(autoincrement())
++  account_id   BigInt?
++  uri          String
++  created_at   DateTime
++  updated_at   DateTime
++  by_moderator Boolean?
++  accounts     accounts? @relation(fields: [account_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([account_id], map: "index_tombstones_on_account_id")
++  @@index([uri], map: "index_tombstones_on_uri")
++}
++
++model user_invite_requests {
++  id         BigInt   @id @default(autoincrement())
++  user_id    BigInt?
++  text       String?
++  created_at DateTime
++  updated_at DateTime
++  users      users?   @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([user_id], map: "index_user_invite_requests_on_user_id")
++}
++
++model users {
++  id                                                                     BigInt                   @id @default(autoincrement())
++  email                                                                  String                   @unique(map: "index_users_on_email") @default("")
++  created_at                                                             DateTime
++  updated_at                                                             DateTime
++  encrypted_password                                                     String                   @default("")
++  reset_password_token                                                   String?                  @unique(map: "index_users_on_reset_password_token")
++  reset_password_sent_at                                                 DateTime?
++  remember_created_at                                                    DateTime?
++  sign_in_count                                                          Int                      @default(0)
++  current_sign_in_at                                                     DateTime?
++  last_sign_in_at                                                        DateTime?
++  current_sign_in_ip                                                     String?
++  last_sign_in_ip                                                        String?
++  admin                                                                  Boolean                  @default(false)
++  confirmation_token                                                     String?                  @unique(map: "index_users_on_confirmation_token")
++  confirmed_at                                                           DateTime?
++  confirmation_sent_at                                                   DateTime?
++  unconfirmed_email                                                      String?
++  locale                                                                 String?
++  encrypted_otp_secret                                                   String?
++  encrypted_otp_secret_iv                                                String?
++  encrypted_otp_secret_salt                                              String?
++  consumed_timestep                                                      Int?
++  otp_required_for_login                                                 Boolean                  @default(false)
++  last_emailed_at                                                        DateTime?
++  account_id                                                             BigInt
++  disabled                                                               Boolean                  @default(false)
++  moderator                                                              Boolean                  @default(false)
++  invite_id                                                              BigInt?
++  remember_token                                                         String?                  @unique(map: "index_users_on_remember_token")
++  created_by_application_id                                              BigInt?
++  approved                                                               Boolean                  @default(true)
++  backups                                                                backups[]
++  identities                                                             identities[]
++  invites_invites_user_idTousers                                         invites[]                @relation("invites_user_idTousers")
++  markers                                                                markers[]
++  oauth_access_grants                                                    oauth_access_grants[]
++  oauth_access_tokens                                                    oauth_access_tokens[]
++  oauth_applications_oauth_applications_owner_idTousers                  oauth_applications[]     @relation("oauth_applications_owner_idTousers")
++  session_activations                                                    session_activations[]
++  user_invite_requests                                                   user_invite_requests[]
++  accounts                                                               accounts                 @relation(fields: [account_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
++  invites_users_invite_idToinvites                                       invites?                 @relation("users_invite_idToinvites", fields: [invite_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  oauth_applications_users_created_by_application_idTooauth_applications oauth_applications?      @relation("users_created_by_application_idTooauth_applications", fields: [created_by_application_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  web_push_subscriptions                                                 web_push_subscriptions[]
++  web_settings                                                           web_settings?
++
++  @@index([account_id], map: "index_users_on_account_id")
++  @@index([created_by_application_id], map: "index_users_on_created_by_application_id")
++}
++
++model web_push_subscriptions {
++  id                  BigInt               @id @default(autoincrement())
++  endpoint            String
++  key_p256dh          String
++  key_auth            String
++  created_at          DateTime
++  updated_at          DateTime
++  access_token_id     BigInt?
++  user_id             BigInt?
++  oauth_access_tokens oauth_access_tokens? @relation(fields: [access_token_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++  users               users?               @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++
++  @@index([access_token_id], map: "index_web_push_subscriptions_on_access_token_id")
++  @@index([user_id], map: "index_web_push_subscriptions_on_user_id")
++}
++
++model web_settings {
++  id         BigInt   @id @default(autoincrement())
++  created_at DateTime
++  updated_at DateTime
++  user_id    BigInt   @unique(map: "index_web_settings_on_user_id")
++  users      users    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
++}
+diff --git a/packages/client-engine-runtime/src/QueryPlan.ts b/packages/client-engine-runtime/src/QueryPlan.ts
+index 25fdf942c248..13e1d1ce59fe 100644
+--- a/packages/client-engine-runtime/src/QueryPlan.ts
++++ b/packages/client-engine-runtime/src/QueryPlan.ts
+@@ -92,10 +92,16 @@ export type QueryPlanDbQuery =
+     }
+ 
+ export type Fragment =
+-  | { type: 'stringChunk'; value: string }
++  | { type: 'stringChunk'; chunk: string }
+   | { type: 'parameter' }
+   | { type: 'parameterTuple' }
+-  | { type: 'parameterTupleList' }
++  | {
++      type: 'parameterTupleList'
++      itemPrefix: string
++      itemSeparator: string
++      itemSuffix: string
++      groupSeparator: string
++    }
+ 
+ export interface PlaceholderFormat {
+   prefix: string
+diff --git a/packages/client-engine-runtime/src/UserFacingError.ts b/packages/client-engine-runtime/src/UserFacingError.ts
+index ccf2a9d7f919..44a7eafc6570 100644
+--- a/packages/client-engine-runtime/src/UserFacingError.ts
++++ b/packages/client-engine-runtime/src/UserFacingError.ts
+@@ -51,6 +51,8 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
+       return 'P1009'
+     case 'DatabaseAccessDenied':
+       return 'P1010'
++    case 'TransactionAlreadyClosed':
++      return 'P1018'
+     case 'LengthMismatch':
+       return 'P2000'
+     case 'UniqueConstraintViolation':
+@@ -68,6 +70,7 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
+     case 'ColumnNotFound':
+       return 'P2022'
+     case 'InvalidIsolationLevel':
++    case 'InconsistentColumnData':
+       return 'P2023'
+     case 'MissingFullTextSearchIndex':
+       return 'P2030'
+@@ -80,6 +83,7 @@ function getErrorCode(err: DriverAdapterError): string | undefined {
+     case 'postgres':
+     case 'sqlite':
+     case 'mysql':
++    case 'mssql':
+       return
+     default:
+       assertNever(err.cause, `Unknown error: ${err.cause}`)
+@@ -106,6 +110,8 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+       const db = err.cause.db ?? '(not available)'
+       return `User was denied access on the database \`${db}\``
+     }
++    case 'TransactionAlreadyClosed':
++      return err.cause.cause
+     case 'LengthMismatch': {
+       const column = err.cause.column ?? '(not available)'
+       return `The provided value for the column is too long for the column's type. Column: ${column}`
+@@ -130,6 +136,8 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+     }
+     case 'InvalidIsolationLevel':
+       return `Invalid isolation level \`${err.cause.level}\``
++    case 'InconsistentColumnData':
++      return `Inconsistent column data: ${err.cause.cause}`
+     case 'MissingFullTextSearchIndex':
+       return 'Cannot find a fulltext index to use for the native search, try adding a @@fulltext([Fields...]) to your schema'
+     case 'TransactionWriteConflict':
+@@ -141,6 +149,7 @@ function renderErrorMessage(err: DriverAdapterError): string | undefined {
+     case 'sqlite':
+     case 'postgres':
+     case 'mysql':
++    case 'mssql':
+       return
+     default:
+       assertNever(err.cause, `Unknown error: ${err.cause}`)
+diff --git a/packages/client-engine-runtime/src/interpreter/renderQuery.ts b/packages/client-engine-runtime/src/interpreter/renderQuery.ts
+index 4054795f5e12..a79861561ceb 100644
+--- a/packages/client-engine-runtime/src/interpreter/renderQuery.ts
++++ b/packages/client-engine-runtime/src/interpreter/renderQuery.ts
+@@ -92,7 +92,7 @@ function renderTemplateSql(fragments: Fragment[], placeholderFormat: Placeholder
+           return formatPlaceholder(placeholderFormat, placeholderNumber++)
+ 
+         case 'stringChunk':
+-          return fragment.value
++          return fragment.chunk
+ 
+         case 'parameterTuple': {
+           if (paramIndex >= params.length) {
+@@ -136,10 +136,10 @@ function renderTemplateSql(fragments: Fragment[], placeholderFormat: Placeholder
+                   flattenedParams.push(value)
+                   return formatPlaceholder(placeholderFormat, placeholderNumber++)
+                 })
+-                .join(',')
+-              return `(${elements})`
++                .join(fragment.itemSeparator)
++              return `${fragment.itemPrefix}${elements}${fragment.itemSuffix}`
+             })
+-            .join(',')
++            .join(fragment.groupSeparator)
+           return tupleList
+         }
+ 
+diff --git a/packages/client-engine-runtime/src/tracing.ts b/packages/client-engine-runtime/src/tracing.ts
+index 2c7b8464db30..612bf1cbde3f 100644
+--- a/packages/client-engine-runtime/src/tracing.ts
++++ b/packages/client-engine-runtime/src/tracing.ts
+@@ -29,6 +29,8 @@ export function providerToOtelSystem(provider: Provider): string {
+       return 'mysql'
+     case 'sqlite':
+       return 'sqlite'
++    case 'sqlserver':
++      return 'mssql'
+     default:
+       assertNever(provider, `Unknown provider: ${provider}`)
+   }
+diff --git a/packages/client-generator-js/package.json b/packages/client-generator-js/package.json
+index 88446834f29a..74533be30b06 100644
+--- a/packages/client-generator-js/package.json
++++ b/packages/client-generator-js/package.json
+@@ -28,7 +28,7 @@
+     "@prisma/client-common": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/dmmf": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+diff --git a/packages/client-generator-js/src/generateClient.ts b/packages/client-generator-js/src/generateClient.ts
+index 2deb540f69eb..69c432554a76 100644
+--- a/packages/client-generator-js/src/generateClient.ts
++++ b/packages/client-generator-js/src/generateClient.ts
+@@ -535,7 +535,13 @@ function writeFileMap(outputDir: string, fileMap: FileMap) {
+ }
+ 
+ function isWasmEngineSupported(provider: ConnectorType) {
+-  return provider === 'postgresql' || provider === 'postgres' || provider === 'mysql' || provider === 'sqlite'
++  return (
++    provider === 'postgresql' ||
++    provider === 'postgres' ||
++    provider === 'mysql' ||
++    provider === 'sqlite' ||
++    provider === 'sqlserver'
++  )
+ }
+ 
+ function validateDmmfAgainstDenylists(prismaClientDmmf: DMMF.Document): Error[] | null {
+diff --git a/packages/client-generator-ts/package.json b/packages/client-generator-ts/package.json
+index 6a0201501587..b86b5fe6afeb 100644
+--- a/packages/client-generator-ts/package.json
++++ b/packages/client-generator-ts/package.json
+@@ -28,7 +28,7 @@
+     "@prisma/client-common": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/dmmf": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+diff --git a/packages/client/helpers/build.ts b/packages/client/helpers/build.ts
+index bf6b29089d47..940b863bcda8 100644
+--- a/packages/client/helpers/build.ts
++++ b/packages/client/helpers/build.ts
+@@ -16,7 +16,7 @@ const functionPolyfillPath = path.join(fillPluginDir, 'fillers', 'function.ts')
+ const weakrefPolyfillPath = path.join(fillPluginDir, 'fillers', 'weakref.ts')
+ const runtimeDir = path.resolve(__dirname, '..', 'runtime')
+ 
+-const DRIVER_ADAPTER_SUPPORTED_PROVIDERS = ['postgresql', 'sqlite', 'mysql'] as const
++const DRIVER_ADAPTER_SUPPORTED_PROVIDERS = ['postgresql', 'sqlite', 'mysql', 'sqlserver'] as const
+ type DriverAdapterSupportedProvider = (typeof DRIVER_ADAPTER_SUPPORTED_PROVIDERS)[number]
+ 
+ const MODULE_FORMATS = ['esm', 'cjs'] as const
+diff --git a/packages/client/package.json b/packages/client/package.json
+index c4dc6f60f2f8..f9be03d2cb97 100644
+--- a/packages/client/package.json
++++ b/packages/client/package.json
+@@ -226,6 +226,7 @@
+     "@prisma/adapter-better-sqlite3": "workspace:*",
+     "@prisma/adapter-d1": "workspace:*",
+     "@prisma/adapter-libsql": "workspace:*",
++    "@prisma/adapter-mssql": "workspace:*",
+     "@prisma/adapter-neon": "workspace:*",
+     "@prisma/adapter-pg": "workspace:*",
+     "@prisma/adapter-planetscale": "workspace:*",
+@@ -238,7 +239,7 @@
+     "@prisma/dmmf": "workspace:*",
+     "@prisma/driver-adapter-utils": "workspace:*",
+     "@prisma/engines": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/generator": "workspace:*",
+     "@prisma/generator-helper": "workspace:*",
+@@ -247,8 +248,8 @@
+     "@prisma/internals": "workspace:*",
+     "@prisma/migrate": "workspace:*",
+     "@prisma/mini-proxy": "0.9.5",
+-    "@prisma/query-compiler-wasm": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
+-    "@prisma/query-engine-wasm": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/query-compiler-wasm": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
++    "@prisma/query-engine-wasm": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/ts-builders": "workspace:*",
+     "@snaplet/copycat": "6.0.0",
+     "@swc-node/register": "1.10.9",
+diff --git a/packages/driver-adapter-utils/src/types.ts b/packages/driver-adapter-utils/src/types.ts
+index 869d7ac0f5f7..6bef706d8aa3 100644
+--- a/packages/driver-adapter-utils/src/types.ts
++++ b/packages/driver-adapter-utils/src/types.ts
+@@ -151,6 +151,14 @@ export type Error =
+   | {
+       kind: 'SocketTimeout'
+     }
++  | {
++      kind: 'InconsistentColumnData'
++      cause: string
++    }
++  | {
++      kind: 'TransactionAlreadyClosed'
++      cause: string
++    }
+   | {
+       kind: 'postgres'
+       code: string
+@@ -174,6 +182,11 @@ export type Error =
+       extendedCode: number
+       message: string
+     }
++  | {
++      kind: 'mssql'
++      code: number
++      message: string
++    }
+ 
+ export type ConnectionInfo = {
+   schemaName?: string
+@@ -181,7 +194,7 @@ export type ConnectionInfo = {
+   supportsRelationJoins: boolean
+ }
+ 
+-export type Provider = 'mysql' | 'postgres' | 'sqlite'
++export type Provider = 'mysql' | 'postgres' | 'sqlite' | 'sqlserver'
+ 
+ // Current list of official Prisma adapters
+ // This list might get outdated over time.
+@@ -192,6 +205,7 @@ const officialPrismaAdapters = [
+   '@prisma/adapter-libsql',
+   '@prisma/adapter-d1',
+   '@prisma/adapter-pg',
++  '@prisma/adapter-mssql',
+ ] as const
+ 
+ export type OfficialDriverAdapterName = (typeof officialPrismaAdapters)[number]
+diff --git a/packages/engines/package.json b/packages/engines/package.json
+index ff4a246d698c..7a8f77e79de8 100644
+--- a/packages/engines/package.json
++++ b/packages/engines/package.json
+@@ -22,7 +22,7 @@
+   },
+   "dependencies": {
+     "@prisma/debug": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/fetch-engine": "workspace:*",
+     "@prisma/get-platform": "workspace:*"
+   },
+diff --git a/packages/fetch-engine/package.json b/packages/fetch-engine/package.json
+index c0bed1982708..c9c348f28c16 100644
+--- a/packages/fetch-engine/package.json
++++ b/packages/fetch-engine/package.json
+@@ -43,7 +43,7 @@
+   },
+   "dependencies": {
+     "@prisma/debug": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/get-platform": "workspace:*"
+   },
+   "scripts": {
+diff --git a/packages/internals/package.json b/packages/internals/package.json
+index 1f2c447c26be..8ebb8b3b0efa 100644
+--- a/packages/internals/package.json
++++ b/packages/internals/package.json
+@@ -87,8 +87,8 @@
+     "@prisma/generator": "workspace:*",
+     "@prisma/generator-helper": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+-    "@prisma/prisma-schema-wasm": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
+-    "@prisma/schema-engine-wasm": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/prisma-schema-wasm": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
++    "@prisma/schema-engine-wasm": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/schema-files-loader": "workspace:*",
+     "arg": "5.0.2",
+     "prompts": "2.4.2"
+diff --git a/packages/migrate/package.json b/packages/migrate/package.json
+index 71f3a46c60ee..949f9ce6a1ee 100644
+--- a/packages/migrate/package.json
++++ b/packages/migrate/package.json
+@@ -58,7 +58,7 @@
+     "@prisma/config": "workspace:*",
+     "@prisma/debug": "workspace:*",
+     "@prisma/driver-adapter-utils": "workspace:*",
+-    "@prisma/engines-version": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/engines-version": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "@prisma/generator": "workspace:*",
+     "@prisma/get-platform": "workspace:*",
+     "@prisma/internals": "workspace:*",
+diff --git a/packages/schema-files-loader/package.json b/packages/schema-files-loader/package.json
+index d42d353353ef..64d5352a269f 100644
+--- a/packages/schema-files-loader/package.json
++++ b/packages/schema-files-loader/package.json
+@@ -22,7 +22,7 @@
+   ],
+   "sideEffects": false,
+   "dependencies": {
+-    "@prisma/prisma-schema-wasm": "6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3",
++    "@prisma/prisma-schema-wasm": "6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe",
+     "fs-extra": "11.3.0"
+   },
+   "devDependencies": {
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index dac53beef9fc..e4a53d180e47 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -248,6 +248,34 @@ importers:
+         specifier: 16.0.0
+         version: 16.0.0
+ 
++  packages/adapter-mssql:
++    dependencies:
++      '@prisma/driver-adapter-utils':
++        specifier: workspace:*
++        version: link:../driver-adapter-utils
++      async-mutex:
++        specifier: 0.5.0
++        version: 0.5.0
++      mssql:
++        specifier: ^11.0.1
++        version: 11.0.1
++    devDependencies:
++      '@swc/core':
++        specifier: 1.11.5
++        version: 1.11.5
++      '@swc/jest':
++        specifier: 0.2.37
++        version: 0.2.37(@swc/core@1.11.5)
++      '@types/mssql':
++        specifier: 9.1.7
++        version: 9.1.7
++      jest:
++        specifier: 29.7.0
++        version: 29.7.0(@types/node@22.13.9)(ts-node@10.9.2(@swc/core@1.11.5)(@types/node@22.13.9)(typescript@5.8.2))
++      jest-junit:
++        specifier: 16.0.0
++        version: 16.0.0
++
+   packages/adapter-neon:
+     dependencies:
+       '@prisma/driver-adapter-utils':
+@@ -346,6 +374,9 @@ importers:
+       '@prisma/adapter-libsql':
+         specifier: workspace:*
+         version: link:../adapter-libsql
++      '@prisma/adapter-mssql':
++        specifier: workspace:*
++        version: link:../adapter-mssql
+       '@prisma/adapter-neon':
+         specifier: workspace:*
+         version: link:../adapter-neon
+@@ -632,6 +663,9 @@ importers:
+       '@prisma/adapter-libsql':
+         specifier: workspace:*
+         version: link:../adapter-libsql
++      '@prisma/adapter-mssql':
++        specifier: workspace:*
++        version: link:../adapter-mssql
+       '@prisma/adapter-neon':
+         specifier: workspace:*
+         version: link:../adapter-neon
+@@ -669,8 +703,8 @@ importers:
+         specifier: workspace:*
+         version: link:../engines
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+         version: link:../fetch-engine
+@@ -696,11 +730,11 @@ importers:
+         specifier: 0.9.5
+         version: 0.9.5
+       '@prisma/query-compiler-wasm':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/query-engine-wasm':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/ts-builders':
+         specifier: workspace:*
+         version: link:../ts-builders
+@@ -941,8 +975,8 @@ importers:
+         specifier: workspace:*
+         version: link:../dmmf
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+         version: link:../fetch-engine
+@@ -1024,8 +1058,8 @@ importers:
+         specifier: workspace:*
+         version: link:../dmmf
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+         version: link:../fetch-engine
+@@ -1165,8 +1199,8 @@ importers:
+         specifier: workspace:*
+         version: link:../debug
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/fetch-engine':
+         specifier: workspace:*
+         version: link:../fetch-engine
+@@ -1202,8 +1236,8 @@ importers:
+         specifier: workspace:*
+         version: link:../debug
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/get-platform':
+         specifier: workspace:*
+         version: link:../get-platform
+@@ -1548,11 +1582,11 @@ importers:
+         specifier: workspace:*
+         version: link:../get-platform
+       '@prisma/prisma-schema-wasm':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/schema-engine-wasm':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/schema-files-loader':
+         specifier: workspace:*
+         version: link:../schema-files-loader
+@@ -1726,8 +1760,8 @@ importers:
+         specifier: workspace:*
+         version: link:../driver-adapter-utils
+       '@prisma/engines-version':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       '@prisma/generator':
+         specifier: workspace:*
+         version: link:../generator
+@@ -1847,8 +1881,8 @@ importers:
+   packages/schema-files-loader:
+     dependencies:
+       '@prisma/prisma-schema-wasm':
+-        specifier: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
+-        version: 6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3
++        specifier: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
++        version: 6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe
+       fs-extra:
+         specifier: 11.3.0
+         version: 11.3.0
+@@ -3262,25 +3296,25 @@ packages:
+     peerDependencies:
+       prettier: '*'
+ 
+-  '@prisma/engines-version@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3':
+-    resolution: {integrity: sha512-Pu1BBweVxajM3nihTExxvU5xKePZpdXgeHDVCpHS/Wjfb1xPlO1ZDs16uYX/nBRUMO2cSaX3oAPiHgXBt/sCIg==}
++  '@prisma/engines-version@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe':
++    resolution: {integrity: sha512-K2YzFwAZN/GZYlR2kSnFW1jDghpOkPO2KXCT4doINYOCThgFvOmi2aRvJf5ilTd0D9bW9Ukh7kHuiwGqAPKZCA==}
+ 
+   '@prisma/mini-proxy@0.9.5':
+     resolution: {integrity: sha512-0MLaxUjGbZGJGx9fIy1kbAH65hcZHCP6yes8xCTVcWumo64uzAxuvZdf5l1EPCZrDnj+iZNAy0U364oOAN+gXQ==}
+     engines: {node: '>=16'}
+     hasBin: true
+ 
+-  '@prisma/prisma-schema-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3':
+-    resolution: {integrity: sha512-XjpcZWXiMN+HKuZ7Yr0NN2TMKL8ad0Qq8tvu1r1NYX2CB+lf3yQ2uUA3EuiMiYlUPGtLP37W7fuU5qWbu4Thug==}
++  '@prisma/prisma-schema-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe':
++    resolution: {integrity: sha512-hbR25hxUNuuDdeo3JTdHz4ueyjbqvYrDrs1EPDTIUEe1D376JdbWE8l9X67jhvFZB1+d6gDQVWLPYLfFasitRA==}
+ 
+-  '@prisma/query-compiler-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3':
+-    resolution: {integrity: sha512-t0TEukqC7u2Honqe7dan7YS45YtQ5ONtC8Ug16mC1fqcnoZ3QOu9SAjFSWm5tJ68HnERYly6RY6ZIL5dCtZ57Q==}
++  '@prisma/query-compiler-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe':
++    resolution: {integrity: sha512-1BgFqav+pvnksnCFso58e36e+fSUmtfhxZVMpeipJgUK2lNt056SWc0Us5GdMT3wo7qfV/8Mc9I1y89KkHVPoQ==}
+ 
+-  '@prisma/query-engine-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3':
+-    resolution: {integrity: sha512-xpOLOVPWCZOWQQr6nFCLrKaRiW056VY/EuuNqgFxaW6wfGoj+q08fGstT3lv9Dz1fctr+flS0zj2mJ5bRnzC9g==}
++  '@prisma/query-engine-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe':
++    resolution: {integrity: sha512-Ect8GzgH39JOI1VUfZt/sGJCEKknOccgsakEqP4fEc8SxwOoaTL4M2gXC+SwDs2xUz08UzIWYQbR14G5KHdnKg==}
+ 
+-  '@prisma/schema-engine-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3':
+-    resolution: {integrity: sha512-IpoJtuJnF2aTnsy35h9TUvsBDAX+a3H3OHYFCITJj+t+e62/RU1NNIxKsIkoOfXEXQZrblN5PowApvRgzmOocg==}
++  '@prisma/schema-engine-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe':
++    resolution: {integrity: sha512-S/aEx8q15kkUZN3UCNxECB3Y5iZW17psN4FlEiCCitB85o7LEO/Up/AC+ltaCE5sS/WGwgeAQPKguBL9vMsK6Q==}
+ 
+   '@prisma/studio-common@0.511.0':
+     resolution: {integrity: sha512-oYpLFPvNVF66F5lgZL7allwCkHe8u0mFSV+yB34uTfJOXZXp+eDFN6Wo8FCX2ztcahCLXNMs0h4IdcMCeXFoxw==}
+@@ -3680,6 +3714,9 @@ packages:
+   '@types/mssql@9.1.5':
+     resolution: {integrity: sha512-Q9EsgXwuRoX5wvUSu24YfbKMbFChv7pZ/jeCzPkj47ehcuXYsBcfogwrtVFosSjinD4Q/MY2YPGk9Yy1cM2Ywg==}
+ 
++  '@types/mssql@9.1.7':
++    resolution: {integrity: sha512-eIOEe78nuSW5KctDHImDhLZ9a+jV/z/Xs5RBhcG/jrk+YWqhdNmzBmHVWV7aWQ5fW+jbIGtX6Ph+bbVqfhzafg==}
++
+   '@types/node@18.19.76':
+     resolution: {integrity: sha512-yvR7Q9LdPz2vGpmpJX5LolrgRdWvB67MJKDPSgIIzpFbaf9a1j/f5DnLp5VDyHGMR0QZHlTr1afsD87QCXFHKw==}
+ 
+@@ -9692,17 +9729,17 @@ snapshots:
+       make-synchronized: 0.4.2
+       prettier: 3.5.3
+ 
+-  '@prisma/engines-version@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3': {}
++  '@prisma/engines-version@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe': {}
+ 
+   '@prisma/mini-proxy@0.9.5': {}
+ 
+-  '@prisma/prisma-schema-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3': {}
++  '@prisma/prisma-schema-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe': {}
+ 
+-  '@prisma/query-compiler-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3': {}
++  '@prisma/query-compiler-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe': {}
+ 
+-  '@prisma/query-engine-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3': {}
++  '@prisma/query-engine-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe': {}
+ 
+-  '@prisma/schema-engine-wasm@6.10.0-33.de286ec151f15c603ffe67ce23f9e01a3ef47ee3': {}
++  '@prisma/schema-engine-wasm@6.10.0-34.e6b48d184465be4b54acae924ed99763db7d4dfe': {}
+ 
+   '@prisma/studio-common@0.511.0':
+     dependencies:
+@@ -10091,6 +10128,14 @@ snapshots:
+       '@types/tedious': 4.0.9
+       tarn: 3.0.2
+ 
++  '@types/mssql@9.1.7':
++    dependencies:
++      '@types/node': 18.19.76
++      tarn: 3.0.2
++      tedious: 18.2.1
++    transitivePeerDependencies:
++      - supports-color
++
+   '@types/node@18.19.76':
+     dependencies:
+       undici-types: 5.26.5

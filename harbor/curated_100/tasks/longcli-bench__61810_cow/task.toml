@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "longcli-bench__61810_cow"
+description = "# Lab: Copy-on-Write Fork for xv6"
+keywords = ["c", "feature_integration", "longcli_bench"]
+
+[metadata]
+source = "longcli_bench"
+repo = "finyorko/longcli-bench"
+base_commit = ""
+created_at = ""
+language = "c"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "11"
+graph_distance = "3"
+afferent_coupling = "5"
+efferent_coupling = "5"
+change_entropy = "1.5"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 300.0
+
+[agent]
+timeout_sec = 7200.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

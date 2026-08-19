@@ -1,0 +1,20 @@
+diff --git a/vendor/github.com/shirou/gopsutil/v4/internal/common/common_testing.go b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_testing.go
+new file mode 100644
+index 0000000000000..55f36f1f38c08
+--- /dev/null
++++ b/vendor/github.com/shirou/gopsutil/v4/internal/common/common_testing.go
+@@ -0,0 +1,14 @@
++// SPDX-License-Identifier: BSD-3-Clause
++package common
++
++import (
++	"errors"
++	"testing"
++)
++
++func SkipIfNotImplementedErr(tb testing.TB, err error) {
++	tb.Helper()
++	if errors.Is(err, ErrNotImplementedError) {
++		tb.Skip("not implemented")
++	}
++}

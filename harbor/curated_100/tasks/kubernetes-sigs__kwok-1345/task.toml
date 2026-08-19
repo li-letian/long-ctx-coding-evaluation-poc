@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "kubernetes-sigs__kwok-1345"
+description = "# kubernetes-sigs__kwok-1345"
+keywords = ["go", "feature_integration", "swe_rebench_v2"]
+
+[metadata]
+source = "swe_rebench_v2"
+repo = "kubernetes-sigs/kwok"
+base_commit = "78c7c47231ee79c080e2451b6fc028124007981d"
+created_at = "2025-04-15 02:09:54"
+language = "go"
+task_type = "feature_integration"
+category = "feature_integration"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "36"
+change_entropy = "2.4410685859554375"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

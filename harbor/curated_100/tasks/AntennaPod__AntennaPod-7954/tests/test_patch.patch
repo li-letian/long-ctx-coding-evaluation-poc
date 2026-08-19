@@ -1,0 +1,22 @@
+diff --git a/net/download/service/src/test/java/de/danoeh/antennapod/net/download/service/episode/autodownload/DbReaderTest.java b/net/download/service/src/test/java/de/danoeh/antennapod/net/download/service/episode/autodownload/DbReaderTest.java
+index 8f54609b013..16dce9143ba 100644
+--- a/net/download/service/src/test/java/de/danoeh/antennapod/net/download/service/episode/autodownload/DbReaderTest.java
++++ b/net/download/service/src/test/java/de/danoeh/antennapod/net/download/service/episode/autodownload/DbReaderTest.java
+@@ -343,7 +343,7 @@ public void testGetNavDrawerDataQueueEmptyNoUnreadItems() {
+             DbTestUtils.saveFeedlist(numFeeds, numItems, true);
+             NavDrawerData navDrawerData = DBReader.getNavDrawerData(
+                     UserPreferences.getSubscriptionsFilter(), FeedOrder.COUNTER, FeedCounter.SHOW_NEW);
+-            assertEquals(numFeeds, navDrawerData.items.size());
++            assertEquals(numFeeds, navDrawerData.feeds.size());
+             assertEquals(0, navDrawerData.numNewItems);
+             assertEquals(0, navDrawerData.queueSize);
+         }
+@@ -373,7 +373,7 @@ public void testGetNavDrawerDataQueueNotEmptyWithUnreadItems() {
+ 
+             NavDrawerData navDrawerData = DBReader.getNavDrawerData(
+                     UserPreferences.getSubscriptionsFilter(), FeedOrder.COUNTER, FeedCounter.SHOW_NEW);
+-            assertEquals(numFeeds, navDrawerData.items.size());
++            assertEquals(numFeeds, navDrawerData.feeds.size());
+             assertEquals(numNew, navDrawerData.numNewItems);
+             assertEquals(numQueue, navDrawerData.queueSize);
+         }

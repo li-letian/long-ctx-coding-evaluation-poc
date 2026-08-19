@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "bugfix"
+tags = [ "go", "library", "redis",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_go__go-redis__redis-3098"
+source_benchmark = "swe_gen_go"
+repo = "go-redis/redis"
+base_commit = "9f6171dbf65e3eda4fb1c8a64fecbc63778d56fd"
+language = "go"
+task_type = "bug_fix"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 16
+change_entropy = 2.094421582026754
+probe_hard = true

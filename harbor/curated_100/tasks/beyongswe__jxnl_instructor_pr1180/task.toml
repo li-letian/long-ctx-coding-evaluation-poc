@@ -1,0 +1,35 @@
+version = "1.0"
+
+[metadata]
+author_name = "beyondswe"
+difficulty = "medium"
+category = "debugging"
+tags = ["beyondswe", "depmigrate"]
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = true
+
+[metadata.ahlhbench]
+instance_id = "beyongswe__jxnl_instructor_pr1180"
+source_benchmark = "beyond_swe"
+repo = "jxnl/instructor"
+base_commit = "efabcf5f677032e6529b9cafdc185bd25ad0b371"
+language = "python"
+task_type = "architecture_change"
+context_bracket = "64K"
+composite_score = 9
+graph_distance = 3
+afferent_coupling = 7
+efferent_coupling = 3
+change_entropy = 0.1035579018889503
+probe_hard = true

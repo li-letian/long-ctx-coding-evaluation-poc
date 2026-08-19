@@ -1,0 +1,3 @@
+tests/test_bot.py::TestBotWithoutRequest::test_bot_method_logging[Bot-telegram.Bot]
+tests/test_bot.py::TestBotWithoutRequest::test_bot_method_logging[ExtBot-telegram.ext.ExtBot]
+tests/test_chat.py::TestChatWithoutRequest::test_set_administrator_custom_title

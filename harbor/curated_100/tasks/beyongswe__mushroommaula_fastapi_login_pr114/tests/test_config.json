@@ -1,0 +1,38 @@
+{
+  "instance_id": "mushroommaula_fastapi_login_pr114",
+  "task_type": "depmigrate",
+  "fail_to_pass": [
+    "test_fail_to_pass.py::test_no_pydantic_deprecation_warnings"
+  ],
+  "pass_to_pass": [
+    "tests/test_basic_functionality.py::test_token_expiry[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader[secret_and_algorithm0-loader0]",
+    "tests/test_basic_functionality.py::test_user_loader[secret_and_algorithm0-AsyncMock]",
+    "tests/test_basic_functionality.py::test_user_loader_not_set[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader_returns_none[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader_decorator_syntax_no_args[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader_decorator_syntax_no_args_backwards_compatible[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader_backwards_compatible_syntax_warns[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_user_loader_still_callable[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_token_from_cookie[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_token_from_cookie_raises[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_set_cookie[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_has_scopes_true[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_has_scopes_missing_scopes[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_has_scopes_invalid_token[secret_and_algorithm0]",
+    "tests/test_basic_functionality.py::test_has_scopes_which_are_not_required[secret_and_algorithm0]",
+    "tests/test_advanced/test_exception_handling.py::test_exception_setter_deprecated_warns[secret_and_algorithm0]",
+    "tests/test_advanced/test_exception_handling.py::test_exception_call_cookie_error_user_header_false[secret_and_algorithm0]",
+    "tests/test_advanced/test_exception_handling.py::test_exception_call_raises_no_token_auto_error_off[secret_and_algorithm0]",
+    "tests/test_dependency.py::test_header_dependency",
+    "tests/test_dependency.py::test_cookie_header_fallback",
+    "tests/test_dependency.py::test_scoped_dependency",
+    "tests/test_dependency.py::test_optional_dependency[default_data-0]",
+    "tests/test_dependency.py::test_optional_dependency[invalid_data-1]",
+    "tests/test_advanced/test_exception_handling.py::test_exception_handling",
+    "tests/test_advanced/test_exception_handling.py::test_exception_handling_with_no_token",
+    "tests/test_advanced/test_exception_handling.py::test_exception_changes_no_sub",
+    "tests/test_advanced/test_exception_handling.py::test_exception_changes_invalid_token",
+    "tests/test_advanced/test_middleware.py::test_middleware_authorized"
+  ]
+}

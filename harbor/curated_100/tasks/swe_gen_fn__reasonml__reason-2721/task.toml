@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "bugfix"
+tags = [ "ocaml", "framework", "melange",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_fn__reasonml__reason-2721"
+source_benchmark = "swe_gen_fn"
+repo = "reasonml/reason"
+base_commit = "2dd5bbbe6eddda89fefedf26ba282d0ff688ba48"
+language = "ocaml"
+task_type = "bug_fix"
+context_bracket = "256K"
+composite_score = 9
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 3
+change_entropy = 1.51675116337108
+probe_hard = true

@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "feature"
+tags = [ "haskell", "cli", "accounting",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 3600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_fn__simonmichael__hledger-2522"
+source_benchmark = "swe_gen_fn"
+repo = "simonmichael/hledger"
+base_commit = "c7732c760041aed898d2aee11677fd01c0be7584"
+language = "haskell"
+task_type = "feature_integration"
+context_bracket = "128K"
+composite_score = 9
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 52
+change_entropy = 1.919033524833634
+probe_hard = true

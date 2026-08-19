@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "python-telegram-bot__python-telegram-bot-4151"
+description = "# python-telegram-bot__python-telegram-bot-4151"
+keywords = ["python", "bug_fix", "swe_bench_live"]
+
+[metadata]
+source = "swe_bench_live"
+repo = "python-telegram-bot/python-telegram-bot"
+base_commit = "c0716dd34483b302a9c290d4e61b96a7ee941567"
+created_at = "2024-03-10 19:19:25"
+language = "python"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "256K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "21"
+efferent_coupling = "78"
+change_entropy = "0.6922671131966871"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

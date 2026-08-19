@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "Kotlin__kotlinx-datetime-367"
+description = "# Kotlin__kotlinx-datetime-367"
+keywords = ["kotlin", "bug_fix", "kotlin_bench"]
+
+[metadata]
+source = "kotlin_bench"
+repo = "Kotlin/kotlinx-datetime"
+base_commit = "e721269c9214e941ad7079ac1b0fad1d90e4719d"
+created_at = "2024-03-12T14:24:04Z"
+language = "kotlin"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "53"
+change_entropy = "3.650541690455712"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

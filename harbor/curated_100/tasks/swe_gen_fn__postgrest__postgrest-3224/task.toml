@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "bugfix"
+tags = [ "haskell", "backend", "postgrest",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_fn__postgrest__postgrest-3224"
+source_benchmark = "swe_gen_fn"
+repo = "postgrest/postgrest"
+base_commit = "3432f75ed42dddc49c1553ad8b0c6e3cb84ec209"
+language = "haskell"
+task_type = "bug_fix"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 8
+efferent_coupling = 31
+change_entropy = 2.2419674134034664
+probe_hard = true

@@ -1,0 +1,460 @@
+From dacb433e2f12ca89949a36dec3c8b5528200b789 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Sun, 22 May 2022 21:46:43 +1000
+Subject: [PATCH 01/17] add chunk serializer & tests
+
+---
+ rdflib/tools/chunk_serializer.py         | 135 +++++++++++++++++++++++
+ test/test_tools/test_chunk_serializer.py |  70 ++++++++++++
+ 2 files changed, 205 insertions(+)
+ create mode 100644 rdflib/tools/chunk_serializer.py
+ create mode 100644 test/test_tools/test_chunk_serializer.py
+
+diff --git a/test/test_tools/test_chunk_serializer.py b/test/test_tools/test_chunk_serializer.py
+new file mode 100644
+index 0000000000..22df0c6b2f
+--- /dev/null
++++ b/test/test_tools/test_chunk_serializer.py
+@@ -0,0 +1,70 @@
++import os
++from pathlib import Path
++import tempfile
++
++try:
++    from rdflib import Graph
++    from rdflib.tools.chunk_serializer import serialize_in_chunks
++    from test.data import TEST_DATA_DIR
++except:
++    px = str(Path(__file__).absolute().parent.parent.parent)
++    import sys
++    sys.path.insert(0, px)
++    from rdflib import Graph
++    from rdflib.tools.chunk_serializer import serialize_in_chunks
++    from test.data import TEST_DATA_DIR
++
++
++def test_chunk_by_triples():
++    g = Graph().parse(Path(TEST_DATA_DIR) / "suites/w3c/trig/manifest.ttl")
++    # this graph has 2,848 triples
++
++    # make a temp dir to work with
++    temp_dir_path = Path(tempfile.TemporaryDirectory().name)
++    Path(temp_dir_path).mkdir()
++
++    # serialize into chunks file with 100 triples each
++    serialize_in_chunks(
++        g,
++        max_triples=100,
++        file_name_stem="chunk_100",
++        output_dir=temp_dir_path
++    )
++
++    # count the resultant .nt files, should be math.ceil(2848 / 100) = 25
++    assert len(list(Path(temp_dir_path).glob("*.nt"))) == 25
++
++    # check, when a graph is made from the chunk files, it's isomorphic with original
++    g2 = Graph()
++    for f in Path(temp_dir_path).glob("*.nt"):
++        g2.parse(f, format="nt")
++
++    assert g.isomorphic(g2), "Reconstructed graph is not isomorphic with original"
++
++
++def test_chunk_by_size():
++    g = Graph().parse(Path(TEST_DATA_DIR) / "suites/w3c/trig/manifest.ttl")
++    # as an NT file, this graph is 323kb
++
++    # make a temp dir to work with
++    temp_dir_path = Path(tempfile.TemporaryDirectory().name)
++    Path(temp_dir_path).mkdir()
++
++    # serialize into chunks file of > 50kb each
++    serialize_in_chunks(
++        g,
++        max_file_size_kb=50,
++        file_name_stem="chunk_50k",
++        output_dir=temp_dir_path
++    )
++
++    # check all files are size < 50kb, with a margin up to 60kb
++    for f in Path(temp_dir_path).glob("*.nt"):
++        assert os.path.getsize(f) < 60000
++
++    # check, when a graph is made from the chunk files, it's isomorphic with original
++    g2 = Graph()
++    for f in Path(temp_dir_path).glob("*.nt"):
++        g2.parse(f, format="nt")
++
++    assert g.isomorphic(g2), "Reconstructed graph is not isomorphic with original"
+
+From 83645b1c33a2285776d4b73de433d716c6310dd7 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Sun, 22 May 2022 21:51:22 +1000
+Subject: [PATCH 02/17] blurb
+
+---
+ rdflib/tools/chunk_serializer.py | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/test/test_tools/test_chunk_serializer.py b/test/test_tools/test_chunk_serializer.py
+index 22df0c6b2f..b6d3391ab1 100644
+--- a/test/test_tools/test_chunk_serializer.py
++++ b/test/test_tools/test_chunk_serializer.py
+@@ -6,7 +6,7 @@
+     from rdflib import Graph
+     from rdflib.tools.chunk_serializer import serialize_in_chunks
+     from test.data import TEST_DATA_DIR
+-except:
++except Exception:
+     px = str(Path(__file__).absolute().parent.parent.parent)
+     import sys
+     sys.path.insert(0, px)
+
+From 3249bb08508a51255ff0c5ec586c5b639e07ea3f Mon Sep 17 00:00:00 2001
+From: "pre-commit-ci[bot]"
+ <66853113+pre-commit-ci[bot]@users.noreply.github.com>
+Date: Wed, 25 May 2022 21:40:11 +0000
+Subject: [PATCH 05/17] [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+for more information, see https://pre-commit.ci
+---
+ rdflib/tools/chunk_serializer.py         |  9 +++++----
+ test/test_tools/test_chunk_serializer.py | 19 ++++++++-----------
+ 2 files changed, 13 insertions(+), 15 deletions(-)
+
+diff --git a/test/test_tools/test_chunk_serializer.py b/test/test_tools/test_chunk_serializer.py
+index b6d3391ab1..263a36b78b 100644
+--- a/test/test_tools/test_chunk_serializer.py
++++ b/test/test_tools/test_chunk_serializer.py
+@@ -1,18 +1,21 @@
+ import os
+-from pathlib import Path
+ import tempfile
++from pathlib import Path
+ 
+ try:
++    from test.data import TEST_DATA_DIR
++
+     from rdflib import Graph
+     from rdflib.tools.chunk_serializer import serialize_in_chunks
+-    from test.data import TEST_DATA_DIR
+ except Exception:
+     px = str(Path(__file__).absolute().parent.parent.parent)
+     import sys
++
+     sys.path.insert(0, px)
++    from test.data import TEST_DATA_DIR
++
+     from rdflib import Graph
+     from rdflib.tools.chunk_serializer import serialize_in_chunks
+-    from test.data import TEST_DATA_DIR
+ 
+ 
+ def test_chunk_by_triples():
+@@ -25,10 +28,7 @@ def test_chunk_by_triples():
+ 
+     # serialize into chunks file with 100 triples each
+     serialize_in_chunks(
+-        g,
+-        max_triples=100,
+-        file_name_stem="chunk_100",
+-        output_dir=temp_dir_path
++        g, max_triples=100, file_name_stem="chunk_100", output_dir=temp_dir_path
+     )
+ 
+     # count the resultant .nt files, should be math.ceil(2848 / 100) = 25
+@@ -52,10 +52,7 @@ def test_chunk_by_size():
+ 
+     # serialize into chunks file of > 50kb each
+     serialize_in_chunks(
+-        g,
+-        max_file_size_kb=50,
+-        file_name_stem="chunk_50k",
+-        output_dir=temp_dir_path
++        g, max_file_size_kb=50, file_name_stem="chunk_50k", output_dir=temp_dir_path
+     )
+ 
+     # check all files are size < 50kb, with a margin up to 60kb
+
+From 7449997aa62de2066a0acd5eaec8c583e65beaa5 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Thu, 26 May 2022 13:08:34 +0200
+Subject: [PATCH 06/17] Fix some issues picked up on windows
+
+- Use bytes written as size instead of using `os.path.size()`.
+  The second option here is very dependent on OS behaviour and what is
+  on disk.
+
+- Add all open files to an exit stack so they are closed by the time the
+  function returns.
+
+- Set encoding explicitly to utf-8 on opened files.
+---
+ rdflib/tools/chunk_serializer.py | 69 ++++++++++++++++++--------------
+ 1 file changed, 39 insertions(+), 30 deletions(-)
+
+diff --git a/test/test_tools/test_chunk_serializer.py b/test/test_tools/test_chunk_serializer.py
+index 263a36b78b..45f526b187 100644
+--- a/test/test_tools/test_chunk_serializer.py
++++ b/test/test_tools/test_chunk_serializer.py
+@@ -57,7 +57,7 @@ def test_chunk_by_size():
+ 
+     # check all files are size < 50kb, with a margin up to 60kb
+     for f in Path(temp_dir_path).glob("*.nt"):
+-        assert os.path.getsize(f) < 60000
++        assert os.path.getsize(f) < 50000
+ 
+     # check, when a graph is made from the chunk files, it's isomorphic with original
+     g2 = Graph()
+
+From 82b0675d30c4a451c177e131717fbc29333a2550 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Thu, 14 Jul 2022 17:20:55 +1000
+Subject: [PATCH 08/17] first_file_contains_prefixes -> write_prefixes
+
+---
+ rdflib/tools/chunk_serializer.py | 10 +++++-----
+ 1 file changed, 5 insertions(+), 5 deletions(-)
+
+diff --git a/test/test_tools/test_chunk_serializer.py b/test/test_tools/test_chunk_serializer.py
+index 45f526b187..4f582b1926 100644
+--- a/test/test_tools/test_chunk_serializer.py
++++ b/test/test_tools/test_chunk_serializer.py
+@@ -1,67 +1,173 @@
++from __future__ import annotations
++
++import logging
+ import os
+-import tempfile
++from contextlib import ExitStack
+ from pathlib import Path
++from test.data import TEST_DATA_DIR
++from test.utils import GraphHelper
++from test.utils.graph import cached_graph
++from test.utils.namespace import MF
++from test.utils.path import ctx_chdir
++from typing import TYPE_CHECKING, Any, Dict, Optional, Tuple, Union
+ 
+-try:
+-    from test.data import TEST_DATA_DIR
++import pytest
+ 
+-    from rdflib import Graph
+-    from rdflib.tools.chunk_serializer import serialize_in_chunks
+-except Exception:
+-    px = str(Path(__file__).absolute().parent.parent.parent)
+-    import sys
++from rdflib import Graph
++from rdflib.tools.chunk_serializer import serialize_in_chunks
+ 
+-    sys.path.insert(0, px)
+-    from test.data import TEST_DATA_DIR
++if TYPE_CHECKING:
++    from builtins import ellipsis
+ 
+-    from rdflib import Graph
+-    from rdflib.tools.chunk_serializer import serialize_in_chunks
++logger = logging.getLogger(__name__)
+ 
+ 
+-def test_chunk_by_triples():
+-    g = Graph().parse(Path(TEST_DATA_DIR) / "suites/w3c/trig/manifest.ttl")
++def test_chunk_by_triples(tmp_path: Path):
++    g = cached_graph((TEST_DATA_DIR / "suites/w3c/trig/manifest.ttl",))
+     # this graph has 2,848 triples
+ 
+-    # make a temp dir to work with
+-    temp_dir_path = Path(tempfile.TemporaryDirectory().name)
+-    Path(temp_dir_path).mkdir()
+-
+     # serialize into chunks file with 100 triples each
+     serialize_in_chunks(
+-        g, max_triples=100, file_name_stem="chunk_100", output_dir=temp_dir_path
++        g, max_triples=100, file_name_stem="chunk_100", output_dir=tmp_path
+     )
+ 
+     # count the resultant .nt files, should be math.ceil(2848 / 100) = 25
+-    assert len(list(Path(temp_dir_path).glob("*.nt"))) == 25
++    assert len(list(tmp_path.glob("*.nt"))) == 25
+ 
+     # check, when a graph is made from the chunk files, it's isomorphic with original
+     g2 = Graph()
+-    for f in Path(temp_dir_path).glob("*.nt"):
++    for f in tmp_path.glob("*.nt"):
+         g2.parse(f, format="nt")
+ 
+     assert g.isomorphic(g2), "Reconstructed graph is not isomorphic with original"
+ 
+ 
+-def test_chunk_by_size():
+-    g = Graph().parse(Path(TEST_DATA_DIR) / "suites/w3c/trig/manifest.ttl")
++def test_chunk_by_size(tmp_path: Path):
++    g = cached_graph((TEST_DATA_DIR / "suites/w3c/trig/manifest.ttl",))
+     # as an NT file, this graph is 323kb
+ 
+-    # make a temp dir to work with
+-    temp_dir_path = Path(tempfile.TemporaryDirectory().name)
+-    Path(temp_dir_path).mkdir()
+-
+     # serialize into chunks file of > 50kb each
+     serialize_in_chunks(
+-        g, max_file_size_kb=50, file_name_stem="chunk_50k", output_dir=temp_dir_path
++        g, max_file_size_kb=50, file_name_stem="chunk_50k", output_dir=tmp_path
+     )
+ 
+     # check all files are size < 50kb, with a margin up to 60kb
+-    for f in Path(temp_dir_path).glob("*.nt"):
++    for f in Path(tmp_path).glob("*.nt"):
+         assert os.path.getsize(f) < 50000
+ 
+     # check, when a graph is made from the chunk files, it's isomorphic with original
+     g2 = Graph()
+-    for f in Path(temp_dir_path).glob("*.nt"):
++    for f in Path(tmp_path).glob("*.nt"):
+         g2.parse(f, format="nt")
+ 
+     assert g.isomorphic(g2), "Reconstructed graph is not isomorphic with original"
++
++
++@pytest.mark.parametrize(
++    [
++        "test_graph_path",
++        "max_triples",
++        "max_file_size_kb",
++        "write_prefixes",
++        "set_output_dir",
++        "expected_file_count",
++    ],
++    [
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", ..., ..., False, True, 1),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", ..., ..., True, False, 2),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", ..., 5, True, False, (3, 7)),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", ..., 1, False, True, (15, 25)),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", 10000, 1, False, True, (15, 25)),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", 20, ..., False, True, 5),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", 20, ..., True, True, 6),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", 100, ..., True, True, 2),
++        (TEST_DATA_DIR / "defined_namespaces/mf.ttl", 100, ..., False, True, 1),
++    ],
++)
++def test_chuking(
++    tmp_path: Path,
++    test_graph_path: Path,
++    max_triples: Union[ellipsis, int],
++    max_file_size_kb: Union[ellipsis, int, None],
++    write_prefixes: bool,
++    set_output_dir: bool,
++    expected_file_count: Optional[Union[int, Tuple[Optional[int], Optional[int]]]],
++) -> None:
++    test_graph = cached_graph((test_graph_path,))
++    kwargs: Dict[str, Any] = {"write_prefixes": write_prefixes}
++    if max_triples is not ...:
++        kwargs["max_triples"] = max_triples
++    if max_file_size_kb is not ...:
++        kwargs["max_file_size_kb"] = max_file_size_kb
++    logger.debug("kwargs = %s", kwargs)
++    with ExitStack() as xstack:
++        if set_output_dir:
++            kwargs["output_dir"] = tmp_path
++        else:
++            xstack.enter_context(ctx_chdir(tmp_path))
++        serialize_in_chunks(test_graph, **kwargs)
++
++    # set the values to defaults if they were elided in test parameters.
++    if max_file_size_kb is ...:
++        max_file_size_kb = None
++    if max_triples is ...:
++        max_triples = 10000
++
++    stem = "chunk"
++
++    output_paths = set(item.relative_to(tmp_path) for item in tmp_path.glob("**/*"))
++    # output_filenames = set(f"{item}" for item in output_paths)
++
++    if logger.isEnabledFor(logging.DEBUG):
++        logger.debug("tmp_path = %s files = %s", tmp_path, output_paths)
++
++    if isinstance(expected_file_count, tuple):
++        if expected_file_count[0] is not None:
++            assert expected_file_count[0] <= len(output_paths)
++        if expected_file_count[1] is not None:
++            assert expected_file_count[1] >= len(output_paths)
++    elif isinstance(expected_file_count, int):
++        assert expected_file_count == len(output_paths)
++
++    recovered_graph = Graph(bind_namespaces="none")
++
++    if write_prefixes is True:
++        prefixes_path = Path(f"{stem}_000000.ttl")
++        assert prefixes_path in output_paths
++        output_paths.remove(prefixes_path)
++        recovered_graph.parse(tmp_path / prefixes_path, format="turtle")
++        namespaces_data = (tmp_path / prefixes_path).read_text("utf-8")
++        assert f"{MF}" in namespaces_data
++
++    if len(output_paths) == 1:
++        all_file = Path(f"{stem}_all.nt")
++        assert all_file in output_paths
++        all_file = tmp_path / all_file
++        file_bytes = all_file.read_bytes()
++        recovered_graph.parse(all_file, format="nt")
++        if isinstance(max_file_size_kb, int):
++            assert len(file_bytes) <= (max_file_size_kb * 1000)
++        elif isinstance(max_triples, int):
++            assert len(recovered_graph) <= max_triples
++
++    elif max_file_size_kb is not None:
++        assert isinstance(max_file_size_kb, int)
++        for output_path in output_paths:
++            output_path = tmp_path / output_path
++            file_bytes = output_path.read_bytes()
++            assert len(file_bytes) <= (max_file_size_kb * 1000)
++            logger.debug("reading %s", output_path)
++            recovered_graph.parse(output_path, format="nt")
++    else:
++        assert isinstance(max_triples, int)
++        for output_path in output_paths:
++            output_path = tmp_path / output_path
++            file_bytes = output_path.read_bytes()
++            triple_count = len(recovered_graph)
++            logger.debug("reading %s", output_path)
++            recovered_graph.parse(output_path, format="nt")
++            extra_triples = len(recovered_graph) - triple_count
++            assert extra_triples <= max_triples
++
++    logger.debug("checking isomorphism")
++    GraphHelper.assert_isomorphic(test_graph, recovered_graph)
+diff --git a/test/utils/path.py b/test/utils/path.py
+new file mode 100644
+index 0000000000..40717474fd
+--- /dev/null
++++ b/test/utils/path.py
+@@ -0,0 +1,17 @@
++import os
++from contextlib import contextmanager
++from pathlib import PurePath
++from typing import Iterator, TypeVar, Union
++
++PathLike = Union[PurePath, str]
++PathLikeT = TypeVar("PathLikeT", bound=PathLike)
++
++
++@contextmanager
++def ctx_chdir(newdir: PathLikeT) -> Iterator[PathLikeT]:
++    cwd = os.getcwd()
++    try:
++        os.chdir(f"{newdir}")
++        yield newdir
++    finally:
++        os.chdir(cwd)
+
+From d0685fef6a386e99949d27ee10d1e809a9525e05 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Wed, 10 Aug 2022 02:14:24 +0200
+Subject: [PATCH 15/17] Fix typing of nt
+
+Incorrectly interpreted something as a bug in typeshed.
+---
+ rdflib/plugins/serializers/nt.py | 14 ++++++++------
+ 1 file changed, 8 insertions(+), 6 deletions(-)
+

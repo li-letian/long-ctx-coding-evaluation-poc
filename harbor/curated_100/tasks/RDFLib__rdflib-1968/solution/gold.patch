@@ -1,0 +1,978 @@
+From dacb433e2f12ca89949a36dec3c8b5528200b789 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Sun, 22 May 2022 21:46:43 +1000
+Subject: [PATCH 01/17] add chunk serializer & tests
+
+---
+ rdflib/tools/chunk_serializer.py         | 135 +++++++++++++++++++++++
+ test/test_tools/test_chunk_serializer.py |  70 ++++++++++++
+ 2 files changed, 205 insertions(+)
+ create mode 100644 rdflib/tools/chunk_serializer.py
+ create mode 100644 test/test_tools/test_chunk_serializer.py
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+new file mode 100644
+index 0000000000..5be70fd3a8
+--- /dev/null
++++ b/rdflib/tools/chunk_serializer.py
+@@ -0,0 +1,135 @@
++from pathlib import Path
++import os
++
++try:
++    from rdflib import Graph, Literal
++except:
++    import sys
++    sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute()))
++    from rdflib import Graph, Literal
++
++__all__ = ["serialize_in_chunks"]
++
++
++def serialize_in_chunks(
++    g: Graph,
++    max_file_size_kb: int = None,
++    max_triples: int = None,
++    file_name_stem: str = "chunk",
++    output_dir: Path = Path(__file__).parent,
++    first_file_contains_prefixes: bool = False,
++):
++    """
++    Serializes a given Graph into a series of n-triples with a given length
++
++    max_file_size_kb:
++        Maximum size per NT file in MB
++        Equivalent to ~6,000 triples
++
++    max_triples:
++        Maximum size per NT file in triples
++        Equivalent to lines in file
++
++    file_name_stem:
++        Prefix of each file name
++        e.g. "chunk" = chunk_001.nt, chunk_002.nt...
++
++    output_dir:
++        The directory you want the files to be written to
++
++    first_file_contains_prefixes:
++        The first file created is a Turtle file containing original graph prefixes
++
++
++    See ../test/test_tools/test_chunk_serializer.py for examples of this in use.
++    """
++
++    if not output_dir.is_dir():
++        raise ValueError(
++            "If you specify an output_dir, it must actually be a directory!")
++
++    def _nt_row(triple):
++        if isinstance(triple[2], Literal):
++            return "%s %s %s .\n" % (
++                triple[0].n3(),
++                triple[1].n3(),
++                _quote_literal(triple[2]),
++            )
++        else:
++            return "%s %s %s .\n" % (triple[0].n3(), triple[1].n3(), triple[2].n3())
++
++    def _quote_literal(l_):
++        """
++        a simpler version of term.Literal.n3()
++        """
++
++        encoded = _quote_encode(l_)
++
++        if l_.language:
++            if l_.datatype:
++                raise Exception("Literal has datatype AND language!")
++            return "%s@%s" % (encoded, l_.language)
++        elif l_.datatype:
++            return "%s^^<%s>" % (encoded, l_.datatype)
++        else:
++            return "%s" % encoded
++
++    def _quote_encode(l_):
++        return '"%s"' % l_.replace("\\", "\\\\").replace("\n", "\\n").replace(
++            '"', '\\"'
++        ).replace("\r", "\\r")
++
++    def _start_new_file(file_no):
++        fp = Path(output_dir) / f"{file_name_stem}_{str(file_no).zfill(6)}.nt"
++        fh = open(fp, "a")
++        return fp, fh
++
++    def _serialize_prefixes(g):
++        pres = []
++        for k, v in g.namespace_manager.namespaces():
++            pres.append(f"PREFIX {k}: <{v}>")
++
++        return "\n".join(sorted(pres)) + "\n"
++
++    if first_file_contains_prefixes:
++        with open(Path(output_dir) / f"{file_name_stem}_000000.ttl", "w") as fh:
++            fh.write(_serialize_prefixes(g))
++
++    if max_triples is not None:
++        triples_not_bytes = True
++    elif max_file_size_kb is not None:
++        triples_not_bytes = False
++    else:
++        triples_not_bytes = True
++        max_triples = 10000
++
++    if triples_not_bytes:
++        # count the triples in the graph
++        graph_length = len(g)
++
++        if graph_length <= max_triples:
++            # the graph is less than max so just NT serialize the whole thing
++            g.serialize(
++                destination=Path(output_dir) / f"{file_name_stem}_all.nt",
++                format="nt"
++            )
++        else:
++            # graph_length is > max_lines, make enough files for all graph
++            # no_files = math.ceil(graph_length / max_triples)
++            file_no = 1 if first_file_contains_prefixes else 0
++            for i, t in enumerate(g.triples((None, None, None))):
++                if i % max_triples == 0:
++                    fp, fh = _start_new_file(file_no)
++                    file_no += 1
++                fh.write(_nt_row(t))
++        return
++    else:
++        file_no = 1 if first_file_contains_prefixes else 0
++        for i, t in enumerate(g.triples((None, None, None))):
++            if i == 0:
++                fp, fh = _start_new_file(file_no)
++            elif os.path.getsize(fp) >= max_file_size_kb * 1000:
++                file_no += 1
++                fp, fh = _start_new_file(file_no)
++
++            fh.write(_nt_row(t))
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 5be70fd3a8..eab601de1e 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -1,3 +1,11 @@
++"""
++This file provides a single function `serialize_in_chunks()` which can serialize a
++Graph into a number of NT files with a maximum number of triples or maximum file size.
++
++There is an option to preserve any prefixes declared for the original graph in the first
++file, which will be a Turtle file.
++"""
++
+ from pathlib import Path
+ import os
+ 
+
+From f1859f6a4f19c8658f55c0e825f04f2f04a490fa Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Sun, 22 May 2022 22:05:47 +1000
+Subject: [PATCH 03/17] fix some mypy
+
+---
+ rdflib/tools/chunk_serializer.py | 30 +++++++++++-------------------
+ 1 file changed, 11 insertions(+), 19 deletions(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index eab601de1e..a6097e9410 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -21,8 +21,8 @@
+ 
+ def serialize_in_chunks(
+     g: Graph,
++    max_triples: int = 10000,
+     max_file_size_kb: int = None,
+-    max_triples: int = None,
+     file_name_stem: str = "chunk",
+     output_dir: Path = Path(__file__).parent,
+     first_file_contains_prefixes: bool = False,
+@@ -103,15 +103,17 @@ def _serialize_prefixes(g):
+         with open(Path(output_dir) / f"{file_name_stem}_000000.ttl", "w") as fh:
+             fh.write(_serialize_prefixes(g))
+ 
+-    if max_triples is not None:
+-        triples_not_bytes = True
+-    elif max_file_size_kb is not None:
+-        triples_not_bytes = False
+-    else:
+-        triples_not_bytes = True
+-        max_triples = 10000
++    if max_file_size_kb is not None:
++        file_no = 1 if first_file_contains_prefixes else 0
++        for i, t in enumerate(g.triples((None, None, None))):
++            if i == 0:
++                fp, fh = _start_new_file(file_no)
++            elif os.path.getsize(fp) >= max_file_size_kb * 1000:
++                file_no += 1
++                fp, fh = _start_new_file(file_no)
+ 
+-    if triples_not_bytes:
++            fh.write(_nt_row(t))
++    else:
+         # count the triples in the graph
+         graph_length = len(g)
+ 
+@@ -131,13 +133,3 @@ def _serialize_prefixes(g):
+                     file_no += 1
+                 fh.write(_nt_row(t))
+         return
+-    else:
+-        file_no = 1 if first_file_contains_prefixes else 0
+-        for i, t in enumerate(g.triples((None, None, None))):
+-            if i == 0:
+-                fp, fh = _start_new_file(file_no)
+-            elif os.path.getsize(fp) >= max_file_size_kb * 1000:
+-                file_no += 1
+-                fp, fh = _start_new_file(file_no)
+-
+-            fh.write(_nt_row(t))
+
+From 7db42322ab2895ba957580585618d06690d3a7a1 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Wed, 25 May 2022 23:38:16 +0200
+Subject: [PATCH 04/17] Add type to except statements.
+
+---
+ rdflib/tools/chunk_serializer.py         | 2 +-
+ test/test_tools/test_chunk_serializer.py | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index a6097e9410..489668d734 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -11,7 +11,7 @@
+ 
+ try:
+     from rdflib import Graph, Literal
+-except:
++except Exception:
+     import sys
+     sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute()))
+     from rdflib import Graph, Literal
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 489668d734..286ef9d8dc 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -6,13 +6,14 @@
+ file, which will be a Turtle file.
+ """
+ 
+-from pathlib import Path
+ import os
++from pathlib import Path
+ 
+ try:
+     from rdflib import Graph, Literal
+ except Exception:
+     import sys
++
+     sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute()))
+     from rdflib import Graph, Literal
+ 
+@@ -54,7 +55,8 @@ def serialize_in_chunks(
+ 
+     if not output_dir.is_dir():
+         raise ValueError(
+-            "If you specify an output_dir, it must actually be a directory!")
++            "If you specify an output_dir, it must actually be a directory!"
++        )
+ 
+     def _nt_row(triple):
+         if isinstance(triple[2], Literal):
+@@ -120,8 +122,7 @@ def _serialize_prefixes(g):
+         if graph_length <= max_triples:
+             # the graph is less than max so just NT serialize the whole thing
+             g.serialize(
+-                destination=Path(output_dir) / f"{file_name_stem}_all.nt",
+-                format="nt"
++                destination=Path(output_dir) / f"{file_name_stem}_all.nt", format="nt"
+             )
+         else:
+             # graph_length is > max_lines, make enough files for all graph
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 286ef9d8dc..5e2fc236ef 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -6,7 +6,7 @@
+ file, which will be a Turtle file.
+ """
+ 
+-import os
++from contextlib import ExitStack, contextmanager
+ from pathlib import Path
+ 
+ try:
+@@ -89,10 +89,11 @@ def _quote_encode(l_):
+             '"', '\\"'
+         ).replace("\r", "\\r")
+ 
++    @contextmanager
+     def _start_new_file(file_no):
+         fp = Path(output_dir) / f"{file_name_stem}_{str(file_no).zfill(6)}.nt"
+-        fh = open(fp, "a")
+-        return fp, fh
++        with open(fp, "a", encoding="utf-8") as fh:
++            yield fp, fh
+ 
+     def _serialize_prefixes(g):
+         pres = []
+@@ -102,35 +103,43 @@ def _serialize_prefixes(g):
+         return "\n".join(sorted(pres)) + "\n"
+ 
+     if first_file_contains_prefixes:
+-        with open(Path(output_dir) / f"{file_name_stem}_000000.ttl", "w") as fh:
++        with open(
++            Path(output_dir) / f"{file_name_stem}_000000.ttl", "w", encoding="utf-8"
++        ) as fh:
+             fh.write(_serialize_prefixes(g))
+ 
+-    if max_file_size_kb is not None:
+-        file_no = 1 if first_file_contains_prefixes else 0
+-        for i, t in enumerate(g.triples((None, None, None))):
+-            if i == 0:
+-                fp, fh = _start_new_file(file_no)
+-            elif os.path.getsize(fp) >= max_file_size_kb * 1000:
+-                file_no += 1
+-                fp, fh = _start_new_file(file_no)
+-
+-            fh.write(_nt_row(t))
+-    else:
+-        # count the triples in the graph
+-        graph_length = len(g)
+-
+-        if graph_length <= max_triples:
+-            # the graph is less than max so just NT serialize the whole thing
+-            g.serialize(
+-                destination=Path(output_dir) / f"{file_name_stem}_all.nt", format="nt"
+-            )
+-        else:
+-            # graph_length is > max_lines, make enough files for all graph
+-            # no_files = math.ceil(graph_length / max_triples)
++    bytes_written = 0
++    with ExitStack() as xstack:
++        if max_file_size_kb is not None:
+             file_no = 1 if first_file_contains_prefixes else 0
+             for i, t in enumerate(g.triples((None, None, None))):
+-                if i % max_triples == 0:
+-                    fp, fh = _start_new_file(file_no)
++                if i == 0:
++                    fp, fh = xstack.enter_context(_start_new_file(file_no))
++                    bytes_written = 0
++                elif bytes_written >= max_file_size_kb * 1000:
+                     file_no += 1
+-                fh.write(_nt_row(t))
+-        return
++                    fp, fh = xstack.enter_context(_start_new_file(file_no))
++                    bytes_written = 0
++
++                bytes_written += fh.write(_nt_row(t))
++        else:
++            # count the triples in the graph
++            graph_length = len(g)
++
++            if graph_length <= max_triples:
++                # the graph is less than max so just NT serialize the whole thing
++                g.serialize(
++                    destination=Path(output_dir) / f"{file_name_stem}_all.nt",
++                    format="nt",
++                )
++            else:
++                # graph_length is > max_lines, make enough files for all graph
++                # no_files = math.ceil(graph_length / max_triples)
++                file_no = 1 if first_file_contains_prefixes else 0
++                for i, t in enumerate(g.triples((None, None, None))):
++                    if i % max_triples == 0:
++                        fp, fh = xstack.enter_context(_start_new_file(file_no))
++                        bytes_written = 0
++                        file_no += 1
++                    bytes_written += fh.write(_nt_row(t))
++            return
+
+From 5d3874c599859e28b85a18902a1afc7eba022d26 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Thu, 26 May 2022 13:41:42 +0200
+Subject: [PATCH 07/17] Some improvements
+
+- Very that writing triple won't exceed max file size before writing
+  instead of after writing.
+
+  This also necesitates using binary mode for file IO so that an
+  accurate byte count can be obtained.
+---
+ rdflib/tools/chunk_serializer.py         | 25 +++++++++++++++---------
+ test/test_tools/test_chunk_serializer.py |  2 +-
+ 2 files changed, 17 insertions(+), 10 deletions(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 5e2fc236ef..50eb8c2b68 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -8,6 +8,7 @@
+ 
+ from contextlib import ExitStack, contextmanager
+ from pathlib import Path
++from typing import BinaryIO, Generator, Tuple
+ 
+ try:
+     from rdflib import Graph, Literal
+@@ -90,9 +91,9 @@ def _quote_encode(l_):
+         ).replace("\r", "\\r")
+ 
+     @contextmanager
+-    def _start_new_file(file_no):
++    def _start_new_file(file_no: int) -> Generator[Tuple[Path, BinaryIO], None, None]:
+         fp = Path(output_dir) / f"{file_name_stem}_{str(file_no).zfill(6)}.nt"
+-        with open(fp, "a", encoding="utf-8") as fh:
++        with open(fp, "ab") as fh:
+             yield fp, fh
+ 
+     def _serialize_prefixes(g):
+@@ -111,17 +112,24 @@ def _serialize_prefixes(g):
+     bytes_written = 0
+     with ExitStack() as xstack:
+         if max_file_size_kb is not None:
++            max_file_size = max_file_size_kb * 1000
+             file_no = 1 if first_file_contains_prefixes else 0
+             for i, t in enumerate(g.triples((None, None, None))):
++                row_bytes = _nt_row(t).encode("utf-8")
++                if len(row_bytes) > max_file_size:
++                    raise ValueError(
++                        f"cannot write triple {t!r} as it's serialized size of {row_bytes / 1000} exceeds max_file_size_kb = {max_file_size_kb}"
++                    )
+                 if i == 0:
+-                    fp, fh = xstack.enter_context(_start_new_file(file_no))
++                    fp, fhb = xstack.enter_context(_start_new_file(file_no))
+                     bytes_written = 0
+-                elif bytes_written >= max_file_size_kb * 1000:
++                elif (bytes_written + len(row_bytes)) >= max_file_size:
+                     file_no += 1
+-                    fp, fh = xstack.enter_context(_start_new_file(file_no))
++                    fp, fhb = xstack.enter_context(_start_new_file(file_no))
+                     bytes_written = 0
+ 
+-                bytes_written += fh.write(_nt_row(t))
++                bytes_written += fhb.write(row_bytes)
++
+         else:
+             # count the triples in the graph
+             graph_length = len(g)
+@@ -138,8 +146,7 @@ def _serialize_prefixes(g):
+                 file_no = 1 if first_file_contains_prefixes else 0
+                 for i, t in enumerate(g.triples((None, None, None))):
+                     if i % max_triples == 0:
+-                        fp, fh = xstack.enter_context(_start_new_file(file_no))
+-                        bytes_written = 0
++                        fp, fhb = xstack.enter_context(_start_new_file(file_no))
+                         file_no += 1
+-                    bytes_written += fh.write(_nt_row(t))
++                    fhb.write(_nt_row(t).encode("utf-8"))
+             return
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 50eb8c2b68..730a5c1df8 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -27,7 +27,7 @@ def serialize_in_chunks(
+     max_file_size_kb: int = None,
+     file_name_stem: str = "chunk",
+     output_dir: Path = Path(__file__).parent,
+-    first_file_contains_prefixes: bool = False,
++    write_prefixes: bool = False,
+ ):
+     """
+     Serializes a given Graph into a series of n-triples with a given length
+@@ -47,7 +47,7 @@ def serialize_in_chunks(
+     output_dir:
+         The directory you want the files to be written to
+ 
+-    first_file_contains_prefixes:
++    write_prefixes:
+         The first file created is a Turtle file containing original graph prefixes
+ 
+ 
+@@ -103,7 +103,7 @@ def _serialize_prefixes(g):
+ 
+         return "\n".join(sorted(pres)) + "\n"
+ 
+-    if first_file_contains_prefixes:
++    if write_prefixes:
+         with open(
+             Path(output_dir) / f"{file_name_stem}_000000.ttl", "w", encoding="utf-8"
+         ) as fh:
+@@ -113,7 +113,7 @@ def _serialize_prefixes(g):
+     with ExitStack() as xstack:
+         if max_file_size_kb is not None:
+             max_file_size = max_file_size_kb * 1000
+-            file_no = 1 if first_file_contains_prefixes else 0
++            file_no = 1 if write_prefixes else 0
+             for i, t in enumerate(g.triples((None, None, None))):
+                 row_bytes = _nt_row(t).encode("utf-8")
+                 if len(row_bytes) > max_file_size:
+@@ -143,7 +143,7 @@ def _serialize_prefixes(g):
+             else:
+                 # graph_length is > max_lines, make enough files for all graph
+                 # no_files = math.ceil(graph_length / max_triples)
+-                file_no = 1 if first_file_contains_prefixes else 0
++                file_no = 1 if write_prefixes else 0
+                 for i, t in enumerate(g.triples((None, None, None))):
+                     if i % max_triples == 0:
+                         fp, fhb = xstack.enter_context(_start_new_file(file_no))
+
+From 857088a5eccb65095965eeb3ee8e06e7914fd114 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Thu, 14 Jul 2022 17:28:26 +1000
+Subject: [PATCH 09/17] Path(__file__).parent -> Path.cwd()
+
+---
+ rdflib/tools/chunk_serializer.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 730a5c1df8..6aaa4ff76f 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -26,7 +26,7 @@ def serialize_in_chunks(
+     max_triples: int = 10000,
+     max_file_size_kb: int = None,
+     file_name_stem: str = "chunk",
+-    output_dir: Path = Path(__file__).parent,
++    output_dir: Path = Path.cwd(),
+     write_prefixes: bool = False,
+ ):
+     """
+
+From 0042a315372244f2e71f427545c94cee1a19a630 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Thu, 14 Jul 2022 17:31:20 +1000
+Subject: [PATCH 10/17] max_file_size_kb: int = None -> max_file_size_kb:
+ Optional[int] = None
+
+---
+ rdflib/tools/chunk_serializer.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 6aaa4ff76f..2e3076f13d 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -24,7 +24,7 @@
+ def serialize_in_chunks(
+     g: Graph,
+     max_triples: int = 10000,
+-    max_file_size_kb: int = None,
++    max_file_size_kb: Optional[int] = None,
+     file_name_stem: str = "chunk",
+     output_dir: Path = Path.cwd(),
+     write_prefixes: bool = False,
+
+From 0a9529b90849a9ce77ff516f87912cb8830a4da4 Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Thu, 14 Jul 2022 17:34:35 +1000
+Subject: [PATCH 11/17] Note about max_file_size_kb & max_triples being set
+
+---
+ rdflib/tools/chunk_serializer.py | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 2e3076f13d..04a1f43a0c 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -30,15 +30,17 @@ def serialize_in_chunks(
+     write_prefixes: bool = False,
+ ):
+     """
+-    Serializes a given Graph into a series of n-triples with a given length
++    Serializes a given Graph into a series of n-triples with a given length.
+ 
+     max_file_size_kb:
+-        Maximum size per NT file in MB
+-        Equivalent to ~6,000 triples
++        Maximum size per NT file in kB
++        Equivalent to ~6,000 triples, depending on Literal sizes
+ 
+     max_triples:
+         Maximum size per NT file in triples
+         Equivalent to lines in file
++        
++        If both this parameter and max_file_size_kb are set, max_file_size_kb will be used
+ 
+     file_name_stem:
+         Prefix of each file name
+
+From df9f4c42ebb7bae03786fb27e20d2f9986877e2b Mon Sep 17 00:00:00 2001
+From: Nicholas Car <nick@kurrawong.net>
+Date: Thu, 14 Jul 2022 17:36:46 +1000
+Subject: [PATCH 12/17] chunk_001.nt -> chunk_000001.nt
+
+---
+ rdflib/tools/chunk_serializer.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 04a1f43a0c..9a767cf098 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -44,7 +44,7 @@ def serialize_in_chunks(
+ 
+     file_name_stem:
+         Prefix of each file name
+-        e.g. "chunk" = chunk_001.nt, chunk_002.nt...
++        e.g. "chunk" = chunk_000001.nt, chunk_000002.nt...
+ 
+     output_dir:
+         The directory you want the files to be written to
+
+From 49d9c06dfba8ff4bd29dadc946ed8f420b228fff Mon Sep 17 00:00:00 2001
+From: "pre-commit-ci[bot]"
+ <66853113+pre-commit-ci[bot]@users.noreply.github.com>
+Date: Tue, 9 Aug 2022 19:25:24 +0000
+Subject: [PATCH 13/17] [pre-commit.ci] auto fixes from pre-commit.com hooks
+
+for more information, see https://pre-commit.ci
+---
+ rdflib/tools/chunk_serializer.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index 9a767cf098..e82f729a0a 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -39,7 +39,7 @@ def serialize_in_chunks(
+     max_triples:
+         Maximum size per NT file in triples
+         Equivalent to lines in file
+-        
++
+         If both this parameter and max_file_size_kb are set, max_file_size_kb will be used
+ 
+     file_name_stem:
+
+From 0c82884f348db81aecab64e194070709b5d45689 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Wed, 10 Aug 2022 01:57:39 +0200
+Subject: [PATCH 14/17] minor improvements
+
+- Add type hints to rdflib.plugins.serializers.nt
+- Use functions from rdflib.plugins.serializers.nt instead of copying
+  them.
+- Don't use `Path.cwd()` in default argument as this is set at import
+  time and will not change if the user does chdir.
+- Fix docstring.
+- Add some paramaterized testing.
+---
+ rdflib/plugins/serializers/nt.py         |  29 ++--
+ rdflib/tools/chunk_serializer.py         |  86 +++++-------
+ test/test_tools/test_chunk_serializer.py | 166 +++++++++++++++++++----
+ test/utils/path.py                       |  17 +++
+ 4 files changed, 205 insertions(+), 93 deletions(-)
+ create mode 100644 test/utils/path.py
+
+diff --git a/rdflib/plugins/serializers/nt.py b/rdflib/plugins/serializers/nt.py
+index 913dbedf16..fa8e37d727 100644
+--- a/rdflib/plugins/serializers/nt.py
++++ b/rdflib/plugins/serializers/nt.py
+@@ -1,3 +1,5 @@
++from __future__ import annotations
++
+ """
+ N-Triples RDF graph serializer for RDFLib.
+ See <http://www.w3.org/TR/rdf-testcases/#ntriples> for details about the
+@@ -5,12 +7,15 @@
+ """
+ import codecs
+ import warnings
+-from typing import IO, Optional
++from typing import IO, TYPE_CHECKING, Optional, Tuple, Union
+ 
+ from rdflib.graph import Graph
+ from rdflib.serializer import Serializer
+ from rdflib.term import Literal
+ 
++if TYPE_CHECKING:
++    from rdflib.graph import _TripleType
++
+ __all__ = ["NTSerializer"]
+ 
+ 
+@@ -52,18 +57,20 @@ def __init__(self, store: Graph):
+         Serializer.__init__(self, store)  # default to utf-8
+ 
+ 
+-def _nt_row(triple):
++def _nt_row(triple: _TripleType):
+     if isinstance(triple[2], Literal):
+         return "%s %s %s .\n" % (
+-            triple[0].n3(),
+-            triple[1].n3(),
++            # type error: "Node" has no attribute "n3"
++            triple[0].n3(),  # type: ignore[attr-defined]
++            triple[1].n3(),  # type: ignore[attr-defined]
+             _quoteLiteral(triple[2]),
+         )
+     else:
+-        return "%s %s %s .\n" % (triple[0].n3(), triple[1].n3(), triple[2].n3())
++        # type error: "Node" has no attribute "n3"
++        return "%s %s %s .\n" % (triple[0].n3(), triple[1].n3(), triple[2].n3())  # type: ignore[attr-defined]
+ 
+ 
+-def _quoteLiteral(l_):
++def _quoteLiteral(l_: Literal) -> str:  # noqa: N802
+     """
+     a simpler version of term.Literal.n3()
+     """
+@@ -80,13 +87,15 @@ def _quoteLiteral(l_):
+         return "%s" % encoded
+ 
+ 
+-def _quote_encode(l_):
++def _quote_encode(l_: str) -> str:
+     return '"%s"' % l_.replace("\\", "\\\\").replace("\n", "\\n").replace(
+         '"', '\\"'
+     ).replace("\r", "\\r")
+ 
+ 
+-def _nt_unicode_error_resolver(err):
++def _nt_unicode_error_resolver(
++    err: UnicodeEncodeError,
++) -> Tuple[Union[str, bytes], int]:
+     """
+     Do unicode char replaces as defined in https://www.w3.org/TR/2004/REC-rdf-testcases-20040210/#ntrip_strings
+     """
+@@ -100,4 +109,6 @@ def _replace_single(c):
+     return "".join(_replace_single(c) for c in string), err.end
+ 
+ 
+-codecs.register_error("_rdflib_nt_escape", _nt_unicode_error_resolver)
++# type error: Argument 2 to "register_error" has incompatible type "Callable[[UnicodeEncodeError], Tuple[Union[str, bytes], int]]"; expected "Callable[[UnicodeError], Tuple[Union[str, bytes], int]]"
++# type error note: this is a suspected error in typeshed https://github.com/python/typeshed/issues/8514
++codecs.register_error("_rdflib_nt_escape", _nt_unicode_error_resolver)  # type: ignore[arg-type]
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index e82f729a0a..c40772a747 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -8,15 +8,15 @@
+ 
+ from contextlib import ExitStack, contextmanager
+ from pathlib import Path
+-from typing import BinaryIO, Generator, Tuple
++from typing import TYPE_CHECKING, BinaryIO, Generator, Optional, Tuple
+ 
+-try:
+-    from rdflib import Graph, Literal
+-except Exception:
+-    import sys
++from rdflib.graph import Graph
++from rdflib.plugins.serializers.nt import _nt_row
+ 
+-    sys.path.insert(0, str(Path(__file__).parent.parent.parent.absolute()))
+-    from rdflib import Graph, Literal
++# from rdflib.term import Literal
++
++# if TYPE_CHECKING:
++#     from rdflib.graph import _TriplePatternType
+ 
+ __all__ = ["serialize_in_chunks"]
+ 
+@@ -26,79 +26,57 @@ def serialize_in_chunks(
+     max_triples: int = 10000,
+     max_file_size_kb: Optional[int] = None,
+     file_name_stem: str = "chunk",
+-    output_dir: Path = Path.cwd(),
++    output_dir: Optional[Path] = None,
+     write_prefixes: bool = False,
+-):
++) -> None:
+     """
+     Serializes a given Graph into a series of n-triples with a given length.
+ 
+-    max_file_size_kb:
+-        Maximum size per NT file in kB
+-        Equivalent to ~6,000 triples, depending on Literal sizes
++    :param g:
++        The graph to serialize.
++
++    :param max_file_size_kb:
++        Maximum size per NT file in kB (1,000 bytes)
++        Equivalent to ~6,000 triples, depending on Literal sizes.
+ 
+-    max_triples:
++    :param max_triples:
+         Maximum size per NT file in triples
+-        Equivalent to lines in file
++        Equivalent to lines in file.
+ 
+-        If both this parameter and max_file_size_kb are set, max_file_size_kb will be used
++        If both this parameter and max_file_size_kb are set, max_file_size_kb will be used.
+ 
+-    file_name_stem:
+-        Prefix of each file name
++    :param file_name_stem:
++        Prefix of each file name.
+         e.g. "chunk" = chunk_000001.nt, chunk_000002.nt...
+ 
+-    output_dir:
+-        The directory you want the files to be written to
++    :param output_dir:
++        The directory you want the files to be written to.
+ 
+-    write_prefixes:
+-        The first file created is a Turtle file containing original graph prefixes
++    :param write_prefixes:
++        The first file created is a Turtle file containing original graph prefixes.
+ 
+ 
+-    See ../test/test_tools/test_chunk_serializer.py for examples of this in use.
++    See ``../test/test_tools/test_chunk_serializer.py`` for examples of this in use.
+     """
+ 
++    if output_dir is None:
++        output_dir = Path.cwd()
++
+     if not output_dir.is_dir():
+         raise ValueError(
+             "If you specify an output_dir, it must actually be a directory!"
+         )
+ 
+-    def _nt_row(triple):
+-        if isinstance(triple[2], Literal):
+-            return "%s %s %s .\n" % (
+-                triple[0].n3(),
+-                triple[1].n3(),
+-                _quote_literal(triple[2]),
+-            )
+-        else:
+-            return "%s %s %s .\n" % (triple[0].n3(), triple[1].n3(), triple[2].n3())
+-
+-    def _quote_literal(l_):
+-        """
+-        a simpler version of term.Literal.n3()
+-        """
+-
+-        encoded = _quote_encode(l_)
+-
+-        if l_.language:
+-            if l_.datatype:
+-                raise Exception("Literal has datatype AND language!")
+-            return "%s@%s" % (encoded, l_.language)
+-        elif l_.datatype:
+-            return "%s^^<%s>" % (encoded, l_.datatype)
+-        else:
+-            return "%s" % encoded
+-
+-    def _quote_encode(l_):
+-        return '"%s"' % l_.replace("\\", "\\\\").replace("\n", "\\n").replace(
+-            '"', '\\"'
+-        ).replace("\r", "\\r")
+-
+     @contextmanager
+     def _start_new_file(file_no: int) -> Generator[Tuple[Path, BinaryIO], None, None]:
++        if TYPE_CHECKING:
++            # this is here because mypy gets a bit confused
++            assert output_dir is not None
+         fp = Path(output_dir) / f"{file_name_stem}_{str(file_no).zfill(6)}.nt"
+         with open(fp, "ab") as fh:
+             yield fp, fh
+ 
+-    def _serialize_prefixes(g):
++    def _serialize_prefixes(g: Graph) -> str:
+         pres = []
+         for k, v in g.namespace_manager.namespaces():
+             pres.append(f"PREFIX {k}: <{v}>")
+diff --git a/rdflib/plugins/serializers/nt.py b/rdflib/plugins/serializers/nt.py
+index fa8e37d727..8efa0af848 100644
+--- a/rdflib/plugins/serializers/nt.py
++++ b/rdflib/plugins/serializers/nt.py
+@@ -94,7 +94,7 @@ def _quote_encode(l_: str) -> str:
+ 
+ 
+ def _nt_unicode_error_resolver(
+-    err: UnicodeEncodeError,
++    err: UnicodeError,
+ ) -> Tuple[Union[str, bytes], int]:
+     """
+     Do unicode char replaces as defined in https://www.w3.org/TR/2004/REC-rdf-testcases-20040210/#ntrip_strings
+@@ -105,10 +105,12 @@ def _replace_single(c):
+         fmt = "\\u%04X" if c <= 0xFFFF else "\\U%08X"
+         return fmt % c
+ 
+-    string = err.object[err.start : err.end]
+-    return "".join(_replace_single(c) for c in string), err.end
++    # type error: "UnicodeError" has no attribute "object"
++    # type error: "UnicodeError" has no attribute "start"
++    # type error: "UnicodeError" has no attribute "end"
++    string = err.object[err.start : err.end]  # type: ignore[attr-defined]
++    # type error: "UnicodeError" has no attribute "end"
++    return "".join(_replace_single(c) for c in string), err.end  # type: ignore[attr-defined]
+ 
+ 
+-# type error: Argument 2 to "register_error" has incompatible type "Callable[[UnicodeEncodeError], Tuple[Union[str, bytes], int]]"; expected "Callable[[UnicodeError], Tuple[Union[str, bytes], int]]"
+-# type error note: this is a suspected error in typeshed https://github.com/python/typeshed/issues/8514
+-codecs.register_error("_rdflib_nt_escape", _nt_unicode_error_resolver)  # type: ignore[arg-type]
++codecs.register_error("_rdflib_nt_escape", _nt_unicode_error_resolver)
+
+From b2c67263b9fb605024aee60001752350cf053e95 Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Wed, 10 Aug 2022 02:17:16 +0200
+Subject: [PATCH 16/17] Overwrite instead of append
+
+---
+ rdflib/tools/chunk_serializer.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/rdflib/tools/chunk_serializer.py b/rdflib/tools/chunk_serializer.py
+index c40772a747..cb18d39912 100644
+--- a/rdflib/tools/chunk_serializer.py
++++ b/rdflib/tools/chunk_serializer.py
+@@ -73,7 +73,7 @@ def _start_new_file(file_no: int) -> Generator[Tuple[Path, BinaryIO], None, None
+             # this is here because mypy gets a bit confused
+             assert output_dir is not None
+         fp = Path(output_dir) / f"{file_name_stem}_{str(file_no).zfill(6)}.nt"
+-        with open(fp, "ab") as fh:
++        with open(fp, "wb") as fh:
+             yield fp, fh
+ 
+     def _serialize_prefixes(g: Graph) -> str:
+
+From 8647eb06542a188d12b676e70d3d26190b459bed Mon Sep 17 00:00:00 2001
+From: Iwan Aucamp <aucampia@gmail.com>
+Date: Wed, 10 Aug 2022 02:23:20 +0200
+Subject: [PATCH 17/17] Update CHANGELOG
+
+---
+ CHANGELOG.md | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a43d516941..27c9fc414c 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -21,6 +21,23 @@ CHANGE BARRIER is intended to reduce the potential for merge conflicts
+ and will be removed for release.
+ -->
+ 
++
++<!-- -->
++<!-- -->
++<!-- CHANGE BARRIER: START -->
++<!-- -->
++<!-- -->
++
++- Add chunk serializer that facilitates the encoding of a graph into multiple
++  N-Triples encoded chunks.
++  [PR #1968](https://github.com/RDFLib/rdflib/pull/1968).
++
++<!-- -->
++<!-- -->
++<!-- CHANGE BARRIER: END -->
++<!-- -->
++<!-- -->
++
+  <!-- --> 
+  <!-- --> 
+  <!-- CHANGE BARRIER: START --> 

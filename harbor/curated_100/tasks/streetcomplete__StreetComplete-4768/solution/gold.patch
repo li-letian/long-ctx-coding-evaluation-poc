@@ -1,0 +1,849 @@
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/cycleway/CyclewayItem.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/cycleway/CyclewayItem.kt
+index 21d189e8c8a..cdf179e8927 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/cycleway/CyclewayItem.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/cycleway/CyclewayItem.kt
+@@ -79,7 +79,7 @@ private class Rotate180Degrees(drawable: Drawable) : DrawableWrapperCompat(drawa
+ 
+ private fun Cycleway.getFloatingIconResId(isContraflowInOneway: Boolean, noEntrySignDrawableResId: Int): Int? = when (this) {
+     NONE ->     if (isContraflowInOneway) noEntrySignDrawableResId else null
+-    SEPARATE -> R.drawable.ic_sidewalk_floating_separate
++    SEPARATE -> R.drawable.ic_floating_separate
+     else ->     null
+ }
+ 
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/sidewalk/SidewalkItem.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/sidewalk/SidewalkItem.kt
+index 8a68031cfc4..59a77640e0c 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/sidewalk/SidewalkItem.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/sidewalk/SidewalkItem.kt
+@@ -33,7 +33,7 @@ private val Sidewalk.imageResId get() = when (this) {
+ }
+ 
+ private val Sidewalk.floatingIconResId get() = when (this) {
+-    SEPARATE -> R.drawable.ic_sidewalk_floating_separate
++    SEPARATE -> R.drawable.ic_floating_separate
+     else -> null
+ }
+ 
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParking.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParking.kt
+index 73e1d864212..2c8ccdb9bf2 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParking.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParking.kt
+@@ -1,11 +1,7 @@
+ package de.westnordost.streetcomplete.osm.street_parking
+ 
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.DIAGONAL
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PARALLEL
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PERPENDICULAR
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.*
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.*
+ import kotlinx.serialization.Serializable
+ 
+ data class LeftAndRightStreetParking(val left: StreetParking?, val right: StreetParking?)
+@@ -31,9 +27,11 @@ enum class ParkingOrientation {
+ 
+ enum class ParkingPosition {
+     ON_STREET,
+-    HALF_ON_KERB,
+-    ON_KERB,
++    HALF_ON_STREET,
++    OFF_STREET,
+     STREET_SIDE,
++    STAGGERED_ON_STREET,
++    STAGGERED_HALF_ON_STREET,
+     PAINTED_AREA_ONLY
+ }
+ 
+@@ -47,6 +45,11 @@ private val StreetParking.isValid: Boolean get() = when (this) {
+     else -> true
+ }
+ 
++val ParkingPosition.isStaggered: Boolean get() = when (this) {
++    STAGGERED_HALF_ON_STREET, STAGGERED_ON_STREET, PAINTED_AREA_ONLY -> true
++    else -> false
++}
++
+ val StreetParking.estimatedWidthOnRoad: Float get() = when (this) {
+     is StreetParkingPositionAndOrientation -> orientation.estimatedWidth * position.estimatedWidthOnRoadFactor
+     else -> 0f // otherwise let's assume it's not on the street itself
+@@ -65,7 +68,9 @@ private val ParkingOrientation.estimatedWidth: Float get() = when (this) {
+ 
+ private val ParkingPosition.estimatedWidthOnRoadFactor: Float get() = when (this) {
+     ON_STREET -> 1f
+-    HALF_ON_KERB -> 0.5f
+-    ON_KERB -> 0f
++    HALF_ON_STREET -> 0.5f
++    STAGGERED_ON_STREET -> 0.5f // because cars park not left and right at the same time
++    STAGGERED_HALF_ON_STREET -> 0.25f // because cars park not left and right at the same time
++    OFF_STREET -> 0f
+     else -> 0.5f // otherwise let's assume it is somehow on the street
+ }
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingCreator.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingCreator.kt
+index 87d1a9a34d5..ac605ac5f8a 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingCreator.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingCreator.kt
+@@ -4,59 +4,94 @@ import de.westnordost.streetcomplete.osm.Tags
+ import de.westnordost.streetcomplete.osm.expandSides
+ import de.westnordost.streetcomplete.osm.hasCheckDateForKey
+ import de.westnordost.streetcomplete.osm.mergeSides
++import de.westnordost.streetcomplete.osm.removeCheckDatesForKey
++import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.*
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.*
+ import de.westnordost.streetcomplete.osm.updateCheckDateForKey
+ 
+ fun LeftAndRightStreetParking.applyTo(tags: Tags) {
+     if (left == null && right == null) return
+     /* for being able to modify only one side (e.g. `left` is null while `right` is not null),
+-       the sides conflated in `:both` keys need to be separated first. E.g. `parking:lane=no`
++       the sides conflated in `:both` keys need to be separated first. E.g. `parking:both=no`
+        when left side is made `separate´ should become
+-       - parking:lane:right=no
+-       - parking:lane:left=separate
++       - parking:right=no
++       - parking:left=separate
+        First separating the values and then later conflating them again, if possible, solves this.
+      */
+-    tags.expandSides("parking:lane")
+-    ParkingOrientation.values().forEach { tags.expandSides("parking:lane", it.osmValue, true) }
++    tags.expandSides("parking", includeBareTag = false)
++    tags.expandSides("parking", "orientation", includeBareTag = false)
++    tags.expandSides("parking", "markings", includeBareTag = false)
++    tags.expandSides("parking", "staggered", includeBareTag = false)
+ 
+-    // parking:lane:<left/right>
++    // parking:<left/right>
+     left?.applyTo(tags, "left")
+     right?.applyTo(tags, "right")
+ 
+-    tags.mergeSides("parking:lane")
+-    ParkingOrientation.values().forEach { tags.mergeSides("parking:lane", it.osmValue) }
++    tags.mergeSides("parking")
++    tags.mergeSides("parking", "orientation")
++    tags.mergeSides("parking", "markings")
++    tags.mergeSides("parking", "staggered")
+ 
+-    if (!tags.hasChanges || tags.hasCheckDateForKey("parking:lane")) {
+-        tags.updateCheckDateForKey("parking:lane")
++    if (!tags.hasChanges || tags.hasCheckDateForKey("parking")) {
++        tags.updateCheckDateForKey("parking")
+     }
++
++    for (side in listOf(":left", ":right", ":both", "")) {
++        tags.remove("parking:lane$side")
++        tags.remove("parking:lane$side:perpendicular")
++        tags.remove("parking:lane$side:diagonal")
++        tags.remove("parking:lane$side:parallel")
++    }
++    tags.removeCheckDatesForKey("parking:lane")
+ }
+ 
+ private fun StreetParking.applyTo(tags: Tags, side: String) {
+-    tags["parking:lane:$side"] = osmLaneValue
+-    // clear previous orientation(s)
+-    ParkingOrientation.values().forEach { tags.remove("parking:lane:$side:${it.osmValue}") }
++    tags["parking:$side"] =
++        // "shoulder" as value is not supported but instead interpreted as "off street", i.e. the
++        // same as "on_kerb". However, since "shoulder" is an approved value, it will not be over-
++        // written by StreetComplete if "adjacent to street" is selected
++        // https://wiki.openstreetmap.org/wiki/Talk:Street_parking#Suggestion_to_remove_parking:side=shoulder
++        if (osmPositionValue == "on_kerb" && tags["parking:$side"] == "shoulder") "shoulder"
++        else osmPositionValue
++
+     if (this is StreetParkingPositionAndOrientation) {
+-        tags["parking:lane:$side:$osmLaneValue"] = position.osmValue
++        tags["parking:$side:orientation"] = orientation.osmValue
++        if (position == PAINTED_AREA_ONLY) {
++            tags["parking:$side:markings"] = "yes"
++        }
++        if (position.isStaggered) {
++            tags["parking:$side:staggered"] = "yes"
++        } else {
++            tags.remove("parking:$side:staggered")
++        }
++    } else {
++        tags.remove("parking:$side:orientation")
++        tags.remove("parking:$side:markings")
++        tags.remove("parking:$side:staggered")
+     }
+ }
+ 
+-/** get the OSM value for the parking:lane key */
+-private val StreetParking.osmLaneValue get() = when (this) {
+-    is StreetParkingPositionAndOrientation -> orientation.osmValue
++/** get the OSM value for the parking:<side> key */
++private val StreetParking.osmPositionValue get() = when (this) {
++    is StreetParkingPositionAndOrientation -> position.osmValue
+     NoStreetParking -> "no"
+     StreetParkingSeparate -> "separate"
+     UnknownStreetParking, IncompleteStreetParking -> throw IllegalArgumentException("Attempting to tag invalid parking lane")
+ }
+ 
+ private val ParkingPosition.osmValue get() = when (this) {
+-    ParkingPosition.ON_STREET ->         "on_street"
+-    ParkingPosition.HALF_ON_KERB ->      "half_on_kerb"
+-    ParkingPosition.ON_KERB ->           "on_kerb"
+-    ParkingPosition.STREET_SIDE ->       "street_side"
+-    ParkingPosition.PAINTED_AREA_ONLY -> "painted_area_only"
++    ON_STREET, STAGGERED_ON_STREET, PAINTED_AREA_ONLY ->
++        "lane"
++    HALF_ON_STREET, STAGGERED_HALF_ON_STREET ->
++        "half_on_kerb"
++    OFF_STREET ->
++        "on_kerb"
++    STREET_SIDE ->
++        "street_side"
+ }
+ 
+ private val ParkingOrientation.osmValue get() = when (this) {
+-    ParkingOrientation.PARALLEL ->      "parallel"
+-    ParkingOrientation.DIAGONAL ->      "diagonal"
+-    ParkingOrientation.PERPENDICULAR -> "perpendicular"
++    PARALLEL ->      "parallel"
++    DIAGONAL ->      "diagonal"
++    PERPENDICULAR -> "perpendicular"
+ }
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingDrawable.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingDrawable.kt
+index 6ea25c3df07..796ff561232 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingDrawable.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingDrawable.kt
+@@ -11,10 +11,12 @@ import de.westnordost.streetcomplete.R
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.DIAGONAL
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PARALLEL
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PERPENDICULAR
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_KERB
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.OFF_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.PAINTED_AREA_ONLY
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STREET_SIDE
+ import de.westnordost.streetcomplete.util.ktx.isApril1st
+ import kotlin.math.ceil
+@@ -41,6 +43,13 @@ class StreetParkingDrawable(
+     override fun getIntrinsicWidth(): Int = round(width * context.resources.displayMetrics.density).toInt()
+     override fun getIntrinsicHeight(): Int = round(height * context.resources.displayMetrics.density).toInt()
+ 
++    /** Y-Offset in percent (0..<1) */
++    var phase: Float = 0f
++    set(value) {
++        field = value
++        invalidateSelf()
++    }
++
+     override fun draw(canvas: Canvas) {
+         if (!isVisible) return
+ 
+@@ -59,35 +68,39 @@ class StreetParkingDrawable(
+         val carCount = parkingOrientation.carCount
+         val backgroundResId = getStreetDrawableResId(parkingOrientation, parkingPosition)
+         val nyanResId = if (isApril1st()) R.drawable.car_nyan else null
+-
+-        for (y in 0 until ceil(bounds.height() / height).toInt()) {
+-
+-            // drawing the street background
+-            if (backgroundResId != null) {
+-                val background = context.getDrawable(backgroundResId)!!
+-                val backgroundHeight = (background.intrinsicHeight.toDouble() / background.intrinsicWidth * width).toInt()
+-                background.setBounds(0, 0, width, backgroundHeight)
++        val repeats = ceil(bounds.height() / height).toInt()
++
++        // drawing the street background
++        if (backgroundResId != null) {
++            val background = context.getDrawable(backgroundResId)!!
++            val backgroundHeight = (background.intrinsicHeight.toDouble() / background.intrinsicWidth * width).toInt()
++            val offsetY = (phase * height).toInt()
++            for (i in 0 until repeats) {
++                val y = (i * height).toInt() + offsetY
++                background.setBounds(0, y, width, backgroundHeight + y)
+                 background.draw(canvas)
+             }
+-
+-            // drawing the cars
+-            for (i in 0 until carCount) {
+-                if (i in omittedCarIndices) continue
+-                val carResId = nyanResId ?: staticCarDrawableResId ?: CAR_RES_IDS[Random.nextInt(
+-                    CAR_RES_IDS.size)]
+-                val car = context.getDrawable(carResId)!!
+-                val carHeight = car.intrinsicHeight * carWidth / car.intrinsicWidth
+-                val paddingY = (height / carCount - carHeight) / 2
+-                val carY = 1f * height / carCount * i + paddingY
+-                canvas.withSave {
+-                    canvas.translate(carX, carY)
+-                    canvas.rotate(carRotation, carWidth / 2, carHeight / 2)
+-                    car.setBounds(0, 0, carWidth.toInt(), carHeight.toInt())
+-                    car.draw(canvas)
+-                }
++            if (offsetY != 0) {
++                background.setBounds(0, -backgroundHeight + offsetY, width, offsetY)
++                background.draw(canvas)
+             }
++        }
+ 
+-            canvas.translate(0f, height)
++        // drawing the cars
++        for (i in 0 until carCount * repeats) {
++            if (i % carCount in omittedCarIndices) continue
++            val carResId =
++                nyanResId ?: staticCarDrawableResId ?: CAR_RES_IDS[Random.nextInt(CAR_RES_IDS.size)]
++            val car = context.getDrawable(carResId)!!
++            val carHeight = car.intrinsicHeight * carWidth / car.intrinsicWidth
++            val paddingY = (height / carCount - carHeight) / 2
++            val carY = (1f * height / carCount * i + paddingY + phase * height) % (height * repeats)
++            canvas.withSave {
++                canvas.translate(carX, carY)
++                canvas.rotate(carRotation, carWidth / 2, carHeight / 2)
++                car.setBounds(0, 0, carWidth.toInt(), carHeight.toInt())
++                car.draw(canvas)
++            }
+         }
+     }
+ }
+@@ -95,15 +108,15 @@ class StreetParkingDrawable(
+ /** drawable res id of the street in the background */
+ private fun getStreetDrawableResId(orientation: ParkingOrientation, position: ParkingPosition?): Int? =
+     when (position) {
+-        ON_STREET -> when (orientation) {
++        ON_STREET, STAGGERED_ON_STREET -> when (orientation) {
+             PARALLEL -> R.drawable.ic_street
+             else -> R.drawable.ic_street_broad
+         }
+-        HALF_ON_KERB -> when (orientation) {
++        HALF_ON_STREET, STAGGERED_HALF_ON_STREET -> when (orientation) {
+             PARALLEL -> R.drawable.ic_street_narrow
+             else -> R.drawable.ic_street
+         }
+-        ON_KERB -> R.drawable.ic_street_very_narrow
++        OFF_STREET -> R.drawable.ic_street_very_narrow
+         STREET_SIDE -> when (orientation) {
+             PARALLEL -> R.drawable.ic_street_parking_bays_parallel
+             DIAGONAL -> R.drawable.ic_street_parking_bays_diagonal
+@@ -132,10 +145,10 @@ private fun getOmittedCarIndices(orientation: ParkingOrientation, position: Park
+             DIAGONAL -> listOf(2, 3)
+             PERPENDICULAR -> listOf(0, 3, 4, 7)
+         }
+-        PAINTED_AREA_ONLY -> when (orientation) {
++        PAINTED_AREA_ONLY, STAGGERED_ON_STREET, STAGGERED_HALF_ON_STREET -> when (orientation) {
+             PARALLEL -> listOf(0, 3)
+-            DIAGONAL -> listOf(0, 1, 4, 5)
+-            PERPENDICULAR -> listOf(0, 1, 5, 6, 7)
++            DIAGONAL -> listOf(0, 1, 5)
++            PERPENDICULAR -> listOf(0, 1, 6, 7)
+         }
+         else -> emptyList()
+     }
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingItem.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingItem.kt
+index 57f11b37c6d..fc228422391 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingItem.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingItem.kt
+@@ -2,10 +2,12 @@ package de.westnordost.streetcomplete.osm.street_parking
+ 
+ import android.content.Context
+ import de.westnordost.streetcomplete.R
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_KERB
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.OFF_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.PAINTED_AREA_ONLY
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STREET_SIDE
+ import de.westnordost.streetcomplete.view.DrawableImage
+ import de.westnordost.streetcomplete.view.Image
+@@ -29,11 +31,12 @@ fun StreetParking.asItem(
+ 
+ fun StreetParking.asStreetSideItem(
+     context: Context,
+-    isUpsideDown: Boolean
++    isUpsideDown: Boolean,
++    isRightSide: Boolean
+ ): StreetSideDisplayItem<StreetParking> = StreetSideItem2(
+     this,
+-    getIcon(context, isUpsideDown),
+-    null,
++    getIcon(context, isUpsideDown, isRightSide),
++    titleResId?.let { ResText(it) },
+     getDialogIcon(context, isUpsideDown),
+     getFloatingIcon()
+ )
+@@ -46,9 +49,9 @@ private val StreetParking.titleResId: Int? get() = when (this) {
+ }
+ 
+ /** Image that should be shown in the street side select puzzle */
+-private fun StreetParking.getIcon(context: Context, isUpsideDown: Boolean): Image = when (this) {
++private fun StreetParking.getIcon(context: Context, isUpsideDown: Boolean, isRightSide: Boolean): Image = when (this) {
+     is StreetParkingPositionAndOrientation ->
+-        getIcon(context, isUpsideDown)
++        getIcon(context, isUpsideDown, isRightSide)
+     NoStreetParking, StreetParkingSeparate ->
+         ResImage(R.drawable.ic_street_none)
+     UnknownStreetParking, IncompleteStreetParking ->
+@@ -60,19 +63,18 @@ private fun StreetParking.getDialogIcon(context: Context, isUpsideDown: Boolean)
+     is StreetParkingPositionAndOrientation ->
+         getDialogIcon(context, isUpsideDown)
+     NoStreetParking ->
+-        ResImage(R.drawable.ic_parking_no)
++        ResImage(R.drawable.ic_floating_no)
+     StreetParkingSeparate ->
+-        ResImage(R.drawable.ic_parking_separate)
++        ResImage(R.drawable.ic_floating_separate)
+     IncompleteStreetParking, UnknownStreetParking ->
+         ResImage(if (isUpsideDown) R.drawable.ic_street_side_unknown_l else R.drawable.ic_street_side_unknown)
+ }
+ 
+ /** Icon that should be shown as the floating icon in the street side select puzzle */
+ private fun StreetParking.getFloatingIcon(): Image? = when (this) {
+-    StreetParkingSeparate -> R.drawable.ic_parking_separate
+-    NoStreetParking -> R.drawable.ic_parking_no
++    StreetParkingSeparate -> ResImage(R.drawable.ic_floating_separate)
+     else -> null
+-}?.let { ResImage(it) }
++}
+ 
+ fun StreetParkingPositionAndOrientation.asItem(context: Context, isUpsideDown: Boolean) =
+     Item2(this, getDialogIcon(context, isUpsideDown), ResText(position.titleResId))
+@@ -84,21 +86,29 @@ private fun StreetParkingPositionAndOrientation.getDialogIcon(context: Context,
+ 
+ /** An image for a street parking to be displayed shows a wide variety of different cars so that
+  *  it looks nicer and/or closer to reality */
+-private fun StreetParkingPositionAndOrientation.getIcon(context: Context, isUpsideDown: Boolean): Image =
+-    DrawableImage(StreetParkingDrawable(context, orientation, position, isUpsideDown, 128, 512))
++private fun StreetParkingPositionAndOrientation.getIcon(context: Context, isUpsideDown: Boolean, isRightSide: Boolean): Image {
++    val drawable = StreetParkingDrawable(context, orientation, position, isUpsideDown, 128, 512)
++    // show left and right side staggered to each other
++    if (isRightSide) drawable.phase = 0.5f
++    return DrawableImage(drawable)
++}
+ 
+ private val ParkingPosition.titleResId: Int get() = when (this) {
+     ON_STREET -> R.string.street_parking_on_street
+-    HALF_ON_KERB -> R.string.street_parking_half_on_kerb
+-    ON_KERB -> R.string.street_parking_on_kerb
++    HALF_ON_STREET -> R.string.street_parking_half_on_kerb
++    OFF_STREET -> R.string.street_parking_on_kerb
+     STREET_SIDE -> R.string.street_parking_street_side
+     PAINTED_AREA_ONLY -> R.string.street_parking_painted_area_only
++    STAGGERED_ON_STREET -> R.string.street_parking_staggered_on_street
++    STAGGERED_HALF_ON_STREET -> R.string.street_parking_staggered_half_on_kerb
+ }
+ 
+ val DISPLAYED_PARKING_POSITIONS: List<ParkingPosition> = listOf(
+     ON_STREET,
+-    HALF_ON_KERB,
+-    ON_KERB,
++    HALF_ON_STREET,
++    OFF_STREET,
+     STREET_SIDE,
++    STAGGERED_ON_STREET,
++    STAGGERED_HALF_ON_STREET,
+     PAINTED_AREA_ONLY
+ )
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingParser.kt b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingParser.kt
+index c226f3a1b4e..2d9421767bc 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingParser.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/osm/street_parking/StreetParkingParser.kt
+@@ -1,29 +1,69 @@
+ package de.westnordost.streetcomplete.osm.street_parking
+ 
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.DIAGONAL
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PARALLEL
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.PERPENDICULAR
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_STREET
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.PAINTED_AREA_ONLY
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STREET_SIDE
++import de.westnordost.streetcomplete.osm.street_parking.ParkingOrientation.*
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.*
+ 
+ fun createStreetParkingSides(tags: Map<String, String>): LeftAndRightStreetParking? {
++    // expand tags first so we do not need to deal with :both and naked tags
+     val expandedTags = expandRelevantSidesTags(tags)
+-    // then get the values for left and right
+-    val left = createParkingForSide(expandedTags, "left")
+-    val right = createParkingForSide(expandedTags, "right")
++    // first try to parse new schema
++    var left = createParkingForSide(expandedTags, "left")
++    var right = createParkingForSide(expandedTags, "right")
++    if (left == null && right == null) {
++        // otherwise parse the old schema
++        left = createParkingForSideOldSchema(expandedTags, "left")
++        right = createParkingForSideOldSchema(expandedTags, "right")
++    }
+ 
+     if (left == null && right == null) return null
+ 
+     return LeftAndRightStreetParking(left, right)
+ }
+ 
+-private fun createParkingForSide(tags: Map<String, String>, side: String?): StreetParking? {
+-    val sideVal = if (side != null) ":$side" else ""
++/** Parsing new schema:
++ *  https://wiki.openstreetmap.org/wiki/Street_parking */
++private fun createParkingForSide(tags: Map<String, String>, side: String): StreetParking? {
++    val isStaggered = tags["parking:$side:staggered"] == "yes"
++    val markings = tags["parking:$side:markings"]
++    val hasMarkings = markings != "no" && markings != null
++
++    val position = when (tags["parking:$side"]) {
++        "lane" -> when {
++            isStaggered && hasMarkings -> PAINTED_AREA_ONLY
++            isStaggered -> STAGGERED_ON_STREET
++            else -> ON_STREET
++        }
++        "half_on_kerb" -> if (isStaggered) STAGGERED_HALF_ON_STREET else HALF_ON_STREET
++        "on_kerb" -> OFF_STREET
++        // interpret "shoulder" as "off street", i.e. the same as "on_kerb". Reasons given in
++        // https://wiki.openstreetmap.org/wiki/Talk:Street_parking#Suggestion_to_remove_parking:side=shoulder
++        "shoulder" -> OFF_STREET
++        "street_side" -> STREET_SIDE
++        "no" -> return NoStreetParking
++        "separate" -> return StreetParkingSeparate
++        "yes" -> return IncompleteStreetParking
++        null -> null
++        else -> return UnknownStreetParking
++    }
++
++    val orientation = when(tags["parking:$side:orientation"]) {
++        "parallel" -> PARALLEL
++        "diagonal" -> DIAGONAL
++        "perpendicular" -> PERPENDICULAR
++        null -> null
++        else -> return UnknownStreetParking
++    }
++
++    if (position == null && orientation == null) return null
++    if (position == null || orientation == null) return IncompleteStreetParking
+ 
+-    val parkingValue = tags["parking:lane$sideVal"] ?: return null
++    return StreetParkingPositionAndOrientation(orientation, position)
++}
++
++/** Parsing old parking schema:
++ *  https://wiki.openstreetmap.org/wiki/Key:parking:lane */
++private fun createParkingForSideOldSchema(tags: Map<String, String>, side: String): StreetParking? {
++    val parkingValue = tags["parking:lane:$side"] ?: return null
+ 
+     when (parkingValue) {
+         "no_parking", "no_standing", "no_stopping", "no" ->
+@@ -33,51 +73,57 @@ private fun createParkingForSide(tags: Map<String, String>, side: String?): Stre
+         "separate" ->
+             return StreetParkingSeparate
+         else -> {
+-            val parkingOrientation = parkingValue.toParkingOrientation()
+-                // regard parking:lanes:*=marked as incomplete (because position is missing implicitly)
+-                ?: return if (parkingValue == "marked") IncompleteStreetParking else UnknownStreetParking
++            // regard parking:lanes:*=marked as incomplete (because position is missing implicitly)
++            val parkingOrientation = when (parkingValue) {
++                "parallel" -> PARALLEL
++                "diagonal" -> DIAGONAL
++                "perpendicular" -> PERPENDICULAR
++                else -> null
++            } ?: return if (parkingValue == "marked") IncompleteStreetParking else UnknownStreetParking
+ 
+-            val parkingPositionValue = tags["parking:lane$sideVal:$parkingValue"]
+-                // parking position is mandatory to be regarded as complete
++            val parkingPositionValue = tags["parking:lane:$side:$parkingValue"]
++            // parking position is mandatory to be regarded as complete
+                 ?: return IncompleteStreetParking
+ 
+-            val parkingPosition = parkingPositionValue.toParkingPosition() ?: return UnknownStreetParking
++            val parkingPosition = when (parkingPositionValue) {
++                "on_street" -> ON_STREET
++                "half_on_kerb" -> HALF_ON_STREET
++                "on_kerb", "shoulder" -> OFF_STREET
++                "painted_area_only" -> PAINTED_AREA_ONLY
++                "lay_by", "street_side" -> STREET_SIDE
++
++                else -> null
++            } ?: return UnknownStreetParking
+ 
+             return StreetParkingPositionAndOrientation(parkingOrientation, parkingPosition)
+         }
+     }
+ }
+ 
+-private fun String.toParkingOrientation() = when (this) {
+-    "parallel" -> PARALLEL
+-    "diagonal" -> DIAGONAL
+-    "perpendicular" -> PERPENDICULAR
+-    else -> null
+-}
+-
+-private fun String.toParkingPosition() = when (this) {
+-    "on_street", "on-street" -> ON_STREET
+-    "half_on_kerb" -> HALF_ON_KERB
+-    "on_kerb" -> ON_KERB
+-    "painted_area_only", "marked" -> PAINTED_AREA_ONLY
+-    "lay_by", "street_side", "bays" -> STREET_SIDE
+-    else -> null
+-}
+-
+ private fun expandRelevantSidesTags(tags: Map<String, String>): Map<String, String> {
+     val result = tags.toMutableMap()
+-    expandSidesTag("parking:lane", "", result)
+-    expandSidesTag("parking:lane", "parallel", result)
+-    expandSidesTag("parking:lane", "diagonal", result)
+-    expandSidesTag("parking:lane", "perpendicular", result)
++    expandSidesTag("parking:lane", "", result, true)
++    expandSidesTag("parking:lane", "parallel", result, true)
++    expandSidesTag("parking:lane", "diagonal", result, true)
++    expandSidesTag("parking:lane", "perpendicular", result, true)
++    expandSidesTag("parking", "", result, false)
++    expandSidesTag("parking", "orientation", result, false)
++    expandSidesTag("parking", "staggered", result, false)
++    expandSidesTag("parking", "markings", result, false)
+     return result
+ }
+ 
+ /** Expand my_tag:both and my_tag into my_tag:left and my_tag:right etc */
+-private fun expandSidesTag(keyPrefix: String, keyPostfix: String, tags: MutableMap<String, String>) {
++private fun expandSidesTag(
++    keyPrefix: String,
++    keyPostfix: String,
++    tags: MutableMap<String, String>,
++    useNakedTag: Boolean
++) {
+     val pre = keyPrefix
+     val post = if (keyPostfix.isEmpty()) "" else ":$keyPostfix"
+-    val value = tags["$pre:both$post"] ?: tags["$pre$post"]
++    var value = tags["$pre:both$post"]
++    if (value == null && useNakedTag) value = tags["$pre$post"]
+     if (value != null) {
+         if (!tags.containsKey("$pre:left$post")) tags["$pre:left$post"] = value
+         if (!tags.containsKey("$pre:right$post")) tags["$pre:right$post"] = value
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlay.kt b/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlay.kt
+index 14a3d6118ee..1f6d2f8b829 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlay.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlay.kt
+@@ -13,10 +13,12 @@ import de.westnordost.streetcomplete.osm.isPrivateOnFoot
+ import de.westnordost.streetcomplete.osm.street_parking.IncompleteStreetParking
+ import de.westnordost.streetcomplete.osm.street_parking.NoStreetParking
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_KERB
+-import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_KERB
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.OFF_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.PAINTED_AREA_ONLY
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_HALF_ON_STREET
++import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STAGGERED_ON_STREET
+ import de.westnordost.streetcomplete.osm.street_parking.ParkingPosition.STREET_SIDE
+ import de.westnordost.streetcomplete.osm.street_parking.StreetParking
+ import de.westnordost.streetcomplete.osm.street_parking.StreetParkingPositionAndOrientation
+@@ -95,14 +97,17 @@ private fun getStreetParkingStyle(element: Element): Style {
+ }
+ 
+ private val ParkingPosition.isDashed: Boolean get() = when (this) {
+-    STREET_SIDE, PAINTED_AREA_ONLY -> true
++    STREET_SIDE, PAINTED_AREA_ONLY, STAGGERED_ON_STREET, STAGGERED_HALF_ON_STREET -> true
+     else -> false
+ }
+ 
+ private val ParkingPosition.color: String get() = when (this) {
+-    ON_STREET, PAINTED_AREA_ONLY -> Color.GOLD
+-    HALF_ON_KERB ->                 Color.AQUAMARINE
+-    ON_KERB, STREET_SIDE ->         Color.BLUE
++    ON_STREET, PAINTED_AREA_ONLY, STAGGERED_ON_STREET ->
++        Color.GOLD
++    HALF_ON_STREET, STAGGERED_HALF_ON_STREET ->
++        Color.AQUAMARINE
++    OFF_STREET, STREET_SIDE ->
++        Color.BLUE
+ }
+ 
+ private val StreetParking?.style: StrokeStyle get() = when (this) {
+diff --git a/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlayForm.kt b/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlayForm.kt
+index 6e7a1c55fe9..c7055991b72 100644
+--- a/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlayForm.kt
++++ b/app/src/main/java/de/westnordost/streetcomplete/overlays/street_parking/StreetParkingOverlayForm.kt
+@@ -73,8 +73,8 @@ class StreetParkingOverlayForm : AStreetSideSelectOverlayForm<StreetParking>() {
+     }
+ 
+     private fun initStateFromTags() {
+-        streetSideSelect.setPuzzleSide(originalParking?.left?.asStreetSideItem(requireContext(), isUpsideDown(false)), false)
+-        streetSideSelect.setPuzzleSide(originalParking?.right?.asStreetSideItem(requireContext(), isUpsideDown(true)), true)
++        streetSideSelect.setPuzzleSide(originalParking?.left?.asStreetSideItem(requireContext(), isUpsideDown(false), false), false)
++        streetSideSelect.setPuzzleSide(originalParking?.right?.asStreetSideItem(requireContext(), isUpsideDown(true), true), true)
+     }
+ 
+     override fun hasChanges(): Boolean =
+@@ -84,7 +84,7 @@ class StreetParkingOverlayForm : AStreetSideSelectOverlayForm<StreetParking>() {
+     override fun serialize(item: StreetParking) = Json.encodeToString(item)
+     override fun deserialize(str: String) = Json.decodeFromString<StreetParking>(str)
+     override fun asStreetSideItem(item: StreetParking, isRight: Boolean) =
+-        item.asStreetSideItem(requireContext(), isUpsideDown(isRight))
++        item.asStreetSideItem(requireContext(), isUpsideDown(isRight), isRight)
+ 
+     private fun isUpsideDown(isRight: Boolean) =
+         if (isRight) isRightSideUpsideDown else isLeftSideUpsideDown
+@@ -115,7 +115,7 @@ class StreetParkingOverlayForm : AStreetSideSelectOverlayForm<StreetParking>() {
+ 
+     private fun onSelectedSide(parking: StreetParking, isRight: Boolean) {
+         val ctx = context ?: return
+-        streetSideSelect.replacePuzzleSide(parking.asStreetSideItem(ctx, isUpsideDown(isRight)), isRight)
++        streetSideSelect.replacePuzzleSide(parking.asStreetSideItem(ctx, isUpsideDown(isRight), isRight), isRight)
+     }
+ 
+     private fun getParkingItems(context: Context): List<DisplayItem<ParkingSelection>> =
+@@ -153,8 +153,8 @@ private fun ParkingSelection.getDialogIcon(context: Context, isUpsideDown: Boole
+     PARALLEL -> createParkingOrientationImage(context, isUpsideDown, ParkingOrientation.PARALLEL)
+     DIAGONAL -> createParkingOrientationImage(context, isUpsideDown, ParkingOrientation.DIAGONAL)
+     PERPENDICULAR -> createParkingOrientationImage(context, isUpsideDown, ParkingOrientation.PERPENDICULAR)
+-    SEPARATE -> ResImage(R.drawable.ic_parking_separate)
+-    NO -> ResImage(R.drawable.ic_parking_no)
++    SEPARATE -> ResImage(R.drawable.ic_floating_separate)
++    NO -> ResImage(R.drawable.ic_floating_no)
+ }
+ 
+ private fun ParkingSelection.asItem(context: Context, isUpsideDown: Boolean) =
+diff --git a/app/src/main/res/drawable/ic_floating_no.xml b/app/src/main/res/drawable/ic_floating_no.xml
+new file mode 100644
+index 00000000000..15f79f8cc08
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_floating_no.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="128dp"
++    android:height="128dp"
++    android:viewportWidth="128"
++    android:viewportHeight="128">
++  <path
++      android:pathData="m94,94 l-60,-60m0,60 l60,-60"
++      android:strokeLineJoin="bevel"
++      android:strokeWidth="15"
++      android:strokeColor="#c30"
++      android:strokeLineCap="round"/>
++</vector>
+diff --git a/app/src/main/res/drawable/ic_sidewalk_floating_separate.xml b/app/src/main/res/drawable/ic_floating_separate.xml
+similarity index 100%
+rename from app/src/main/res/drawable/ic_sidewalk_floating_separate.xml
+rename to app/src/main/res/drawable/ic_floating_separate.xml
+diff --git a/app/src/main/res/drawable/ic_parking_no.xml b/app/src/main/res/drawable/ic_parking_no.xml
+deleted file mode 100644
+index a8533180a28..00000000000
+--- a/app/src/main/res/drawable/ic_parking_no.xml
++++ /dev/null
+@@ -1,21 +0,0 @@
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="128dp"
+-    android:height="128dp"
+-    android:viewportWidth="128"
+-    android:viewportHeight="128">
+-  <path
+-      android:pathData="m28.044,20.211l49.668,0c4.234,0 7.763,3.474 7.763,7.708l0,56.887c0,4.234 -3.528,6.985 -7.763,6.985l-49.668,0c-4.234,0 -7.833,-2.751 -7.833,-6.985l0,-56.887c0,-4.234 3.599,-7.708 7.833,-7.708z"
+-      android:strokeWidth="8"
+-      android:fillColor="#495aad"
+-      android:strokeColor="#fff"/>
+-  <path
+-      android:pathData="m40.691,77.054l0,-41.908l12.34,0s12.504,-0.397 12.504,12.294c0,12.69 -12.504,12.385 -12.504,12.385l-12.34,0"
+-      android:strokeWidth="8"
+-      android:strokeColor="#fff"
+-      android:strokeLineCap="square"/>
+-  <path
+-      android:pathData="m60.008,60.356 l48.762,48.762m-48.762,0 l48.762,-48.762"
+-      android:strokeWidth="15"
+-      android:strokeColor="#c30"
+-      android:strokeLineCap="round"/>
+-</vector>
+diff --git a/app/src/main/res/drawable/ic_parking_separate.xml b/app/src/main/res/drawable/ic_parking_separate.xml
+deleted file mode 100644
+index b575f06f175..00000000000
+--- a/app/src/main/res/drawable/ic_parking_separate.xml
++++ /dev/null
+@@ -1,22 +0,0 @@
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="128dp"
+-    android:height="128dp"
+-    android:viewportWidth="128"
+-    android:viewportHeight="128">
+-  <path
+-      android:pathData="m28.044,20.211l49.668,0c4.234,0 7.763,3.474 7.763,7.708l0,56.887c0,4.234 -3.528,6.985 -7.763,6.985l-49.668,0c-4.234,0 -7.833,-2.751 -7.833,-6.985l0,-56.887c0,-4.234 3.599,-7.708 7.833,-7.708z"
+-      android:strokeWidth="8"
+-      android:fillColor="#495aad"
+-      android:strokeColor="#fff"/>
+-  <path
+-      android:pathData="m40.691,77.054l0,-41.908l12.34,0s12.504,-0.397 12.504,12.294c0,12.69 -12.504,12.385 -12.504,12.385l-12.34,0"
+-      android:strokeWidth="8"
+-      android:strokeColor="#fff"
+-      android:strokeLineCap="square"/>
+-  <path
+-      android:pathData="m112.7,87.563 l-32.054,-22.588m-51.594,40.039c21.961,-21.72 51.071,-20.578 83.647,-17.45l-32.698,20.436"
+-      android:strokeLineJoin="round"
+-      android:strokeWidth="12"
+-      android:strokeColor="#e48f00"
+-      android:strokeLineCap="round"/>
+-</vector>
+diff --git a/app/src/main/res/drawable/ic_street_marked_parking_diagonal.xml b/app/src/main/res/drawable/ic_street_marked_parking_diagonal.xml
+index 6a6fc0253e1..c146399b07b 100644
+--- a/app/src/main/res/drawable/ic_street_marked_parking_diagonal.xml
++++ b/app/src/main/res/drawable/ic_street_marked_parking_diagonal.xml
+@@ -13,6 +13,6 @@
+       android:pathData="M0,0h92v256h-92z"
+       android:fillColor="#808080"/>
+   <path
+-      android:pathData="m87.162,66.506 l-3.26,2.318 1.16,1.631 3.258,-2.32 -1.158,-1.629zM80.644,71.145 L77.385,73.465 78.545,75.094 81.805,72.774 80.644,71.145zM74.127,75.783 L70.867,78.104 72.027,79.733 75.287,77.414 74.127,75.783zM67.609,80.424 L64.351,82.742 65.51,84.373 68.769,82.053 67.609,80.424zM61.092,85.063 L57.834,87.383 58.994,89.012 62.252,86.692 61.092,85.063zM54.574,89.703 L51.316,92.022 52.476,93.651 55.734,91.332 54.574,89.703zM48.056,94.342 L44.799,96.662 45.959,98.291 49.217,95.971 48.056,94.342zM41.541,98.981 L38.281,101.301 39.441,102.93 42.699,100.612 41.541,98.981zM35.023,103.621 L31.763,105.94 32.924,107.571 36.183,105.25 35.023,103.621zM90.076,104.43 L86.816,106.75 87.977,108.379 91.236,106.061 90.076,104.43zM83.559,109.071 L80.301,111.389 81.459,113.02 84.719,110.7 83.559,109.071zM31,110.578v4h2v-4h-2zM77.041,113.709 L73.783,116.03 74.943,117.658 78.201,115.338 77.041,113.709zM70.523,118.348 L67.265,120.668 68.425,122.297 71.683,119.979 70.523,118.348zM31,118.578v4h2v-4h-2zM64.006,122.989 L60.748,125.309 61.908,126.938 65.166,124.617 64.006,122.989zM31,126.578v4h2v-4h-2zM57.49,127.627 L54.23,129.947 55.39,131.576 58.648,129.256 57.49,127.627zM50.972,132.268 L47.713,134.586 48.873,136.217 52.133,133.897 50.972,132.268zM30.999,134.578v4h2v-4h-2zM44.454,136.906 L41.195,139.227 42.355,140.856 45.615,138.535 44.454,136.906zM37.937,141.545 L34.679,143.865 35.837,145.494 39.097,143.176 37.937,141.545zM30.999,142.578v4h2v-4h-2zM88.917,146.256 L85.658,148.574 86.818,150.205 90.077,147.885 88.917,146.256zM30.999,150.578v4h2v-4h-2zM82.399,150.895 L79.139,153.215 80.3,154.844 83.559,152.524 82.399,150.895zM75.882,155.533 L72.622,157.854 73.782,159.483 77.042,157.164 75.882,155.533zM30.999,158.578v4h2v-4h-2zM69.364,160.174 L66.106,162.492 67.264,164.123 70.524,161.803 69.364,160.174zM62.846,164.813 L59.588,167.133 60.748,168.762 64.006,166.442 62.846,164.813zM30.998,166.578v4h2v-4h-2zM56.328,169.453 L53.07,171.772 54.23,173.401 57.488,171.082 56.328,169.453zM49.811,174.092 L46.553,176.412 47.713,178.041 50.971,175.721 49.811,174.092zM30.999,174.578v4h2v-4h-2zM43.296,178.731 L40.036,181.051 41.196,182.68 44.454,180.362 43.296,178.731zM30.999,182.578v4h2v-4h-2zM36.778,183.371 L33.518,185.69 34.678,187.321 37.938,185 36.778,183.371z"
++      android:pathData="m87.16,66.51 l-3.26,2.32 1.16,1.63 3.26,-2.32zM80.64,71.14 L77.38,73.46 78.54,75.09 81.8,72.77zM74.13,75.78 L70.87,78.1 72.03,79.73 75.29,77.41zM67.61,80.42 L64.35,82.74 65.51,84.37 68.77,82.05zM61.09,85.06 L57.83,87.38 58.99,89.01 62.25,86.69zM54.57,89.7 L51.32,92.02 52.48,93.65 55.73,91.33zM48.06,94.34 L44.8,96.66 45.96,98.29 49.22,95.97zM41.54,98.98 L38.28,101.3 39.44,102.93 42.7,100.61zM35.02,103.62 L31.76,105.94 32.92,107.57 36.18,105.25zM90.08,104.43 L86.82,106.75 87.98,108.38 91.24,106.06zM83.56,109.07 L80.3,111.39 81.46,113.02 84.72,110.7zM31,110.58v4h2v-4zM77.04,113.71 L73.78,116.03 74.94,117.66 78.2,115.34zM70.52,118.35 L67.27,120.67 68.43,122.3 71.68,119.98zM31,118.58v4h2v-4zM64.01,122.99 L60.75,125.31 61.91,126.94 65.17,124.62zM31,126.58v4h2v-4zM57.49,127.63 L54.23,129.95 55.39,131.58 58.65,129.26zM50.97,132.27 L47.71,134.59 48.87,136.22 52.13,133.9zM31,134.58v4h2v-4zM44.45,136.91 L41.19,139.23 42.35,140.86 45.61,138.54zM37.94,141.55 L34.68,143.87 35.84,145.49 39.1,143.18zM31,142.58v4h2v-4zM88.92,146.26 L85.66,148.57 86.82,150.21 90.08,147.88zM31,150.58v4h2v-4zM82.4,150.89 L79.14,153.21 80.3,154.84 83.56,152.52zM75.88,155.53 L72.62,157.85 73.78,159.48 77.04,157.16zM31,158.58v4h2v-4zM69.36,160.17 L66.11,162.49 67.26,164.12 70.52,161.8 69.36,160.17zM62.85,164.81 L59.59,167.13 60.75,168.76 64.01,166.44zM31,166.58v4h2v-4zM56.33,169.45 L53.07,171.77 54.23,173.4 57.49,171.08zM49.81,174.09 L46.55,176.41 47.71,178.04 50.97,175.72zM31,174.58v4h2v-4zM43.3,178.73 L40.04,181.05 41.2,182.68 44.45,180.36zM31,182.58v4h2v-4zM36.78,183.37 L33.52,185.69 34.68,187.32 37.94,185zM88.88,186.22 L85.62,188.54 86.78,190.17 90.04,187.85zM30.96,190.54v4h2v-4zM82.36,190.86 L79.1,193.18 80.26,194.81 83.52,192.49zM75.84,195.5 L72.58,197.82 73.74,199.44 77,197.13zM30.96,198.54v4h2v-4zM69.33,200.14 L66.07,202.45 67.23,204.09 70.49,201.76 69.33,200.14zM62.81,204.77 L59.55,207.09 60.71,208.72 63.97,206.4zM30.96,206.54v4h2v-4zM56.29,209.41 L53.03,211.73 54.19,213.36 57.45,211.04zM49.77,214.05 L46.52,216.37 47.68,218 50.93,215.68zM30.96,214.54v4h2v-4zM43.26,218.69 L40,221.01 41.16,222.64 44.42,220.32zM30.96,222.54v4h2v-4zM36.74,223.33 L33.48,225.65 34.64,227.28 37.9,224.96z"
+       android:fillColor="#fff"/>
+ </vector>
+diff --git a/app/src/main/res/drawable/ic_street_marked_parking_perpendicular.xml b/app/src/main/res/drawable/ic_street_marked_parking_perpendicular.xml
+index 67b50d226d8..3fcbcf66f8b 100644
+--- a/app/src/main/res/drawable/ic_street_marked_parking_perpendicular.xml
++++ b/app/src/main/res/drawable/ic_street_marked_parking_perpendicular.xml
+@@ -13,6 +13,6 @@
+       android:pathData="M0,0h92v256h-92z"
+       android:fillColor="#808080"/>
+   <path
+-      android:pathData="m31,63v3h2v-1h1v-2zM38,63v2h4v-2zM46,63v2h4v-2zM54,63v2h4v-2zM62,63v2h4v-2zM70,63v2h4v-2zM78,63v2h4v-2zM86,63v2h4v-2zM31,70v4h2v-4zM31,78v4h2v-4zM31,86v4h2v-4zM31,94v4h2v-1h1v-2h-1v-1zM38,95v2h4v-2zM46,95v2h4v-2zM54,95v2h4v-2zM62,95v2h4v-2zM70,95v2h4v-2zM78,95v2h4v-2zM86,95v2h4v-2zM31,102v4h2v-4zM31,110v4h2v-4zM31,118v4h2v-4zM31,126v4h2v-1h1v-2h-1v-1zM38,127v2h4v-2zM46,127v2h4v-2zM54,127v2h4v-2zM62,127v2h4v-2zM70,127v2h4v-2zM78,127v2h4v-2zM86,127v2h4v-2zM31,134v4h2v-4zM31,142v4h2v-4zM31,150v4h2v-4zM31,158v3h3v-2h-1v-1zM38,159v2h4v-2zM46,159v2h4v-2zM54,159v2h4v-2zM62,159v2h4v-2zM70,159v2h4v-2zM78,159v2h4v-2zM86,159v2h4v-2z"
++      android:pathData="m31,63v3h2v-1h1v-2zM38,63v2h4v-2zM46,63v2h4v-2zM54,63v2h4v-2zM62,63v2h4v-2zM70,63v2h4v-2zM78,63v2h4v-2zM86,63v2h4v-2zM31,70v4h2v-4zM31,78v4h2v-4zM31,86v4h2v-4zM31,94v4h2v-1h1v-2h-1v-1zM38,95v2h4v-2zM46,95v2h4v-2zM54,95v2h4v-2zM62,95v2h4v-2zM70,95v2h4v-2zM78,95v2h4v-2zM86,95v2h4v-2zM31,102v4h2v-4zM31,110v4h2v-4zM31,118v4h2v-4zM31,126v4h2v-1h1v-2h-1v-1zM38,127v2h4v-2zM46,127v2h4v-2zM54,127v2h4v-2zM62,127v2h4v-2zM70,127v2h4v-2zM78,127v2h4v-2zM86,127v2h4v-2zM31,134v4h2v-4zM31,142v4h2v-4zM31,150v4h2v-4zM38,159v2h4v-2zM46,159v2h4v-2zM54,159v2h4v-2zM62,159v2h4v-2zM70,159v2h4v-2zM78,159v2h4v-2zM86,159v2h4v-2zM31,158v4h2v-1h1v-2h-1v-1zM31,166v4h2v-4zM31,174v4h2v-4zM31,182v4h2v-4zM31,190v3h3v-2h-1v-1zM38,191v2h4v-2zM46,191v2h4v-2zM54,191v2h4v-2zM62,191v2h4v-2zM70,191v2h4v-2zM78,191v2h4v-2zM86,191v2h4v-2z"
+       android:fillColor="#fff"/>
+ </vector>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index bf0a31f8047..5fb2a773a82 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1637,6 +1637,8 @@ Partially means that a wheelchair can enter and use the restroom, but no handrai
+     <string name="street_parking_on_kerb">"Adjacent to street"</string>
+     <string name="street_parking_street_side">"Adjacent to street only in dedicated spaces"</string>
+     <string name="street_parking_painted_area_only">"On street only in dedicated spaces"</string>
++    <string name="street_parking_staggered_on_street">"On street on alternating sides"</string>
++    <string name="street_parking_staggered_half_on_kerb">"Partially on street on alternating sides"</string>
+     <string name="street_parking_separate">Parking displayed separately on map</string>
+     <string name="street_parking_no">No parking here / Not allowed</string>
+     <string name="street_parking_prohibited">No parking</string>
+diff --git a/res/graphics/sidewalk/no_floating.svg b/res/graphics/sidewalk/no_floating.svg
+new file mode 100644
+index 00000000000..e23722a38f6
+--- /dev/null
++++ b/res/graphics/sidewalk/no_floating.svg
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<svg version="1.1" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
++ <path d="m94.001 94-60-60m0 60 60-60" fill="#00ff6d" stroke="#c30" stroke-linecap="round" stroke-linejoin="bevel" stroke-width="15"/>
++</svg>
+diff --git a/res/graphics/street parking/street_marked_parking_diagonal.svg b/res/graphics/street parking/street_marked_parking_diagonal.svg
+index 74bfbd0572d..8f5e98600c8 100644
+--- a/res/graphics/street parking/street_marked_parking_diagonal.svg
++++ b/res/graphics/street parking/street_marked_parking_diagonal.svg
+@@ -3,5 +3,5 @@
+  <path d="m94 1e-6h2v256h-2z" fill="#999"/>
+  <path d="m92 1e-6h2v256h-2z" fill="#666"/>
+  <rect y="1.3767e-6" width="92" height="256" fill="#808080"/>
+- <path d="m87.162 66.506-3.2598 2.3184 1.1602 1.6309 3.2578-2.3203-1.1582-1.6289zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184-1.1602-1.6309zm-6.5176 4.6406-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-6.5176 4.6406-3.2578 2.3184 1.1602 1.6289 3.2578-2.3184-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-6.5156 4.6387-3.2598 2.3203 1.1602 1.6289 3.2578-2.3184-1.1582-1.6309zm-6.5176 4.6406-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203-1.1602-1.6289zm55.053 0.8086-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184-1.1602-1.6309zm-6.5176 4.6406-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203-1.1602-1.6289zm-52.559 1.5078v4h2v-4h-2zm46.041 3.1309-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3184-1.1602-1.6309zm-39.523 0.23046v4h2v-4h-2zm33.006 4.4102-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-33.006 3.5898v4h2v-4h-2zm26.49 1.0488-3.2598 2.3203 1.1602 1.6289 3.2578-2.3203-1.1582-1.6289zm-6.5176 4.6406-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203-1.1602-1.6289zm-19.973 2.3105v4h2v-4h-2zm13.455 2.3281-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1582 1.6289 3.2598-2.3184-1.1602-1.6309zm-6.9375 1.0332v4h2v-4h-2zm57.918 3.6777-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203-1.1602-1.6289zm-57.918 4.3223v4h2v-4h-2zm51.4 0.31641-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184-1.1602-1.6309zm-44.883 3.0449v4h2v-4h-2zm38.365 1.5957-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-31.848 1.7656v4h2v-4h-2zm25.33 2.875-3.2578 2.3184 1.1602 1.6289 3.2578-2.3184-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203-1.1602-1.6289zm-18.812 0.48632v4h2v-4h-2zm12.297 4.1524-3.2598 2.3203 1.1602 1.6289 3.2578-2.3184-1.1582-1.6309zm-12.297 3.8476v4h2v-4h-2zm5.7793 0.79297-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203-1.1602-1.6289z" fill="#fff"/>
++ <path d="m87.162 66.506-3.2598 2.3184 1.1602 1.6309 3.2578-2.3203zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184zm-6.5176 4.6406-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-6.5176 4.6406-3.2578 2.3184 1.1602 1.6289 3.2578-2.3184zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-6.5156 4.6387-3.2598 2.3203 1.1602 1.6289 3.2578-2.3184zm-6.5176 4.6406-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203zm55.053 0.8086-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184zm-6.5176 4.6406-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203zm-52.559 1.5078v4h2v-4zm46.041 3.1309-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3184zm-39.523 0.23046v4h2v-4zm33.006 4.4102-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-33.006 3.5898v4h2v-4zm26.49 1.0488-3.2598 2.3203 1.1602 1.6289 3.2578-2.3203zm-6.5176 4.6406-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203zm-19.973 2.3105v4h2v-4zm13.455 2.3281-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203zm-6.5176 4.6387-3.2578 2.3203 1.1582 1.6289 3.2598-2.3184zm-6.9375 1.0332v4h2v-4zm57.918 3.6777-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203zm-57.918 4.3223v4h2v-4zm51.4 0.31641-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184zm-44.883 3.0449v4h2v-4zm38.365 1.5957-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-31.848 1.7656v4h2v-4zm25.33 2.875-3.2578 2.3184 1.1602 1.6289 3.2578-2.3184zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-18.812 0.48632v4h2v-4zm12.297 4.1524-3.2598 2.3203 1.1602 1.6289 3.2578-2.3184zm-12.297 3.8476v4h2v-4zm5.7793 0.79297-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203zm52.102 2.8464-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203zm-57.918 4.3223v4h2v-4zm51.4 0.31641-3.2598 2.3203 1.1602 1.6289 3.2598-2.3203zm-6.5176 4.6387-3.2598 2.3203 1.1602 1.6289 3.2598-2.3184zm-44.883 3.0449v4h2v-4zm38.365 1.5957-3.2578 2.3184 1.1582 1.6309 3.2598-2.3203-1.1602-1.6289zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-31.848 1.7656v4h2v-4zm25.33 2.875-3.2578 2.3184 1.1602 1.6289 3.2578-2.3184zm-6.5176 4.6387-3.2578 2.3203 1.1602 1.6289 3.2578-2.3203zm-18.812 0.48632v4h2v-4zm12.297 4.1524-3.2598 2.3203 1.1602 1.6289 3.2578-2.3184zm-12.297 3.8476v4h2v-4zm5.7793 0.79297-3.2598 2.3184 1.1602 1.6309 3.2598-2.3203z" fill="#fff"/>
+ </svg>
+diff --git a/res/graphics/street parking/street_marked_parking_perpendicular.svg b/res/graphics/street parking/street_marked_parking_perpendicular.svg
+index 46300411527..5c0b7cd52af 100644
+--- a/res/graphics/street parking/street_marked_parking_perpendicular.svg
++++ b/res/graphics/street parking/street_marked_parking_perpendicular.svg
+@@ -3,5 +3,5 @@
+  <path d="m94 1e-6h2v256h-2z" fill="#999"/>
+  <path d="m92 1e-6h2v256h-2z" fill="#666"/>
+  <rect y="1.3767e-6" width="92" height="256" fill="#808080"/>
+- <path d="m31 63v3h2v-1h1v-2zm7 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-1h1v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-1h1v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v3h3v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2z" fill="#fff"/>
++ <path d="m31 63v3h2v-1h1v-2zm7 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-1h1v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-1h1v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55 7v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm7 9v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm-55-1v4h2v-1h1v-2h-1v-1zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v4h2v-4zm0 8v3h3v-2h-1v-1zm7 1v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2zm8 0v2h4v-2z" fill="#fff"/>
+ </svg>

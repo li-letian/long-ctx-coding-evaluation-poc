@@ -1,0 +1,149 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index f349f0771c6803..ca544e69558360 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -2014,9 +2014,9 @@ dependencies = [
+ 
+ [[package]]
+ name = "deno_graph"
+-version = "0.89.2"
++version = "0.89.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3e2570721f05ca346095896bd035acc35fd7cd95743077445418626a068a6b82"
++checksum = "fdb78d1e8dcf31507d018472ae7d6d8c15cf704b0087b8c866b440aedbceb5ef"
+ dependencies = [
+  "async-trait",
+  "capacity_builder 0.5.0",
+diff --git a/Cargo.toml b/Cargo.toml
+index 42bf50fab373ea..9c1672937feb5d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -56,7 +56,7 @@ deno_core = { version = "0.341.0" }
+ deno_bench_util = { version = "0.190.0", path = "./bench_util" }
+ deno_config = { version = "=0.51.0", features = ["workspace"] }
+ deno_doc = "=0.169.1"
+-deno_graph = "=0.89.2"
++deno_graph = "=0.89.3"
+ deno_lint = "=0.74.0"
+ deno_lockfile = "=0.25.0"
+ deno_media_type = { version = "=0.2.8", features = ["module_specifier"] }
+diff --git a/cli/args/flags.rs b/cli/args/flags.rs
+index d651d5db3d09d8..3d4cdd5c9c0ef3 100644
+--- a/cli/args/flags.rs
++++ b/cli/args/flags.rs
+@@ -4412,6 +4412,20 @@ impl CommandExt for Command {
+         .hide(true)
+         .help_heading(UNSTABLE_HEADING)
+         .display_order(next_display_order()),
++    ).arg(
++      Arg::new("unstable-lazy-dynamic-imports")
++      .long("unstable-lazy-dynamic-imports")
++      .help("Lazily loads statically analyzable dynamic imports when not running with type checking. Warning: This may change the order of semver specifier resolution.")
++      .env("DENO_UNSTABLE_LAZY_DYNAMIC_IMPORTS")
++      .value_parser(FalseyValueParser::new())
++      .action(ArgAction::SetTrue)
++      .hide(true)
++      .long_help(match cfg {
++        UnstableArgsConfig::None => None,
++        UnstableArgsConfig::ResolutionOnly | UnstableArgsConfig::ResolutionAndRuntime => Some("true")
++      })
++      .help_heading(UNSTABLE_HEADING)
++      .display_order(next_display_order())
+     ).arg(
+       Arg::new("unstable-sloppy-imports")
+       .long("unstable-sloppy-imports")
+@@ -6038,6 +6052,8 @@ fn unstable_args_parse(
+   flags.unstable_config.bare_node_builtins =
+     matches.get_flag("unstable-bare-node-builtins");
+   flags.unstable_config.detect_cjs = matches.get_flag("unstable-detect-cjs");
++  flags.unstable_config.lazy_dynamic_imports =
++    matches.get_flag("unstable-lazy-dynamic-imports");
+   flags.unstable_config.sloppy_imports =
+     matches.get_flag("unstable-sloppy-imports");
+   flags.unstable_config.npm_lazy_caching =
+diff --git a/cli/args/mod.rs b/cli/args/mod.rs
+index fb6b783fd58357..8b0bee7c68eb28 100644
+--- a/cli/args/mod.rs
++++ b/cli/args/mod.rs
+@@ -1119,6 +1119,11 @@ impl CliOptions {
+     self.workspace().package_jsons().next().is_some() || self.is_node_main()
+   }
+ 
++  pub fn unstable_lazy_dynamic_imports(&self) -> bool {
++    self.flags.unstable_config.lazy_dynamic_imports
++      || self.workspace().has_unstable("lazy-dynamic-imports")
++  }
++
+   pub fn unstable_sloppy_imports(&self) -> bool {
+     self.flags.unstable_config.sloppy_imports
+       || self.workspace().has_unstable("sloppy-imports")
+@@ -1144,14 +1149,15 @@ impl CliOptions {
+         .iter()
+         .map(|granular_flag| granular_flag.name)
+         .chain([
+-          "sloppy-imports",
+           "byonm",
+           "bare-node-builtins",
+           "detect-cjs",
+           "fmt-component",
+           "fmt-sql",
++          "lazy-dynamic-imports",
+           "lazy-npm-caching",
+           "npm-patch",
++          "sloppy-imports",
+         ])
+         .collect();
+ 
+diff --git a/cli/graph_util.rs b/cli/graph_util.rs
+index d0b6f504b12d76..84ff53fbba9f0a 100644
+--- a/cli/graph_util.rs
++++ b/cli/graph_util.rs
+@@ -767,6 +767,8 @@ impl ModuleGraphBuilder {
+         loader.as_mut_loader(),
+         deno_graph::BuildOptions {
+           imports: maybe_imports,
++          skip_dynamic_deps: self.cli_options.unstable_lazy_dynamic_imports()
++            && graph.graph_kind() == GraphKind::CodeOnly,
+           is_dynamic: options.is_dynamic,
+           passthrough_jsr_specifiers: false,
+           executor: Default::default(),
+diff --git a/cli/lib/args.rs b/cli/lib/args.rs
+index 0a5f120e1f9f57..1c7935cd5f769c 100644
+--- a/cli/lib/args.rs
++++ b/cli/lib/args.rs
+@@ -214,6 +214,7 @@ pub struct UnstableConfig {
+   pub legacy_flag_enabled: bool, // --unstable
+   pub bare_node_builtins: bool,
+   pub detect_cjs: bool,
++  pub lazy_dynamic_imports: bool,
+   pub sloppy_imports: bool,
+   pub npm_lazy_caching: bool,
+   pub features: Vec<String>, // --unstabe-kv --unstable-cron
+diff --git a/cli/standalone/binary.rs b/cli/standalone/binary.rs
+index 4d730b96449675..c5fae98c7c496c 100644
+--- a/cli/standalone/binary.rs
++++ b/cli/standalone/binary.rs
+@@ -697,9 +697,10 @@ impl<'a> DenoCompileBinaryWriter<'a> {
+         legacy_flag_enabled: false,
+         bare_node_builtins: self.cli_options.unstable_bare_node_builtins(),
+         detect_cjs: self.cli_options.unstable_detect_cjs(),
+-        sloppy_imports: self.cli_options.unstable_sloppy_imports(),
+         features: self.cli_options.unstable_features(),
++        lazy_dynamic_imports: self.cli_options.unstable_lazy_dynamic_imports(),
+         npm_lazy_caching: self.cli_options.unstable_npm_lazy_caching(),
++        sloppy_imports: self.cli_options.unstable_sloppy_imports(),
+       },
+       otel_config: self.cli_options.otel_config(),
+       vfs_case_sensitivity: vfs.case_sensitivity,
+diff --git a/cli/tools/doc.rs b/cli/tools/doc.rs
+index 7f088f1526216b..7156ac9b8c1ebd 100644
+--- a/cli/tools/doc.rs
++++ b/cli/tools/doc.rs
+@@ -73,6 +73,7 @@ async fn generate_doc_nodes_for_builtin_types(
+       deno_graph::BuildOptions {
+         imports: Vec::new(),
+         is_dynamic: false,
++        skip_dynamic_deps: false,
+         passthrough_jsr_specifiers: false,
+         executor: Default::default(),
+         file_system: &NullFileSystem,

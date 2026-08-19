@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "Kotlin__kotlinx.coroutines-3719"
+description = "# Kotlin__kotlinx.coroutines-3719"
+keywords = ["kotlin", "refactoring", "kotlin_bench"]
+
+[metadata]
+source = "kotlin_bench"
+repo = "Kotlin/kotlinx.coroutines"
+base_commit = "2653cd23991bcac4ed75018c5a3130f71df77cc2"
+created_at = "2023-04-18T15:06:11Z"
+language = "kotlin"
+task_type = "refactoring"
+category = "refactoring"
+difficulty = "hard"
+context_bracket = "128K"
+composite_score = "10"
+graph_distance = "2"
+afferent_coupling = "0"
+efferent_coupling = "37"
+change_entropy = "3.2892706212247576"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

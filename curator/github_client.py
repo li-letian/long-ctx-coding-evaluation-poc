@@ -116,21 +116,21 @@ class GitHubClient:
         per_page: int = 30,
         page: int = 1,
     ) -> list[dict]:
-        """Fetch merged PRs and filter by changed file count client-side."""
-        prs = self._get_list(
-            f"/repos/{owner}/{name}/pulls",
+        """Fetch merged PRs using search API and filter by changed file count client-side."""
+        query = f"repo:{owner}/{name} is:pr is:merged"
+        resp = self._get(
+            "/search/issues",
             params={
-                "state": "closed",
+                "q": query,
                 "sort": "updated",
-                "direction": "desc",
+                "order": "desc",
                 "per_page": per_page,
                 "page": page,
             },
         )
+        prs = resp.get("items", [])
         candidates = []
         for pr in prs:
-            if not pr.get("merged_at"):
-                continue
             detail = self._get(f"/repos/{owner}/{name}/pulls/{pr['number']}")
             if detail.get("changed_files", 0) >= min_changed_files:
                 candidates.append(detail)

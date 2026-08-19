@@ -1,0 +1,1279 @@
+diff --git a/tests/basics/exception_chain.py b/tests/basics/exception_chain.py
+index 14dd6dfbade8e..cf19f049500da 100644
+--- a/tests/basics/exception_chain.py
++++ b/tests/basics/exception_chain.py
+@@ -1,6 +1,13 @@
+ # Exception chaining is not supported, but check that basic
+ # exception works as expected.
+ 
++import sys
++
++# The unix minimal build doesn't enable MICROPY_WARNINGS (required for this test).
++if getattr(sys.implementation, "_build", None) == "minimal":
++    print("SKIP")
++    raise SystemExit
++
+ try:
+     raise Exception from None
+ except Exception:
+diff --git a/tests/basics/self_type_check.py b/tests/basics/self_type_check.py
+index 947e362cdbd78..c182afd783d60 100644
+--- a/tests/basics/self_type_check.py
++++ b/tests/basics/self_type_check.py
+@@ -1,5 +1,13 @@
+ # make sure type of first arg (self) to a builtin method is checked
+ 
++import sys
++
++# Minimal builds usually don't enable MICROPY_BUILTIN_METHOD_CHECK_SELF_ARG,
++# which is required for this test.
++if getattr(sys.implementation, "_build", None) == "minimal":
++    print("SKIP")
++    raise SystemExit
++
+ list.append
+ 
+ try:
+diff --git a/tests/basics/subclass_native_init.py b/tests/basics/subclass_native_init.py
+index 64167fa037e0c..102befd551fad 100644
+--- a/tests/basics/subclass_native_init.py
++++ b/tests/basics/subclass_native_init.py
+@@ -1,5 +1,9 @@
+ # test subclassing a native type and overriding __init__
+ 
++if not hasattr(object, "__init__"):
++    print("SKIP")
++    raise SystemExit
++
+ # overriding list.__init__()
+ class L(list):
+     def __init__(self, a, b):
+diff --git a/tests/extmod/asyncio_heaplock.py b/tests/extmod/asyncio_heaplock.py
+index 8326443f0e6c5..9e9908de1cb6a 100644
+--- a/tests/extmod/asyncio_heaplock.py
++++ b/tests/extmod/asyncio_heaplock.py
+@@ -4,7 +4,11 @@
+ # - StreamWriter.write, stream is blocked and data to write is a bytes object
+ # - StreamWriter.write, when stream is not blocked
+ 
+-import micropython
++try:
++    import asyncio, micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ # strict stackless builds can't call functions without allocating a frame on the heap
+ try:
+@@ -24,12 +28,6 @@ def f(x):
+     print("SKIP")
+     raise SystemExit
+ 
+-try:
+-    import asyncio
+-except ImportError:
+-    print("SKIP")
+-    raise SystemExit
+-
+ 
+ class TestStream:
+     def __init__(self, blocked):
+diff --git a/tests/extmod/machine_soft_timer.py b/tests/extmod/machine_soft_timer.py
+index 1e9c66aa225e1..aa19becd8ebd1 100644
+--- a/tests/extmod/machine_soft_timer.py
++++ b/tests/extmod/machine_soft_timer.py
+@@ -1,20 +1,18 @@
+ # test "soft" machine.Timer (no hardware ID)
+ import sys
+ 
+-
+-if sys.platform in ("esp32", "esp8266"):
+-    print("SKIP")  # TODO: Implement soft timers for esp32/esp8266 ports
+-    raise SystemExit
+-
+-
+ try:
+-    import time, machine as machine
++    import time, machine
+ 
+     machine.Timer
+ except:
+     print("SKIP")
+     raise SystemExit
+ 
++if sys.platform in ("esp32", "esp8266"):
++    print("SKIP")  # TODO: Implement soft timers for esp32/esp8266 ports
++    raise SystemExit
++
+ # create and deinit
+ t = machine.Timer(freq=1)
+ t.deinit()
+diff --git a/tests/extmod/select_poll_custom.py b/tests/extmod/select_poll_custom.py
+index b854a8a14da55..0d2ab07b232f3 100644
+--- a/tests/extmod/select_poll_custom.py
++++ b/tests/extmod/select_poll_custom.py
+@@ -1,13 +1,13 @@
+ # Test custom pollable objects implemented in Python.
+ 
+-from micropython import const
+-
+ try:
+     import socket, select, io
+ except ImportError:
+     print("SKIP")
+     raise SystemExit
+ 
++from micropython import const
++
+ _MP_STREAM_POLL = const(3)
+ _MP_STREAM_GET_FILENO = const(10)
+ 
+diff --git a/tests/extmod/tls_threads.py b/tests/extmod/tls_threads.py
+index 4564abd3d80de..1e0c3d23d2f38 100644
+--- a/tests/extmod/tls_threads.py
++++ b/tests/extmod/tls_threads.py
+@@ -1,6 +1,5 @@
+ # Ensure that SSL sockets can be allocated from multiple
+ # threads without thread safety issues
+-import unittest
+ 
+ try:
+     import _thread
+@@ -11,6 +10,8 @@
+     print("SKIP")
+     raise SystemExit
+ 
++import unittest
++
+ 
+ class TestSocket(io.IOBase):
+     def write(self, buf):
+diff --git a/tests/extmod/vfs_fat_ilistdir_del.py b/tests/extmod/vfs_fat_ilistdir_del.py
+index a6e24ec92f3b5..964e6b12868eb 100644
+--- a/tests/extmod/vfs_fat_ilistdir_del.py
++++ b/tests/extmod/vfs_fat_ilistdir_del.py
+@@ -1,8 +1,7 @@
+ # Test ilistdir __del__ for VfsFat using a RAM device.
+-import gc
+ 
+ try:
+-    import os, vfs
++    import gc, os, vfs
+ 
+     vfs.VfsFat
+ except (ImportError, AttributeError):
+diff --git a/tests/extmod/vfs_lfs_ilistdir_del.py b/tests/extmod/vfs_lfs_ilistdir_del.py
+index f463b84b22492..828c85a258856 100644
+--- a/tests/extmod/vfs_lfs_ilistdir_del.py
++++ b/tests/extmod/vfs_lfs_ilistdir_del.py
+@@ -1,8 +1,7 @@
+ # Test ilistdir __del__ for VfsLittle using a RAM device.
+-import gc
+ 
+ try:
+-    import vfs
++    import gc, vfs
+ 
+     vfs.VfsLfs2
+ except (ImportError, AttributeError):
+diff --git a/tests/extmod/vfs_posix_ilistdir_del.py b/tests/extmod/vfs_posix_ilistdir_del.py
+index 78d7c854c543c..8b5984cd81c05 100644
+--- a/tests/extmod/vfs_posix_ilistdir_del.py
++++ b/tests/extmod/vfs_posix_ilistdir_del.py
+@@ -1,8 +1,7 @@
+ # Test ilistdir __del__ for VfsPosix.
+-import gc
+ 
+ try:
+-    import os, vfs
++    import gc, os, vfs
+ 
+     vfs.VfsPosix
+ except (ImportError, AttributeError):
+diff --git a/tests/extmod/vfs_posix_paths.py b/tests/extmod/vfs_posix_paths.py
+index b4fedc6716f01..c06318748a327 100644
+--- a/tests/extmod/vfs_posix_paths.py
++++ b/tests/extmod/vfs_posix_paths.py
+@@ -31,7 +31,7 @@
+ fs.mkdir("subdir/one")
+ print('listdir("/"):', sorted(i[0] for i in fs.ilistdir("/")))
+ print('listdir("."):', sorted(i[0] for i in fs.ilistdir(".")))
+-print('getcwd() in {"", "/"}:', fs.getcwd() in {"", "/"})
++print('getcwd() in ("", "/"):', fs.getcwd() in ("", "/"))
+ print('chdir("subdir"):', fs.chdir("subdir"))
+ print("getcwd():", fs.getcwd())
+ print('mkdir("two"):', fs.mkdir("two"))
+diff --git a/tests/extmod/vfs_posix_paths.py.exp b/tests/extmod/vfs_posix_paths.py.exp
+index ecc13222aaaeb..d6a0960efd249 100644
+--- a/tests/extmod/vfs_posix_paths.py.exp
++++ b/tests/extmod/vfs_posix_paths.py.exp
+@@ -1,6 +1,6 @@
+ listdir("/"): ['subdir']
+ listdir("."): ['subdir']
+-getcwd() in {"", "/"}: True
++getcwd() in ("", "/"): True
+ chdir("subdir"): None
+ getcwd(): /subdir
+ mkdir("two"): None
+diff --git a/tests/import/builtin_ext.py b/tests/import/builtin_ext.py
+index 87465f1d5931a..aecbbb2639a30 100644
+--- a/tests/import/builtin_ext.py
++++ b/tests/import/builtin_ext.py
+@@ -1,3 +1,9 @@
++try:
++    import uos, utime
++except ImportError:
++    print("SKIP")
++    raise SystemExit
++
+ # Verify that sys is a builtin.
+ import sys
+ 
+diff --git a/tests/import/import_broken.py b/tests/import/import_broken.py
+index 3c7cf4a498528..440922157ef10 100644
+--- a/tests/import/import_broken.py
++++ b/tests/import/import_broken.py
+@@ -1,3 +1,9 @@
++try:
++    Exception.__class__
++except AttributeError:
++    print("SKIP")
++    raise SystemExit
++
+ import sys, pkg
+ 
+ # Modules we import are usually added to sys.modules.
+diff --git a/tests/import/import_file.py b/tests/import/import_file.py
+index 90ec4e41e77aa..4cf307641c62d 100644
+--- a/tests/import/import_file.py
++++ b/tests/import/import_file.py
+@@ -1,3 +1,7 @@
++if "__file__" not in globals():
++    print("SKIP")
++    raise SystemExit
++
+ import import1b
+ 
+ print(import1b.__file__)
+diff --git a/tests/import/import_pkg9.py b/tests/import/import_pkg9.py
+index 4de028494f1a2..c2e0b618b6969 100644
+--- a/tests/import/import_pkg9.py
++++ b/tests/import/import_pkg9.py
+@@ -13,4 +13,4 @@
+ import pkg9.mod2
+ 
+ pkg9.mod1()
+-print(pkg9.mod2.__name__, type(pkg9.mod2).__name__)
++print(pkg9.mod2.__name__, type(pkg9.mod2))
+diff --git a/tests/import/import_star_error.py b/tests/import/import_star_error.py
+index 9e1757b6ef5a2..73d9c863d6f51 100644
+--- a/tests/import/import_star_error.py
++++ b/tests/import/import_star_error.py
+@@ -1,5 +1,10 @@
+ # test errors with import *
+ 
++if not hasattr(object, "__init__"):
++    # target doesn't have MICROPY_CPYTHON_COMPAT enabled, so doesn't check for "import *"
++    print("SKIP")
++    raise SystemExit
++
+ # 'import *' is not allowed in function scope
+ try:
+     exec("def foo(): from x import *")
+diff --git a/tests/micropython/emg_exc.py b/tests/micropython/emg_exc.py
+index 9a09956c86136..42b709375ce88 100644
+--- a/tests/micropython/emg_exc.py
++++ b/tests/micropython/emg_exc.py
+@@ -1,10 +1,9 @@
+ # test that emergency exceptions work
+ 
+-import micropython
+ import sys
+ 
+ try:
+-    import io
++    import io, micropython
+ except ImportError:
+     print("SKIP")
+     raise SystemExit
+diff --git a/tests/micropython/emg_exc.py.exp b/tests/micropython/emg_exc.py.exp
+index 0d4b80ce2bc59..d18012d691aa0 100644
+--- a/tests/micropython/emg_exc.py.exp
++++ b/tests/micropython/emg_exc.py.exp
+@@ -1,4 +1,4 @@
+ Traceback (most recent call last):
+-, line 22, in f
++, line 21, in f
+ ValueError: 1
+ 
+diff --git a/tests/micropython/extreme_exc.py b/tests/micropython/extreme_exc.py
+index ad819e408fd82..17323b566d3b5 100644
+--- a/tests/micropython/extreme_exc.py
++++ b/tests/micropython/extreme_exc.py
+@@ -1,6 +1,10 @@
+ # test some extreme cases of allocating exceptions and tracebacks
+ 
+-import micropython
++try:
++    import micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ # Check for stackless build, which can't call functions without
+ # allocating a frame on the heap.
+diff --git a/tests/micropython/heap_lock.py b/tests/micropython/heap_lock.py
+index f2892a6dc581e..209a3143461a5 100644
+--- a/tests/micropython/heap_lock.py
++++ b/tests/micropython/heap_lock.py
+@@ -1,6 +1,10 @@
+ # check that heap_lock/heap_unlock work as expected
+ 
+-import micropython
++try:
++    import micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ l = []
+ l2 = list(range(100))
+diff --git a/tests/micropython/heap_locked.py b/tests/micropython/heap_locked.py
+index d9e5b5d4090af..d9d99493dd6b7 100644
+--- a/tests/micropython/heap_locked.py
++++ b/tests/micropython/heap_locked.py
+@@ -1,8 +1,10 @@
+ # test micropython.heap_locked()
+ 
+-import micropython
++try:
++    import micropython
+ 
+-if not hasattr(micropython, "heap_locked"):
++    micropython.heap_locked
++except (AttributeError, ImportError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/heapalloc.py b/tests/micropython/heapalloc.py
+index e19f8d0255deb..010bf878a07b0 100644
+--- a/tests/micropython/heapalloc.py
++++ b/tests/micropython/heapalloc.py
+@@ -1,6 +1,10 @@
+ # check that we can do certain things without allocating heap memory
+ 
+-import micropython
++try:
++    import micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ # Check for stackless build, which can't call functions without
+ # allocating a frame on heap.
+diff --git a/tests/micropython/heapalloc_exc_compressed.py b/tests/micropython/heapalloc_exc_compressed.py
+index aa071d641c21c..96fe3ca4f7e00 100644
+--- a/tests/micropython/heapalloc_exc_compressed.py
++++ b/tests/micropython/heapalloc_exc_compressed.py
+@@ -1,4 +1,10 @@
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # Tests both code paths for built-in exception raising.
+ # mp_obj_new_exception_msg_varg (exception requires decompression at raise-time to format)
+diff --git a/tests/micropython/heapalloc_exc_compressed_emg_exc.py b/tests/micropython/heapalloc_exc_compressed_emg_exc.py
+index 48ce9dd69e6e2..31d937b8f9345 100644
+--- a/tests/micropython/heapalloc_exc_compressed_emg_exc.py
++++ b/tests/micropython/heapalloc_exc_compressed_emg_exc.py
+@@ -1,4 +1,10 @@
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # Does the full test from heapalloc_exc_compressed.py but while the heap is
+ # locked (this can only work when the emergency exception buf is enabled).
+diff --git a/tests/micropython/heapalloc_exc_raise.py b/tests/micropython/heapalloc_exc_raise.py
+index 99810e0075064..917ccf42f1e16 100644
+--- a/tests/micropython/heapalloc_exc_raise.py
++++ b/tests/micropython/heapalloc_exc_raise.py
+@@ -1,6 +1,12 @@
+ # Test that we can raise and catch (preallocated) exception
+ # without memory allocation.
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ e = ValueError("error")
+ 
+diff --git a/tests/micropython/heapalloc_fail_bytearray.py b/tests/micropython/heapalloc_fail_bytearray.py
+index 1bf7ddd600b93..9ee73d1c583f2 100644
+--- a/tests/micropython/heapalloc_fail_bytearray.py
++++ b/tests/micropython/heapalloc_fail_bytearray.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with bytearray
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ 
+ class GetSlice:
+diff --git a/tests/micropython/heapalloc_fail_dict.py b/tests/micropython/heapalloc_fail_dict.py
+index ce2d158bd09c6..04c79183578ff 100644
+--- a/tests/micropython/heapalloc_fail_dict.py
++++ b/tests/micropython/heapalloc_fail_dict.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with dict
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # create dict
+ x = 1
+diff --git a/tests/micropython/heapalloc_fail_list.py b/tests/micropython/heapalloc_fail_list.py
+index 9a2e9a555f3e2..7afb6dc1019b3 100644
+--- a/tests/micropython/heapalloc_fail_list.py
++++ b/tests/micropython/heapalloc_fail_list.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with list
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ 
+ class GetSlice:
+diff --git a/tests/micropython/heapalloc_fail_memoryview.py b/tests/micropython/heapalloc_fail_memoryview.py
+index da2d1abffa634..17e3e1262472c 100644
+--- a/tests/micropython/heapalloc_fail_memoryview.py
++++ b/tests/micropython/heapalloc_fail_memoryview.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with memoryview
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ 
+ class GetSlice:
+diff --git a/tests/micropython/heapalloc_fail_set.py b/tests/micropython/heapalloc_fail_set.py
+index 3c347660ad763..0c4d85eef62a8 100644
+--- a/tests/micropython/heapalloc_fail_set.py
++++ b/tests/micropython/heapalloc_fail_set.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with set
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # create set
+ x = 1
+diff --git a/tests/micropython/heapalloc_fail_tuple.py b/tests/micropython/heapalloc_fail_tuple.py
+index de79385e3e3cb..11718a8107b3a 100644
+--- a/tests/micropython/heapalloc_fail_tuple.py
++++ b/tests/micropython/heapalloc_fail_tuple.py
+@@ -1,6 +1,12 @@
+ # test handling of failed heap allocation with tuple
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # create tuple
+ x = 1
+diff --git a/tests/micropython/heapalloc_inst_call.py b/tests/micropython/heapalloc_inst_call.py
+index 14d8826bf06ce..f78aa3cf87798 100644
+--- a/tests/micropython/heapalloc_inst_call.py
++++ b/tests/micropython/heapalloc_inst_call.py
+@@ -1,6 +1,13 @@
+ # Test that calling clazz.__call__() with up to at least 3 arguments
+ # doesn't require heap allocation.
+-import micropython
++
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ 
+ class Foo0:
+diff --git a/tests/micropython/heapalloc_int_from_bytes.py b/tests/micropython/heapalloc_int_from_bytes.py
+index 5fe50443ae335..3310ea95d1472 100644
+--- a/tests/micropython/heapalloc_int_from_bytes.py
++++ b/tests/micropython/heapalloc_int_from_bytes.py
+@@ -1,6 +1,13 @@
+ # Test that int.from_bytes() for small number of bytes generates
+ # small int.
+-import micropython
++
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ micropython.heap_lock()
+ print(int.from_bytes(b"1", "little"))
+diff --git a/tests/micropython/heapalloc_str.py b/tests/micropython/heapalloc_str.py
+index 39aa56ccd7834..6372df5d37b13 100644
+--- a/tests/micropython/heapalloc_str.py
++++ b/tests/micropython/heapalloc_str.py
+@@ -1,5 +1,12 @@
+ # String operations which don't require allocation
+-import micropython
++
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ micropython.heap_lock()
+ 
+diff --git a/tests/micropython/heapalloc_super.py b/tests/micropython/heapalloc_super.py
+index 51afae3d83d06..6839eee330acd 100644
+--- a/tests/micropython/heapalloc_super.py
++++ b/tests/micropython/heapalloc_super.py
+@@ -1,5 +1,12 @@
+ # test super() operations which don't require allocation
+-import micropython
++
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ # Check for stackless build, which can't call functions without
+ # allocating a frame on heap.
+diff --git a/tests/micropython/heapalloc_traceback.py b/tests/micropython/heapalloc_traceback.py
+index 4c5f99afeeb44..5ded8c5f0c62e 100644
+--- a/tests/micropython/heapalloc_traceback.py
++++ b/tests/micropython/heapalloc_traceback.py
+@@ -1,10 +1,9 @@
+ # test that we can generate a traceback without allocating
+ 
+-import micropython
+ import sys
+ 
+ try:
+-    import io
++    import io, micropython
+ except ImportError:
+     print("SKIP")
+     raise SystemExit
+diff --git a/tests/micropython/heapalloc_traceback.py.exp b/tests/micropython/heapalloc_traceback.py.exp
+index 71929db93d5c1..e0799aa2b3544 100644
+--- a/tests/micropython/heapalloc_traceback.py.exp
++++ b/tests/micropython/heapalloc_traceback.py.exp
+@@ -1,5 +1,5 @@
+ StopIteration
+ Traceback (most recent call last):
+-  File  , line 25, in test
++  File  , line 24, in test
+ StopIteration: 
+ 
+diff --git a/tests/micropython/heapalloc_yield_from.py b/tests/micropython/heapalloc_yield_from.py
+index 950717189087d..9d4f8c6940f16 100644
+--- a/tests/micropython/heapalloc_yield_from.py
++++ b/tests/micropython/heapalloc_yield_from.py
+@@ -1,6 +1,12 @@
+ # Check that yield-from can work without heap allocation
+ 
+-import micropython
++try:
++    import micropython
++
++    micropython.heap_lock
++except (ImportError, AttributeError):
++    print("SKIP")
++    raise SystemExit
+ 
+ 
+ # Yielding from a function generator
+diff --git a/tests/micropython/kbd_intr.py b/tests/micropython/kbd_intr.py
+index 81977aaa52f6f..e1ed7185ef0a2 100644
+--- a/tests/micropython/kbd_intr.py
++++ b/tests/micropython/kbd_intr.py
+@@ -1,10 +1,10 @@
+ # test the micropython.kbd_intr() function
+ 
+-import micropython
+-
+ try:
++    import micropython
++
+     micropython.kbd_intr
+-except AttributeError:
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/meminfo.py b/tests/micropython/meminfo.py
+index 957f061f1539a..f4dd8fdb6042c 100644
+--- a/tests/micropython/meminfo.py
++++ b/tests/micropython/meminfo.py
+@@ -1,9 +1,10 @@
+ # tests meminfo functions in micropython module
+ 
+-import micropython
++try:
++    import micropython
+ 
+-# these functions are not always available
+-if not hasattr(micropython, "mem_info"):
++    micropython.mem_info
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/memstats.py b/tests/micropython/memstats.py
+index 33204d908c626..0e2e7b1c0b326 100644
+--- a/tests/micropython/memstats.py
++++ b/tests/micropython/memstats.py
+@@ -1,9 +1,10 @@
+ # tests meminfo functions in micropython module
+ 
+-import micropython
++try:
++    import micropython
+ 
+-# these functions are not always available
+-if not hasattr(micropython, "mem_total"):
++    micropython.mem_total
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/opt_level.py b/tests/micropython/opt_level.py
+index dd5493a7a3cb8..789197d8825bf 100644
+--- a/tests/micropython/opt_level.py
++++ b/tests/micropython/opt_level.py
+@@ -1,4 +1,10 @@
+-import micropython as micropython
++# test micropython.opt_level()
++
++try:
++    import micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ # check we can get and set the level
+ micropython.opt_level(0)
+diff --git a/tests/micropython/opt_level_lineno.py b/tests/micropython/opt_level_lineno.py
+index dda9092d868cf..fcfbe8643da1e 100644
+--- a/tests/micropython/opt_level_lineno.py
++++ b/tests/micropython/opt_level_lineno.py
+@@ -1,4 +1,10 @@
+-import micropython as micropython
++# test micropython.opt_level() and line numbers
++
++try:
++    import micropython
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ # check that level 3 doesn't store line numbers
+ # the expected output is that any line is printed as "line 1"
+diff --git a/tests/micropython/ringio.py b/tests/micropython/ringio.py
+index 4109288798448..d82c04565bd97 100644
+--- a/tests/micropython/ringio.py
++++ b/tests/micropython/ringio.py
+@@ -1,10 +1,10 @@
+ # Check that micropython.RingIO works correctly.
+ 
+-import micropython
+-
+ try:
++    import micropython
++
+     micropython.RingIO
+-except AttributeError:
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/ringio_async.py b/tests/micropython/ringio_async.py
+index 2a4befc352766..0db146451c964 100644
+--- a/tests/micropython/ringio_async.py
++++ b/tests/micropython/ringio_async.py
+@@ -1,9 +1,7 @@
+ # Check that micropython.RingIO works correctly with asyncio.Stream.
+ 
+-import micropython
+-
+ try:
+-    import asyncio
++    import asyncio, micropython
+ 
+     asyncio.StreamWriter
+     micropython.RingIO
+diff --git a/tests/micropython/ringio_big.py b/tests/micropython/ringio_big.py
+index d55c4c00b7c0d..ddbbae12a630c 100644
+--- a/tests/micropython/ringio_big.py
++++ b/tests/micropython/ringio_big.py
+@@ -1,10 +1,10 @@
+ # Check that micropython.RingIO works correctly.
+ 
+-import micropython
+-
+ try:
++    import micropython
++
+     micropython.RingIO
+-except AttributeError:
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/schedule.py b/tests/micropython/schedule.py
+index 6a91459ea3d54..f3dd32661267b 100644
+--- a/tests/micropython/schedule.py
++++ b/tests/micropython/schedule.py
+@@ -1,10 +1,10 @@
+ # test micropython.schedule() function
+ 
+-import micropython
+-
+ try:
++    import micropython
++
+     micropython.schedule
+-except AttributeError:
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/micropython/stack_use.py b/tests/micropython/stack_use.py
+index 640bb8b2f38cf..5d36fdca2fe01 100644
+--- a/tests/micropython/stack_use.py
++++ b/tests/micropython/stack_use.py
+@@ -1,7 +1,10 @@
+ # tests stack_use function in micropython module
+-import micropython
+ 
+-if not hasattr(micropython, "stack_use"):
++try:
++    import micropython
++
++    micropython.stack_use
++except (ImportError, AttributeError):
+     print("SKIP")
+     raise SystemExit
+ 
+diff --git a/tests/misc/sys_exc_info.py b/tests/misc/sys_exc_info.py
+index d7e8a2d943b5e..c076dd572b07b 100644
+--- a/tests/misc/sys_exc_info.py
++++ b/tests/misc/sys_exc_info.py
+@@ -8,13 +8,14 @@
+ 
+ 
+ def f():
+-    print(sys.exc_info()[0:2])
++    e = sys.exc_info()
++    print(e[0], e[1])
+ 
+ 
+ try:
+     raise ValueError("value", 123)
+ except:
+-    print(sys.exc_info()[0:2])
++    print(sys.exc_info()[0], sys.exc_info()[1])
+     f()
+ 
+ # Outside except block, sys.exc_info() should be back to None's
+diff --git a/tests/ports/unix/mod_os.py b/tests/ports/unix/mod_os.py
+index f69fa45b2b22a..468f6badd1e75 100644
+--- a/tests/ports/unix/mod_os.py
++++ b/tests/ports/unix/mod_os.py
+@@ -1,6 +1,9 @@
+ # This module is not entirely compatible with CPython
+ import os
+ 
++if not hasattr(os, "getenv"):
++    print("SKIP")
++    raise SystemExit
+ 
+ os.putenv("TEST_VARIABLE", "TEST_VALUE")
+ 
+diff --git a/tests/ports/unix/time_mktime_localtime.py b/tests/ports/unix/time_mktime_localtime.py
+index d1c03c103d704..df5d6cda690a2 100644
+--- a/tests/ports/unix/time_mktime_localtime.py
++++ b/tests/ports/unix/time_mktime_localtime.py
+@@ -1,4 +1,8 @@
+-import time
++try:
++    import time
++except ImportError:
++    print("SKIP")
++    raise SystemExit
+ 
+ DAYS_PER_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+ 
+diff --git a/tests/run-tests.py b/tests/run-tests.py
+index 1aec3ad85e93e..82a6a3d972454 100755
+--- a/tests/run-tests.py
++++ b/tests/run-tests.py
+@@ -229,6 +229,79 @@ def open(self, path, mode):
+     ),
+ }
+ 
++# These tests don't test float explicitly but rather use it to perform the test.
++tests_requiring_float = (
++    "extmod/asyncio_basic.py",
++    "extmod/asyncio_basic2.py",
++    "extmod/asyncio_cancel_task.py",
++    "extmod/asyncio_event.py",
++    "extmod/asyncio_fair.py",
++    "extmod/asyncio_gather.py",
++    "extmod/asyncio_gather_notimpl.py",
++    "extmod/asyncio_get_event_loop.py",
++    "extmod/asyncio_iterator_event.py",
++    "extmod/asyncio_lock.py",
++    "extmod/asyncio_task_done.py",
++    "extmod/asyncio_wait_for.py",
++    "extmod/asyncio_wait_for_fwd.py",
++    "extmod/asyncio_wait_for_linked_task.py",
++    "extmod/asyncio_wait_task.py",
++    "extmod/json_dumps_float.py",
++    "extmod/json_loads_float.py",
++    "extmod/random_extra_float.py",
++    "extmod/select_poll_eintr.py",
++    "extmod/tls_threads.py",
++    "extmod/uctypes_le_float.py",
++    "extmod/uctypes_native_float.py",
++    "extmod/uctypes_sizeof_float.py",
++    "misc/rge_sm.py",
++    "ports/unix/ffi_float.py",
++    "ports/unix/ffi_float2.py",
++)
++
++# These tests don't test slice explicitly but rather use it to perform the test.
++tests_requiring_slice = (
++    "basics/builtin_range.py",
++    "basics/bytearray1.py",
++    "basics/class_super.py",
++    "basics/containment.py",
++    "basics/errno1.py",
++    "basics/fun_str.py",
++    "basics/generator1.py",
++    "basics/globals_del.py",
++    "basics/memoryview1.py",
++    "basics/memoryview_gc.py",
++    "basics/object1.py",
++    "basics/python34.py",
++    "basics/struct_endian.py",
++    "extmod/btree1.py",
++    "extmod/deflate_decompress.py",
++    "extmod/framebuf16.py",
++    "extmod/framebuf4.py",
++    "extmod/machine1.py",
++    "extmod/time_mktime.py",
++    "extmod/time_res.py",
++    "extmod/tls_sslcontext_ciphers.py",
++    "extmod/vfs_fat_fileio1.py",
++    "extmod/vfs_fat_finaliser.py",
++    "extmod/vfs_fat_more.py",
++    "extmod/vfs_fat_ramdisk.py",
++    "extmod/vfs_fat_ramdisklarge.py",
++    "extmod/vfs_lfs.py",
++    "extmod/vfs_rom.py",
++    "float/string_format_modulo.py",
++    "micropython/builtin_execfile.py",
++    "micropython/extreme_exc.py",
++    "micropython/heapalloc_fail_bytearray.py",
++    "micropython/heapalloc_fail_list.py",
++    "micropython/heapalloc_fail_memoryview.py",
++    "micropython/import_mpy_invalid.py",
++    "micropython/import_mpy_native.py",
++    "micropython/import_mpy_native_gc.py",
++    "misc/non_compliant.py",
++    "misc/rge_sm.py",
++)
++
+ # Tests that require `import target_wiring` to work.
+ tests_requiring_target_wiring = (
+     "extmod/machine_uart_irq_txidle.py",
+@@ -855,24 +928,6 @@ def run_tests(pyb, tests, args, result_dir, num_threads=1):
+ 
+         skip_inlineasm = args.inlineasm_arch is None
+ 
+-    # These tests don't test slice explicitly but rather use it to perform the test
+-    misc_slice_tests = (
+-        "builtin_range",
+-        "bytearray1",
+-        "class_super",
+-        "containment",
+-        "errno1",
+-        "fun_str",
+-        "generator1",
+-        "globals_del",
+-        "memoryview1",
+-        "memoryview_gc",
+-        "object1",
+-        "python34",
+-        "string_format_modulo",
+-        "struct_endian",
+-    )
+-
+     # Some tests shouldn't be run on GitHub Actions
+     if os.getenv("GITHUB_ACTIONS") == "true":
+         skip_tests.add("thread/stress_schedule.py")  # has reliability issues
+@@ -882,13 +937,7 @@ def run_tests(pyb, tests, args, result_dir, num_threads=1):
+             skip_tests.add("misc/sys_settrace_features.py")
+ 
+     if args.float_prec == 0:
+-        skip_tests.add("extmod/uctypes_le_float.py")
+-        skip_tests.add("extmod/uctypes_native_float.py")
+-        skip_tests.add("extmod/uctypes_sizeof_float.py")
+-        skip_tests.add("extmod/json_dumps_float.py")
+-        skip_tests.add("extmod/json_loads_float.py")
+-        skip_tests.add("extmod/random_extra_float.py")
+-        skip_tests.add("misc/rge_sm.py")
++        skip_tests.update(tests_requiring_float)
+     if args.float_prec < 32:
+         skip_tests.add(
+             "float/float2int_intbig.py"
+@@ -909,6 +958,9 @@ def run_tests(pyb, tests, args, result_dir, num_threads=1):
+     if not args.unicode:
+         skip_tests.add("extmod/json_loads.py")  # tests loading a utf-8 character
+ 
++    if skip_slice:
++        skip_tests.update(tests_requiring_slice)
++
+     if not has_complex:
+         skip_tests.add("float/complex1.py")
+         skip_tests.add("float/complex1_intbig.py")
+@@ -982,7 +1034,7 @@ def run_one_test(test_file):
+         is_int_64 = test_name.startswith("int_64") or test_name.endswith("_int64")
+         is_bytearray = test_name.startswith("bytearray") or test_name.endswith("_bytearray")
+         is_set_type = test_name.startswith(("set_", "frozenset")) or test_name.endswith("_set")
+-        is_slice = test_name.find("slice") != -1 or test_name in misc_slice_tests
++        is_slice = test_name.find("slice") != -1
+         is_async = test_name.startswith(("async_", "asyncio_")) or test_name.endswith("_async")
+         is_const = test_name.startswith("const")
+         is_fstring = test_name.startswith("string_fstring")
+@@ -1441,11 +1493,9 @@ def main():
+                 test_dirs += (port_specific_test_dir,)
+             if args.platform in PC_PLATFORMS:
+                 # run PC tests
+-                test_dirs += (
+-                    "import",
+-                    "io",
+-                    "cmdline",
+-                )
++                test_dirs += ("import",)
++                if args.build != "minimal":
++                    test_dirs += ("cmdline", "io")
+         else:
+             # run tests from these directories
+             test_dirs = args.test_dirs
+diff --git a/tests/stress/bytecode_limit.py b/tests/stress/bytecode_limit.py
+index 948d7668da551..0a72b66fa05b6 100644
+--- a/tests/stress/bytecode_limit.py
++++ b/tests/stress/bytecode_limit.py
+@@ -1,19 +1,29 @@
+ # Test the limits of bytecode generation.
+ 
++import sys
++
++# Tune the test parameters based on the target's bytecode generator.
++if hasattr(sys.implementation, "_mpy"):
++    # Target can load .mpy files so generated bytecode uses 1 byte per qstr.
++    number_of_body_copies = (433, 432, 431, 399)
++else:
++    # Target can't load .mpy files so generated bytecode uses 2 bytes per qstr.
++    number_of_body_copies = (401, 400, 399, 398)
++
+ body = " with f()()() as a:\n  try:\n   f()()()\n  except Exception:\n   pass\n"
+ 
+ # Test overflow of jump offset.
+ # Print results at the end in case an intermediate value of n fails with MemoryError.
+ results = []
+-for n in (433, 432, 431, 430):
++for n in number_of_body_copies:
+     try:
+         exec("cond = 0\nif cond:\n" + body * n + "else:\n print('cond false')\n")
+-        results.append((n, "ok"))
++        results.append("ok")
+     except MemoryError:
+         print("SKIP")
+         raise SystemExit
+-    except RuntimeError:
+-        results.append((n, "RuntimeError"))
++    except RuntimeError as er:
++        results.append(repr(er))
+ print(results)
+ 
+ # Test changing size of code info (source line/bytecode mapping) due to changing
+diff --git a/tests/stress/bytecode_limit.py.exp b/tests/stress/bytecode_limit.py.exp
+index cda52b1b97348..50511665f0076 100644
+--- a/tests/stress/bytecode_limit.py.exp
++++ b/tests/stress/bytecode_limit.py.exp
+@@ -1,4 +1,4 @@
+ cond false
+ cond false
+-[(433, 'RuntimeError'), (432, 'RuntimeError'), (431, 'ok'), (430, 'ok')]
++["RuntimeError('bytecode overflow',)", "RuntimeError('bytecode overflow',)", 'ok', 'ok']
+ [123]
+diff --git a/tests/stress/qstr_limit.py b/tests/stress/qstr_limit.py
+index 08b10a039f509..c7bd437f3adc1 100644
+--- a/tests/stress/qstr_limit.py
++++ b/tests/stress/qstr_limit.py
+@@ -12,8 +12,8 @@ def make_id(n, base="a"):
+     var = make_id(l)
+     try:
+         exec(var + "=1", g)
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+         continue
+     print(var in g)
+ 
+@@ -26,16 +26,16 @@ def f(**k):
+ for l in range(254, 259):
+     try:
+         exec("f({}=1)".format(make_id(l)))
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+ 
+ # type construction
+ for l in range(254, 259):
+     id = make_id(l)
+     try:
+-        print(type(id, (), {}).__name__)
+-    except RuntimeError:
+-        print("RuntimeError", l)
++        print(type(id, (), {}))
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+ 
+ 
+ # hasattr, setattr, getattr
+@@ -48,28 +48,20 @@ class A:
+     a = A()
+     try:
+         setattr(a, id, 123)
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+     try:
+         print(hasattr(a, id), getattr(a, id))
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+ 
+ # format with keys
+ for l in range(254, 259):
+     id = make_id(l)
+     try:
+         print(("{" + id + "}").format(**{id: l}))
+-    except RuntimeError:
+-        print("RuntimeError", l)
+-
+-# modulo format with keys
+-for l in range(254, 259):
+-    id = make_id(l)
+-    try:
+-        print(("%(" + id + ")d") % {id: l})
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+ 
+ # import module
+ # (different OS's have different results so only run those that are consistent)
+@@ -78,8 +70,8 @@ class A:
+         __import__(make_id(l))
+     except ImportError:
+         print("ok", l)
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+ 
+ # import package
+ for l in (100, 101, 102, 128, 129):
+@@ -87,5 +79,5 @@ class A:
+         exec("import " + make_id(l) + "." + make_id(l, "A"))
+     except ImportError:
+         print("ok", l)
+-    except RuntimeError:
+-        print("RuntimeError", l)
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+diff --git a/tests/stress/qstr_limit.py.exp b/tests/stress/qstr_limit.py.exp
+index 455761bc71e4a..2349adf220f98 100644
+--- a/tests/stress/qstr_limit.py.exp
++++ b/tests/stress/qstr_limit.py.exp
+@@ -1,43 +1,38 @@
+ True
+ True
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258
+ {'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst': 1}
+ {'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu': 1}
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
+-abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst
+-abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258
++<class 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst'>
++<class 'abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstu'>
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258
+ True 123
+ True 123
+-RuntimeError 256
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 257
+-RuntimeError 258
+-RuntimeError 258
++RuntimeError name too long 256
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 257
++RuntimeError name too long 258
++RuntimeError name too long 258
+ 254
+ 255
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
+-254
+-255
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258
+ ok 100
+ ok 101
+-RuntimeError 256
+-RuntimeError 257
+-RuntimeError 258
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258
+ ok 100
+ ok 101
+ ok 102
+-RuntimeError 128
+-RuntimeError 129
++RuntimeError name too long 128
++RuntimeError name too long 129
+diff --git a/tests/stress/qstr_limit_str_modulo.py b/tests/stress/qstr_limit_str_modulo.py
+new file mode 100644
+index 0000000000000..90b9f4364ec6f
+--- /dev/null
++++ b/tests/stress/qstr_limit_str_modulo.py
+@@ -0,0 +1,21 @@
++# Test interning qstrs that go over the qstr length limit (255 bytes in default configuration).
++# The tests here are specifically for str formatting with %.
++
++try:
++    "" % ()
++except TypeError:
++    print("SKIP")
++    raise SystemExit
++
++
++def make_id(n, base="a"):
++    return "".join(chr(ord(base) + i % 26) for i in range(n))
++
++
++# modulo format with keys
++for l in range(254, 259):
++    id = make_id(l)
++    try:
++        print(("%(" + id + ")d") % {id: l})
++    except RuntimeError as er:
++        print("RuntimeError", er, l)
+diff --git a/tests/stress/qstr_limit_str_modulo.py.exp b/tests/stress/qstr_limit_str_modulo.py.exp
+new file mode 100644
+index 0000000000000..3632c85bffea3
+--- /dev/null
++++ b/tests/stress/qstr_limit_str_modulo.py.exp
+@@ -0,0 +1,5 @@
++254
++255
++RuntimeError name too long 256
++RuntimeError name too long 257
++RuntimeError name too long 258

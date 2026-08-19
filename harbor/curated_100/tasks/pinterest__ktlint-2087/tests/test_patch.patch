@@ -1,0 +1,662 @@
+diff --git a/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt b/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
+index 2a37627b9b..c9c141d88f 100644
+--- a/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
++++ b/ktlint-rule-engine-core/src/test/kotlin/com/pinterest/ktlint/rule/engine/core/api/ASTNodeExtensionTest.kt
+@@ -516,6 +516,68 @@ class ASTNodeExtensionTest {
+         )
+     }
+ 
++    @Test
++    fun `Given some line containing identifiers at different indentation levels then check that all leaves on those line are found`() {
++        val code =
++            """
++            class Foo1 {
++                val foo2 = "foo2"
++
++                fun foo3() {
++                    val foo4 = "foo4"
++                }
++            }
++            """.trimIndent()
++
++        val actual =
++            transformCodeToAST(code)
++                .firstChildLeafOrSelf()
++                .leaves()
++                .filter { it.elementType == IDENTIFIER }
++                .map { identifier ->
++                    identifier
++                        .leavesOnLine()
++                        .joinToString(separator = "") { it.text }
++                }.toList()
++
++        assertThat(actual).contains(
++            "class Foo1 {",
++            "\n    val foo2 = \"foo2\"",
++            "\n\n    fun foo3() {",
++            "\n        val foo4 = \"foo4\"",
++        )
++    }
++
++    @Test
++    fun `Given some line containing identifiers at different indentation levels then get line length exclusive the leading newline characters`() {
++        val code =
++            """
++            class Foo1 {
++                val foo2 = "foo2"
++
++                fun foo3() {
++                    val foo4 = "foo4"
++                }
++            }
++            """.trimIndent()
++
++        val actual =
++            transformCodeToAST(code)
++                .firstChildLeafOrSelf()
++                .leaves()
++                .filter { it.elementType == IDENTIFIER }
++                .map { newLine ->
++                    newLine.lineLengthWithoutNewlinePrefix()
++                }.toList()
++
++        assertThat(actual).contains(
++            "class Foo1 {".length,
++            "    val foo2 = \"foo2\"".length,
++            "    fun foo3() {".length,
++            "        val foo4 = \"foo4\"".length,
++        )
++    }
++
+     private inline fun String.transformAst(block: FileASTNode.() -> Unit): FileASTNode =
+         transformCodeToAST(this)
+             .apply(block)
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRuleTest.kt
+index 0d852d657f..3309c6fdd4 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ArgumentListWrappingRuleTest.kt
+@@ -576,7 +576,7 @@ class ArgumentListWrappingRuleTest {
+             """.trimIndent()
+         argumentListWrappingRuleAssertThat(code)
+             // TODO:to be fixed by https://github.com/pinterest/ktlint/issues/1861
+-            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 44)
++            .withEditorConfigOverride(MAX_LINE_LENGTH_PROPERTY to 45)
+             .hasNoLintViolations()
+     }
+ 
+@@ -839,4 +839,23 @@ class ArgumentListWrappingRuleTest {
+             )
+             .isFormattedAs(formattedCode)
+     }
++
++    @Test
++    fun `Given a property assignment with a binary expression for which the left hand side operator is a function call`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER         $EOL_CHAR
++            val foo1 = foobar(foo * bar) + "foo"
++            val foo2 = foobar("foo", foo * bar) + "foo"
++            val foo3 = foobar("fooo", foo * bar) + "foo"
++            """.trimIndent()
++        argumentListWrappingRuleAssertThat(code)
++            .setMaxLineLength()
++            .addAdditionalRuleProvider { BinaryExpressionWrappingRule() }
++            .addAdditionalRuleProvider { WrappingRule() }
++            // Although the argument-list-wrapping runs before binary-expression-wrapping, it may not wrap the argument values of a
++            // function call in case that call is part of a binary expression. It might be better to break the line at the operation
++            // reference instead.
++            .hasNoLintViolationsExceptInAdditionalRules()
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRuleTest.kt
+index 802f748daa..c8e3a9f774 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BinaryExpressionWrappingRuleTest.kt
+@@ -4,6 +4,7 @@ import com.pinterest.ktlint.test.KtLintAssertThat
+ import com.pinterest.ktlint.test.KtLintAssertThat.Companion.EOL_CHAR
+ import com.pinterest.ktlint.test.KtLintAssertThat.Companion.MAX_LINE_LENGTH_MARKER
+ import com.pinterest.ktlint.test.LintViolation
++import com.pinterest.ktlint.test.MULTILINE_STRING_QUOTE
+ import org.junit.jupiter.api.Test
+ 
+ class BinaryExpressionWrappingRuleTest {
+@@ -28,7 +29,7 @@ class BinaryExpressionWrappingRuleTest {
+                 LintViolation(2, 11, "Line is exceeding max line length. Break line between assignment and expression"),
+                 // Next violation only happens during linting. When formatting the violation does not occur because fix of previous
+                 // violation prevent that the remainder of the line exceeds the maximum
+-                LintViolation(2, 36, "Line is exceeding max line length. Break line after operator of binary expression"),
++                LintViolation(2, 36, "Line is exceeding max line length. Break line after operator in binary expression"),
+             ).isFormattedAs(formattedCode)
+     }
+ 
+@@ -49,7 +50,7 @@ class BinaryExpressionWrappingRuleTest {
+             """.trimIndent()
+         binaryExpressionWrappingRuleAssertThat(code)
+             .setMaxLineLength()
+-            .hasLintViolation(3, 30, "Line is exceeding max line length. Break line after operator of binary expression")
++            .hasLintViolation(3, 30, "Line is exceeding max line length. Break line after operator in binary expression")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -72,7 +73,7 @@ class BinaryExpressionWrappingRuleTest {
+             """.trimIndent()
+         binaryExpressionWrappingRuleAssertThat(code)
+             .setMaxLineLength()
+-            .hasLintViolation(3, 37, "Line is exceeding max line length. Break line after operator of binary expression")
++            .hasLintViolation(3, 37, "Line is exceeding max line length. Break line after operator in binary expression")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -95,7 +96,7 @@ class BinaryExpressionWrappingRuleTest {
+                 LintViolation(2, 13, "Line is exceeding max line length. Break line between assignment and expression"),
+                 // Next violation only happens during linting. When formatting the violation does not occur because fix of previous
+                 // violation prevent that the remainder of the line exceeds the maximum
+-                LintViolation(2, 38, "Line is exceeding max line length. Break line after operator of binary expression"),
++                LintViolation(2, 38, "Line is exceeding max line length. Break line after operator in binary expression"),
+             ).isFormattedAs(formattedCode)
+     }
+ 
+@@ -116,7 +117,7 @@ class BinaryExpressionWrappingRuleTest {
+             """.trimIndent()
+         binaryExpressionWrappingRuleAssertThat(code)
+             .setMaxLineLength()
+-            .hasLintViolation(3, 30, "Line is exceeding max line length. Break line after operator of binary expression")
++            .hasLintViolation(3, 30, "Line is exceeding max line length. Break line after operator in binary expression")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -143,7 +144,7 @@ class BinaryExpressionWrappingRuleTest {
+             """.trimIndent()
+         binaryExpressionWrappingRuleAssertThat(code)
+             .setMaxLineLength()
+-            .hasLintViolation(3, 34, "Line is exceeding max line length. Break line after operator of binary expression")
++            .hasLintViolation(3, 34, "Line is exceeding max line length. Break line after operator in binary expression")
+             .isFormattedAs(formattedCode)
+     }
+ 
+@@ -174,9 +175,9 @@ class BinaryExpressionWrappingRuleTest {
+             .hasLintViolations(
+                 // When linting, a violation is reported for each operation reference. While when formatting, the nested binary expression
+                 // is evaluated (working from outside to inside). After wrapping an outer binary expression, the inner binary expressions
+-                // are evaluated and only when needed wrapped again at the operation reference.
+-                LintViolation(3, 35, "Line is exceeding max line length. Break line after operator of binary expression"),
+-                LintViolation(3, 63, "Line is exceeding max line length. Break line after operator of binary expression"),
++                // are evaluated and only wrapped again at the operation reference when needed.
++                LintViolation(3, 35, "Line is exceeding max line length. Break line after operator in binary expression"),
++                LintViolation(3, 63, "Line is exceeding max line length. Break line after operator in binary expression"),
+                 LintViolation(3, 92, "Line is exceeding max line length", canBeAutoCorrected = false),
+             ).isFormattedAs(formattedCode)
+     }
+@@ -195,4 +196,117 @@ class BinaryExpressionWrappingRuleTest {
+             .setMaxLineLength()
+             .hasLintViolationWithoutAutoCorrect(3, 36, "Line is exceeding max line length")
+     }
++
++    @Test
++    fun `Given a binary expression for which wrapping of the operator reference would still violates the max-line-length`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER        $EOL_CHAR
++            val foo1 = foo() ?: "fooooooooooo" +
++                    "bar"
++            // Do not remove blank line below, it is relevant as both the newline of the blank line and the indent before property foo2 have to be accounted for
++
++            val foo2 = foo() ?: "foooooooooo" +
++                    "bar"
++            """.trimIndent()
++        binaryExpressionWrappingRuleAssertThat(code)
++            .setMaxLineLength()
++            .hasLintViolationsWithoutAutoCorrect(
++                LintViolation(2, 12, "Line is exceeding max line length. Break line between assignment and expression"),
++                LintViolation(2, 20, "Line is exceeding max line length. Break line after operator in binary expression"),
++                LintViolation(2, 36, "Line is exceeding max line length"),
++            )
++    }
++
++    @Test
++    fun `Given a binary expression inside a raw string literal then do not wrap it`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER           $EOL_CHAR
++            val foo =
++                $MULTILINE_STRING_QUOTE
++                foooooooooooooo ${'$'}{bar * bar - 123}
++                $MULTILINE_STRING_QUOTE
++            """.trimIndent()
++        binaryExpressionWrappingRuleAssertThat(code)
++            .setMaxLineLength()
++            .hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given a value argument containing a binary expression`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER    $EOL_CHAR
++            val foobar = Foo(bar(1 * 2 * 3))
++            """.trimIndent()
++        val formattedCode =
++            """
++            // $MAX_LINE_LENGTH_MARKER    $EOL_CHAR
++            val foobar = Foo(
++                bar(1 * 2 * 3)
++            )
++            """.trimIndent()
++        binaryExpressionWrappingRuleAssertThat(code)
++            .addAdditionalRuleProvider { ArgumentListWrappingRule() }
++            .addAdditionalRuleProvider { WrappingRule() }
++            .setMaxLineLength()
++            .hasLintViolations(
++                // Although violations below are reported by the Linter, they will not be enforced by the formatter. After the
++                // ArgumentListWrapping rule has wrapped the argument, there is no more need to wrap the expression as well.
++                LintViolation(2, 25, "Line is exceeding max line length. Break line after operator in binary expression"),
++                LintViolation(2, 29, "Line is exceeding max line length. Break line after operator in binary expression"),
++            )
++            .hasLintViolationsForAdditionalRules(
++                LintViolation(2, 18, "Argument should be on a separate line (unless all arguments can fit a single line)"),
++                LintViolation(2, 22, "Argument should be on a separate line (unless all arguments can fit a single line)"),
++                LintViolation(2, 31, "Missing newline before \")\""),
++                LintViolation(2, 32, "Missing newline before \")\""),
++            ).isFormattedAs(formattedCode)
++    }
++
++    @Test
++    fun `Given a property assignment with a binary expression for which the left hand side operator is a function call`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER         $EOL_CHAR
++            val foo1 = foobar(foo * bar) + "foo"
++            val foo2 = foobar("foo", foo * bar) + "foo"
++            val foo3 = foobar("fooo", foo * bar) + "foo"
++            """.trimIndent()
++        val formattedCode =
++            """
++            // $MAX_LINE_LENGTH_MARKER         $EOL_CHAR
++            val foo1 = foobar(foo * bar) + "foo"
++            val foo2 =
++                foobar("foo", foo * bar) + "foo"
++            val foo3 =
++                foobar("fooo", foo * bar) +
++                    "foo"
++            """.trimIndent()
++        binaryExpressionWrappingRuleAssertThat(code)
++            .setMaxLineLength()
++            .addAdditionalRuleProvider { ArgumentListWrappingRule() }
++            .addAdditionalRuleProvider { WrappingRule() }
++            // Although the argument-list-wrapping runs before binary-expression-wrapping, it may not wrap the argument values of a
++            // function call in case that call is part of a binary expression. It might be better to break the line at the operation
++            // reference instead.
++            .isFormattedAs(formattedCode)
++    }
++
++    @Test
++    fun `Given a call expression followed by lambda argument`() {
++        val code =
++            """
++            // $MAX_LINE_LENGTH_MARKER                                       $EOL_CHAR
++            fun foo() {
++                require(bar != "bar") { "some longgggggggggggggggggg message" }
++            }
++            """.trimIndent()
++        binaryExpressionWrappingRuleAssertThat(code)
++            .setMaxLineLength()
++            .addAdditionalRuleProvider { ArgumentListWrappingRule() }
++            .addAdditionalRuleProvider { WrappingRule() }
++            .hasLintViolationWithoutAutoCorrect(3, 17, "Line is exceeding max line length")
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRuleTest.kt
+index b9dbe531ea..77702f4986 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/BlankLineBeforeDeclarationRuleTest.kt
+@@ -4,6 +4,7 @@ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.CODE_STYLE_PROPERT
+ import com.pinterest.ktlint.rule.engine.core.api.editorconfig.CodeStyleValue
+ import com.pinterest.ktlint.test.KtLintAssertThat
+ import com.pinterest.ktlint.test.LintViolation
++import org.junit.jupiter.api.Nested
+ import org.junit.jupiter.api.Test
+ 
+ class BlankLineBeforeDeclarationRuleTest {
+@@ -244,15 +245,77 @@ class BlankLineBeforeDeclarationRuleTest {
+             .hasNoLintViolations()
+     }
+ 
+-    @Test
+-    fun `Given a function as first code sibling inside a class body then do not insert a blank line between the class signature and this function`() {
+-        val code =
+-            """
+-            class Foo {
+-                fun Bar() {}
+-            }
+-            """.trimIndent()
+-        blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++    @Nested
++    inner class `Given some nested declaration` {
++        @Test
++        fun `Given a class as first code sibling inside a class body then do not insert a blank line between the class signature and this function`() {
++            val code =
++                """
++                class Foo {
++                    class Bar
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a function as first code sibling inside a class body then do not insert a blank line between the class signature and this function`() {
++            val code =
++                """
++                class Foo {
++                    fun bar() {}
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a class as first code sibling inside a function body then do not insert a blank line between the class signature and this function`() {
++            val code =
++                """
++                fun foo() {
++                    class Bar
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a function as first code sibling inside a function body then do not insert a blank line between the class signature and this function`() {
++            val code =
++                """
++                fun foo() {
++                    fun bar() {}
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a function as first code sibling inside a function literal without parameters then do not insert a blank line the declaration`() {
++            val code =
++                """
++                val foo = {
++                    fun bar() {}
++
++                    bar()
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
++
++        @Test
++        fun `Given a function as first code sibling inside a function literal with parameters then do not insert a blank line the declaration`() {
++            val code =
++                """
++                val foo = { _ ->
++                    fun bar() {}
++
++                    bar()
++                }
++                """.trimIndent()
++            blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++        }
+     }
+ 
+     @Test
+@@ -284,17 +347,6 @@ class BlankLineBeforeDeclarationRuleTest {
+         blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
+     }
+ 
+-    @Test
+-    fun `xx`() {
+-        val code =
+-            """
+-            fun foo(
+-                emit: (offset: Int, errorMessage: String, canBeAutoCorrected: Boolean) -> Unit,
+-            ) {}
+-            """.trimIndent()
+-        blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
+-    }
+-
+     @Test
+     fun `Given some consecutive declarations`() {
+         val code =
+@@ -343,4 +395,56 @@ class BlankLineBeforeDeclarationRuleTest {
+                 LintViolation(12, 5, "Expected a blank line for this declaration"),
+             ).isFormattedAs(formattedCode)
+     }
++
++    @Test
++    fun `Given a class followed by EOL comment followed by a class`() {
++        val code =
++            """
++            class Foo
++            // Some comment
++
++            class Bar
++            """.trimIndent()
++        blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given a when statement with a property declaration`() {
++        val code =
++            """
++            val foo =
++                when (val foobar = FooBar()) {
++                    is Bar -> foobar.bar()
++                    is Foo -> foobar.foo()
++                    else -> foobar
++                }
++            """.trimIndent()
++        blankLineBeforeDeclarationRuleAssertThat(code).hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given a class with a class initializer after another declaration`() {
++        val code =
++            """
++            class Foo {
++                val foo = "foo"
++                init {
++                    // do something
++                }
++            }
++            """.trimIndent()
++        val formattedCode =
++            """
++            class Foo {
++                val foo = "foo"
++
++                init {
++                    // do something
++                }
++            }
++            """.trimIndent()
++        blankLineBeforeDeclarationRuleAssertThat(code)
++            .hasLintViolation(3, 5, "Expected a blank line for this declaration")
++            .isFormattedAs(formattedCode)
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRuleTest.kt
+index 4c5c6e52dc..b1b46d65f9 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/IfElseWrappingRuleTest.kt
+@@ -208,4 +208,34 @@ class IfElseWrappingRuleTest {
+                 .hasLintViolationWithoutAutoCorrect(2, 26, "A single line if-statement should be kept simple. The 'ELSE' may not be wrapped in a block.")
+         }
+     }
++
++    @Test
++    fun `Given an if-else with empty branches`() {
++        val code =
++            """
++            val foo = if (true) {
++            } else {
++            }
++            """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++        ifElseWrappingRuleAssertThat(code).hasNoLintViolations()
++    }
++
++    @Test
++    fun `Given an if-else statement inside a string template which is correctly indented then do not report a violation`() {
++        val code =
++            """
++            fun foo() {
++                logger.log(
++                    "<-- ${'$'}{if (true)
++                        ""
++                    else
++                        ' ' +
++                            "bar"}",
++                )
++            }
++            """.trimIndent()
++        @Suppress("ktlint:argument-list-wrapping", "ktlint:max-line-length")
++        ifElseWrappingRuleAssertThat(code).hasNoLintViolations()
++    }
+ }
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRuleTest.kt
+index 911aeedb50..e8926d274e 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/ParameterListWrappingRuleTest.kt
+@@ -522,6 +522,20 @@ class ParameterListWrappingRuleTest {
+         parameterListWrappingRuleAssertThat(code).hasNoLintViolations()
+     }
+ 
++    @Test
++    fun `Given a multiline type argument list in a class property`() {
++        val code =
++            """
++            data class FooBar(
++                public val fooBar: List<
++                    Foo,
++                    Bar
++                    >,
++            )
++            """.trimIndent()
++        parameterListWrappingRuleAssertThat(code).hasNoLintViolations()
++    }
++
+     @Nested
+     inner class `Issue 1255 - Given a variable declaration for nullable function type` {
+         @Test
+diff --git a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
+index b1915d06b7..0d047bed59 100644
+--- a/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
++++ b/ktlint-ruleset-standard/src/test/kotlin/com/pinterest/ktlint/ruleset/standard/rules/WrappingRuleTest.kt
+@@ -2522,6 +2522,112 @@ internal class WrappingRuleTest {
+                     .hasNoLintViolations()
+             }
+         }
++
++        @Test
++        fun `Given a single line block containing multiple statements then reformat block after wrapping the statement`() {
++            val code =
++                """
++                val fooBar =
++                    fooBar()
++                        .map { foo(); bar() }
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar =
++                    fooBar()
++                        .map {
++                            foo()
++                            bar()
++                        }
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .addAdditionalRuleProvider { NoSemicolonsRule() }
++                .addAdditionalRuleProvider { IndentationRule() }
++                .hasLintViolation(3, 22, "Missing newline after \";\"")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a single line lambda expression containing multiple statements then reformat block after wrapping the statement`() {
++            val code =
++                """
++                val fooBar =
++                    fooBar()
++                        .map { foo, bar -> print(foo); print(bar) }
++                """.trimIndent()
++            val formattedCode =
++                """
++                val fooBar =
++                    fooBar()
++                        .map { foo, bar ->
++                            print(foo)
++                            print(bar)
++                        }
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .addAdditionalRuleProvider { NoSemicolonsRule() }
++                .addAdditionalRuleProvider { IndentationRule() }
++                .hasLintViolation(3, 39, "Missing newline after \";\"")
++                .isFormattedAs(formattedCode)
++        }
++
++        @Test
++        fun `Given a single line when entry block containing multiple statements then reformat block after wrapping the statement`() {
++            val code =
++                """
++                val foo =
++                    when (value) {
++                        0 -> { foo(); true }
++                        else -> { bar(); false }
++                    }
++                """.trimIndent()
++            val formattedCode =
++                """
++                val foo =
++                    when (value) {
++                        0 -> {
++                            foo()
++                            true
++                        }
++                        else -> {
++                            bar()
++                            false
++                        }
++                    }
++                """.trimIndent()
++            wrappingRuleAssertThat(code)
++                .addAdditionalRuleProvider { NoSemicolonsRule() }
++                .addAdditionalRuleProvider { IndentationRule() }
++                .hasLintViolations(
++                    LintViolation(3, 22, "Missing newline after \";\""),
++                    LintViolation(4, 25, "Missing newline after \";\""),
++                ).isFormattedAs(formattedCode)
++        }
++    }
++
++    @Test
++    fun `Given a lambda expression containing a function literal`() {
++        val code =
++            """
++            val foo = {
++                Foo { "foo" }
++            }
++            """.trimIndent()
++        wrappingRuleAssertThat(code).hasNoLintViolations()
++    }
++
++    @Test
++    fun `if else with comments after curly braces`() {
++        val code =
++            """
++            val foo =
++                if (true) { // comment 1
++                    "foo"
++                } else { // comment 2
++                    "bar"
++                }
++            """.trimIndent()
++        wrappingRuleAssertThat(code).hasNoLintViolations()
+     }
+ }
+ 

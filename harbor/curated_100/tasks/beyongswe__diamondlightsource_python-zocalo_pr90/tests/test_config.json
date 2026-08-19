@@ -1,0 +1,16 @@
+{
+  "instance_id": "diamondlightsource_python-zocalo_pr90",
+  "task_type": "crossrepo",
+  "fail_to_pass": [
+    "tests/test_graylog.py::test_that_graypy_is_correctly_initialised",
+    "tests/test_graylog.py::test_that_graypy_is_using_sensible_defaults",
+    "tests/test_graylog.py::test_that_the_hostname_is_resolved",
+    "tests/test_graylog.py::test_that_python_log_levels_are_translated_to_graylog_levels"
+  ],
+  "pass_to_pass": [
+    "tests/test_zocalo.py::test_content",
+    "tests/util/test_symlink.py::test_create_parent_symlink",
+    "tests/util/test_symlink.py::test_create_parent_symlink_levels",
+    "tests/util/test_symlink.py::test_create_parent_symlink_does_not_overwrite_files"
+  ]
+}

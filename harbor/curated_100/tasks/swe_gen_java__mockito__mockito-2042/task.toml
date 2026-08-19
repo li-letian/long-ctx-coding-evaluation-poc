@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "feature"
+tags = [ "java", "library", "testing",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_java__mockito__mockito-2042"
+source_benchmark = "swe_gen_java"
+repo = "mockito/mockito"
+base_commit = "5a664cfd68bd50d3f3447ce44879d60045b199ec"
+language = "java"
+task_type = "feature_integration"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 0
+efferent_coupling = 81
+change_entropy = 3.0706246449780057
+probe_hard = true

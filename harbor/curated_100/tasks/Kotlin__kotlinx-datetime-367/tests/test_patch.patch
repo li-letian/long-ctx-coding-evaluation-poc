@@ -1,0 +1,3206 @@
+diff --git a/core/common/test/ClockTimeSourceTest.kt b/core/common/test/ClockTimeSourceTest.kt
+index ae2261727..561cd2221 100644
+--- a/core/common/test/ClockTimeSourceTest.kt
++++ b/core/common/test/ClockTimeSourceTest.kt
+@@ -83,4 +83,4 @@ class ClockTimeSourceTest {
+         assertFailsWith<IllegalArgumentException> { markFuture - Duration.INFINITE }
+         assertFailsWith<IllegalArgumentException> { markPast + Duration.INFINITE }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/core/common/test/samples/ClockSamples.kt b/core/common/test/samples/ClockSamples.kt
+new file mode 100644
+index 000000000..83a3a1563
+--- /dev/null
++++ b/core/common/test/samples/ClockSamples.kt
+@@ -0,0 +1,48 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlin.test.*
++
++class ClockSamples {
++    @Test
++    fun system() {
++        // Getting the current date and time
++        val zone = TimeZone.of("Europe/Berlin")
++        val currentInstant = Clock.System.now()
++        val currentLocalDateTime = currentInstant.toLocalDateTime(zone)
++        currentLocalDateTime.toString() // show the current date and time, according to the OS
++    }
++
++    @Test
++    fun dependencyInjection() {
++        fun formatCurrentTime(clock: Clock, timeZone: TimeZone): String =
++            clock.now().toLocalDateTime(timeZone).toString()
++
++        // In the production code:
++        val currentTimeInProduction = formatCurrentTime(Clock.System, TimeZone.currentSystemDefault())
++        // Testing this value is tricky because it changes all the time.
++
++        // In the test code:
++        val testClock = object: Clock {
++            override fun now(): Instant = Instant.parse("2023-01-02T22:35:01Z")
++        }
++        // Then, one can write a completely deterministic test:
++        val currentTimeForTests = formatCurrentTime(testClock, TimeZone.of("Europe/Paris"))
++        check(currentTimeForTests == "2023-01-02T23:35:01")
++    }
++
++    @Test
++    fun todayIn() {
++        // Getting the current date in different time zones
++        val clock = object : Clock {
++            override fun now(): Instant = Instant.parse("2020-01-01T02:00:00Z")
++        }
++        check(clock.todayIn(TimeZone.UTC) == LocalDate(2020, 1, 1))
++        check(clock.todayIn(TimeZone.of("America/New_York")) == LocalDate(2019, 12, 31))
++    }
++}
+diff --git a/core/common/test/samples/DateTimePeriodSamples.kt b/core/common/test/samples/DateTimePeriodSamples.kt
+new file mode 100644
+index 000000000..bd308bc48
+--- /dev/null
++++ b/core/common/test/samples/DateTimePeriodSamples.kt
+@@ -0,0 +1,148 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlin.test.*
++import kotlin.time.Duration.Companion.days
++import kotlin.time.Duration.Companion.minutes
++
++class DateTimePeriodSamples {
++
++    @Test
++    fun construction() {
++        // Constructing a DateTimePeriod using its constructor function
++        val period = DateTimePeriod(years = 5, months = 21, days = 36, seconds = 3601)
++        check(period.years == 6) // 5 years + (21 months / 12)
++        check(period.months == 9) // 21 months % 12
++        check(period.days == 36)
++        check(period.hours == 1) // 3601 seconds / 3600
++        check(period.minutes == 0)
++        check(period.seconds == 1)
++        check(period.nanoseconds == 0)
++        check(DateTimePeriod(months = -24) as DatePeriod == DatePeriod(years = -2))
++    }
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing and formatting a DateTimePeriod
++        val string = "P-2M-3DT-4H60M"
++        val period = DateTimePeriod.parse(string)
++        check(period.toString() == "-P2M3DT3H")
++    }
++
++    @Test
++    fun valueNormalization() {
++        // Reading the normalized values that make up a DateTimePeriod
++        val period = DateTimePeriod(
++            years = -12, months = 122, days = -1440,
++            hours = 400, minutes = -80, seconds = 123, nanoseconds = -123456789
++        )
++        // years and months have the same sign and are normalized together:
++        check(period.years == -1) // -12 years + (122 months % 12) + 1 year
++        check(period.months == -10) // (122 months % 12) - 1 year
++        // days are separate from months and are not normalized:
++        check(period.days == -1440)
++        // hours, minutes, seconds, and nanoseconds are normalized together and have the same sign:
++        check(period.hours == 398) // 400 hours - 2 hours' worth of minutes
++        check(period.minutes == 42) // -80 minutes + 2 hours' worth of minutes + 120 seconds
++        check(period.seconds == 2) // 123 seconds - 2 minutes' worth of seconds - 1 second
++        check(period.nanoseconds == 876543211) // -123456789 nanoseconds + 1 second
++    }
++
++    @Test
++    fun toStringSample() {
++        // Formatting a DateTimePeriod to a string
++        check(DateTimePeriod(years = 1, months = 2, days = 3, hours = 4, minutes = 5, seconds = 6, nanoseconds = 7).toString() == "P1Y2M3DT4H5M6.000000007S")
++        check(DateTimePeriod(months = 14, days = -16, hours = 5).toString() == "P1Y2M-16DT5H")
++        check(DateTimePeriod(months = -2, days = -16, hours = -5).toString() == "-P2M16DT5H")
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing a string representation of a DateTimePeriod
++        with(DateTimePeriod.parse("P1Y2M3DT4H5M6.000000007S")) {
++            check(years == 1)
++            check(months == 2)
++            check(days == 3)
++            check(hours == 4)
++            check(minutes == 5)
++            check(seconds == 6)
++            check(nanoseconds == 7)
++        }
++        with(DateTimePeriod.parse("P14M-16DT5H")) {
++            check(years == 1)
++            check(months == 2)
++            check(days == -16)
++            check(hours == 5)
++        }
++        with(DateTimePeriod.parse("-P2M16DT5H")) {
++            check(years == 0)
++            check(months == -2)
++            check(days == -16)
++            check(hours == -5)
++        }
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a DateTimePeriod using its constructor function
++        val dateTimePeriod = DateTimePeriod(months = 16, days = -60, hours = 16, minutes = -61)
++        check(dateTimePeriod.years == 1) // months overflowed to years
++        check(dateTimePeriod.months == 4) // 16 months % 12
++        check(dateTimePeriod.days == -60) // days are separate from months and are not normalized
++        check(dateTimePeriod.hours == 14) // the negative minutes overflowed to hours
++        check(dateTimePeriod.minutes == 59) // (-61 minutes) + (2 hours) * (60 minutes / hour)
++
++        val datePeriod = DateTimePeriod(months = 15, days = 3, hours = 2, minutes = -120)
++        check(datePeriod is DatePeriod) // the time components are zero
++    }
++
++    @Test
++    fun durationToDateTimePeriod() {
++        // Converting a Duration to a DateTimePeriod that only has time-based components
++        check(130.minutes.toDateTimePeriod() == DateTimePeriod(minutes = 130))
++        check(2.days.toDateTimePeriod() == DateTimePeriod(days = 0, hours = 48))
++    }
++}
++
++class DatePeriodSamples {
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing and formatting a DatePeriod
++        val datePeriod1 = DatePeriod(years = 1, days = 3)
++        val string = datePeriod1.toString()
++        check(string == "P1Y3D")
++        val datePeriod2 = DatePeriod.parse(string)
++        check(datePeriod1 == datePeriod2)
++    }
++
++    @Test
++    fun construction() {
++        // Constructing a DatePeriod using its constructor
++        val datePeriod = DatePeriod(years = 1, months = 16, days = 60)
++        check(datePeriod.years == 2) // 1 year + (16 months / 12)
++        check(datePeriod.months == 4) // 16 months % 12
++        check(datePeriod.days == 60)
++        // the time components are always zero:
++        check(datePeriod.hours == 0)
++        check(datePeriod.minutes == 0)
++        check(datePeriod.seconds == 0)
++        check(datePeriod.nanoseconds == 0)
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing a string representation of a DatePeriod
++        // ISO duration strings are supported:
++        val datePeriod = DatePeriod.parse("P1Y16M60D")
++        check(datePeriod == DatePeriod(years = 2, months = 4, days = 60))
++        // it's okay to have time components as long as they amount to zero in total:
++        val datePeriodWithTimeComponents = DatePeriod.parse("P1Y2M3DT1H-60M")
++        check(datePeriodWithTimeComponents == DatePeriod(years = 1, months = 2, days = 3))
++    }
++}
+diff --git a/core/common/test/samples/DateTimeUnitSamples.kt b/core/common/test/samples/DateTimeUnitSamples.kt
+new file mode 100644
+index 000000000..bea41aa58
+--- /dev/null
++++ b/core/common/test/samples/DateTimeUnitSamples.kt
+@@ -0,0 +1,57 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlin.test.*
++import kotlin.time.Duration.Companion.hours
++
++class DateTimeUnitSamples {
++    @Test
++    fun construction() {
++        // Constructing various measurement units
++        check(DateTimeUnit.HOUR == DateTimeUnit.TimeBased(nanoseconds = 60 * 60 * 1_000_000_000L))
++        check(DateTimeUnit.WEEK == DateTimeUnit.DayBased(days = 7))
++        check(DateTimeUnit.WEEK * 2 == DateTimeUnit.DayBased(days = 14))
++        check(DateTimeUnit.CENTURY == DateTimeUnit.MonthBased(months = 12 * 100))
++    }
++
++    @Test
++    fun multiplication() {
++        // Obtaining a measurement unit that's several times larger than another one
++        val twoWeeks = DateTimeUnit.WEEK * 2
++        check(twoWeeks.days == 14)
++    }
++
++    @Test
++    fun timeBasedUnit() {
++        // Constructing various time-based measurement units
++        val halfDay = DateTimeUnit.TimeBased(nanoseconds = 12 * 60 * 60 * 1_000_000_000L)
++        check(halfDay.nanoseconds == 12 * 60 * 60 * 1_000_000_000L)
++        check(halfDay.duration == 12.hours)
++        check(halfDay == DateTimeUnit.HOUR * 12)
++        check(halfDay == DateTimeUnit.MINUTE * 720)
++        check(halfDay == DateTimeUnit.SECOND * 43_200)
++    }
++
++    @Test
++    fun dayBasedUnit() {
++        // Constructing various day-based measurement units
++        val iteration = DateTimeUnit.DayBased(days = 14)
++        check(iteration.days == 14)
++        check(iteration == DateTimeUnit.DAY * 14)
++        check(iteration == DateTimeUnit.WEEK * 2)
++    }
++
++    @Test
++    fun monthBasedUnit() {
++        // Constructing various month-based measurement units
++        val halfYear = DateTimeUnit.MonthBased(months = 6)
++        check(halfYear.months == 6)
++        check(halfYear == DateTimeUnit.QUARTER * 2)
++        check(halfYear == DateTimeUnit.MONTH * 6)
++    }
++}
+diff --git a/core/common/test/samples/DayOfWeekSamples.kt b/core/common/test/samples/DayOfWeekSamples.kt
+new file mode 100644
+index 000000000..c8393ae98
+--- /dev/null
++++ b/core/common/test/samples/DayOfWeekSamples.kt
+@@ -0,0 +1,52 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlin.test.*
++
++class DayOfWeekSamples {
++
++    @Test
++    fun usage() {
++        // Providing different behavior based on what day of the week it is today
++        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
++        when (today.dayOfWeek) {
++            DayOfWeek.MONDAY -> check(today.dayOfWeek.isoDayNumber == 1)
++            DayOfWeek.TUESDAY -> check(today.dayOfWeek.isoDayNumber == 2)
++            DayOfWeek.WEDNESDAY -> check(today.dayOfWeek.isoDayNumber == 3)
++            DayOfWeek.THURSDAY -> check(today.dayOfWeek.isoDayNumber == 4)
++            DayOfWeek.FRIDAY -> check(today.dayOfWeek.isoDayNumber == 5)
++            DayOfWeek.SATURDAY -> check(today.dayOfWeek.isoDayNumber == 6)
++            DayOfWeek.SUNDAY -> check(today.dayOfWeek.isoDayNumber == 7)
++            else -> TODO("A new day was added to the week?")
++        }
++    }
++
++    @Test
++    fun isoDayNumber() {
++        // Getting the ISO day-of-week number
++        check(DayOfWeek.MONDAY.isoDayNumber == 1)
++        check(DayOfWeek.TUESDAY.isoDayNumber == 2)
++        // ...
++        check(DayOfWeek.SUNDAY.isoDayNumber == 7)
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a DayOfWeek from the ISO day-of-week number
++        check(DayOfWeek(isoDayNumber = 1) == DayOfWeek.MONDAY)
++        check(DayOfWeek(isoDayNumber = 2) == DayOfWeek.TUESDAY)
++        // ...
++        check(DayOfWeek(isoDayNumber = 7) == DayOfWeek.SUNDAY)
++        try {
++            DayOfWeek(0)
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // Expected
++        }
++    }
++}
+diff --git a/core/common/test/samples/InstantSamples.kt b/core/common/test/samples/InstantSamples.kt
+new file mode 100644
+index 000000000..8fec354b7
+--- /dev/null
++++ b/core/common/test/samples/InstantSamples.kt
+@@ -0,0 +1,328 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.random.*
++import kotlin.test.*
++import kotlin.time.Duration.Companion.hours
++
++class InstantSamples {
++
++    @Test
++    fun epochSeconds() {
++        // Getting the number of whole seconds that passed since the Unix epoch
++        val instant1 = Instant.fromEpochSeconds(999_999, nanosecondAdjustment = 123_456_789)
++        check(instant1.epochSeconds == 999_999L)
++        val instant2 = Instant.fromEpochSeconds(1_000_000, nanosecondAdjustment = 100_123_456_789)
++        check(instant2.epochSeconds == 1_000_000 + 100L)
++        val instant3 = Instant.fromEpochSeconds(1_000_000, nanosecondAdjustment = -100_876_543_211)
++        check(instant3.epochSeconds == 1_000_000 - 101L)
++    }
++
++    @Test
++    fun nanosecondsOfSecond() {
++        // Getting the number of nanoseconds that passed since the start of the second
++        val instant1 = Instant.fromEpochSeconds(999_999, nanosecondAdjustment = 123_456_789)
++        check(instant1.nanosecondsOfSecond == 123_456_789)
++        val instant2 = Instant.fromEpochSeconds(1_000_000, nanosecondAdjustment = 100_123_456_789)
++        check(instant2.nanosecondsOfSecond == 123_456_789)
++        val instant3 = Instant.fromEpochSeconds(1_000_000, nanosecondAdjustment = -100_876_543_211)
++        check(instant3.nanosecondsOfSecond == 123_456_789)
++    }
++
++    @Test
++    fun toEpochMilliseconds() {
++        // Converting an Instant to the number of milliseconds since the Unix epoch
++        check(Instant.fromEpochMilliseconds(0).toEpochMilliseconds() == 0L)
++        check(Instant.fromEpochMilliseconds(1_000_000_000_123).toEpochMilliseconds() == 1_000_000_000_123L)
++        check(Instant.fromEpochSeconds(1_000_000_000, nanosecondAdjustment = 123_999_999)
++            .toEpochMilliseconds() == 1_000_000_000_123L)
++    }
++
++    @Test
++    fun plusDuration() {
++        // Finding a moment that's later than the starting point by the given amount of real time
++        val instant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val fiveHoursLater = instant + 5.hours
++        check(fiveHoursLater.epochSeconds == 12 * 60 * 60L)
++        check(fiveHoursLater.nanosecondsOfSecond == 123_456_789)
++    }
++
++    @Test
++    fun minusDuration() {
++        // Finding a moment that's earlier than the starting point by the given amount of real time
++        val instant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val fiveHoursEarlier = instant - 5.hours
++        check(fiveHoursEarlier.epochSeconds == 2 * 60 * 60L)
++        check(fiveHoursEarlier.nanosecondsOfSecond == 123_456_789)
++    }
++
++    @Test
++    fun minusInstant() {
++        // Finding the difference between two instants in terms of elapsed time
++        check(Instant.fromEpochSeconds(0) - Instant.fromEpochSeconds(epochSeconds = 7 * 60 * 60) == (-7).hours)
++    }
++
++    @Test
++    fun compareToSample() {
++        // Finding out which of two instants is earlier
++        fun randomInstant() = Instant.fromEpochMilliseconds(
++            Random.nextLong(Instant.DISTANT_PAST.toEpochMilliseconds(), Instant.DISTANT_FUTURE.toEpochMilliseconds())
++        )
++        repeat(100) {
++            val instant1 = randomInstant()
++            val instant2 = randomInstant()
++            // in the UTC time zone, earlier instants are represented as earlier datetimes
++            check((instant1 < instant2) ==
++                (instant1.toLocalDateTime(TimeZone.UTC) < instant2.toLocalDateTime(TimeZone.UTC)))
++        }
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting an Instant to a string
++        check(Instant.fromEpochSeconds(0).toString() == "1970-01-01T00:00:00Z")
++    }
++
++    @Test
++    fun fromEpochMilliseconds() {
++        // Constructing an Instant from the number of milliseconds since the Unix epoch
++        check(Instant.fromEpochMilliseconds(epochMilliseconds = 0) == Instant.parse("1970-01-01T00:00:00Z"))
++        check(Instant.fromEpochMilliseconds(epochMilliseconds = 1_000_000_000_123)
++            == Instant.parse("2001-09-09T01:46:40.123Z"))
++    }
++
++    @Test
++    fun fromEpochSeconds() {
++        // Constructing an Instant from the number of seconds and nanoseconds since the Unix epoch
++        check(Instant.fromEpochSeconds(epochSeconds = 0) == Instant.parse("1970-01-01T00:00:00Z"))
++        check(Instant.fromEpochSeconds(epochSeconds = 1_000_001_234, nanosecondAdjustment = -1_234_000_000_001)
++            == Instant.parse("2001-09-09T01:46:39.999999999Z"))
++    }
++
++    @Test
++    fun fromEpochSecondsIntNanos() {
++        // Constructing an Instant from the number of seconds and nanoseconds since the Unix epoch
++        check(Instant.fromEpochSeconds(epochSeconds = 0) == Instant.parse("1970-01-01T00:00:00Z"))
++        check(Instant.fromEpochSeconds(epochSeconds = 1_000_000_000, nanosecondAdjustment = -1) == Instant.parse("2001-09-09T01:46:39.999999999Z"))
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing an Instant from a string using predefined and custom formats
++        check(Instant.parse("1970-01-01T00:00:00Z") == Instant.fromEpochSeconds(0))
++        check(Instant.parse("Thu, 01 Jan 1970 03:30:00 +0330", DateTimeComponents.Formats.RFC_1123) == Instant.fromEpochSeconds(0))
++    }
++
++    @Test
++    fun isDistantPast() {
++        // Checking if an instant is so far in the past that it's probably irrelevant
++        val currentInstant = Clock.System.now()
++        val tenThousandYearsAgo = currentInstant.minus(1_000, DateTimeUnit.YEAR, TimeZone.UTC)
++        check(!tenThousandYearsAgo.isDistantPast)
++        check(Instant.DISTANT_PAST.isDistantPast)
++    }
++
++    @Test
++    fun isDistantFuture() {
++        // Checking if an instant is so far in the future that it's probably irrelevant
++        val currentInstant = Clock.System.now()
++        val tenThousandYearsLater = currentInstant.plus(10_000, DateTimeUnit.YEAR, TimeZone.UTC)
++        check(!tenThousandYearsLater.isDistantFuture)
++        check(Instant.DISTANT_FUTURE.isDistantFuture)
++    }
++
++    @Test
++    fun plusPeriod() {
++        // Finding a moment that's later than the starting point by the given length of calendar time
++        val startInstant = Instant.parse("2024-03-09T07:16:39.688Z")
++        val period = DateTimePeriod(months = 1, days = -1) // one day short from a month later
++        val afterPeriodInBerlin = startInstant.plus(period, TimeZone.of("Europe/Berlin"))
++        check(afterPeriodInBerlin == Instant.parse("2024-04-08T06:16:39.688Z"))
++        val afterPeriodInSydney = startInstant.plus(period, TimeZone.of("Australia/Sydney"))
++        check(afterPeriodInSydney == Instant.parse("2024-04-08T08:16:39.688Z"))
++    }
++
++    @Test
++    fun minusPeriod() {
++        // Finding a moment that's earlier than the starting point by the given length of calendar time
++        val period = DateTimePeriod(months = 1, days = -1) // one day short from a month earlier
++        val startInstant = Instant.parse("2024-03-23T16:50:41.926Z")
++        val afterPeriodInBerlin = startInstant.minus(period, TimeZone.of("Europe/Berlin"))
++        check(afterPeriodInBerlin == Instant.parse("2024-02-24T16:50:41.926Z"))
++        val afterPeriodInNewYork = startInstant.minus(period, TimeZone.of("America/New_York"))
++        check(afterPeriodInNewYork == Instant.parse("2024-02-24T17:50:41.926Z"))
++    }
++
++    /** copy of [minusInstantInZone] */
++    @Test
++    fun periodUntil() {
++        // Finding a period that it would take to get from the starting instant to the ending instant
++        val startInstant = Instant.parse("2024-01-01T02:00:00Z")
++        val endInstant = Instant.parse("2024-03-01T03:15:03Z")
++        // In New York, we find the difference between 2023-12-31 and 2024-02-29, which is just short of two months
++        val periodInNewYork = startInstant.periodUntil(endInstant, TimeZone.of("America/New_York"))
++        check(periodInNewYork == DateTimePeriod(months = 1, days = 29, hours = 1, minutes = 15, seconds = 3))
++        // In Berlin, we find the difference between 2024-01-01 and 2024-03-01, which is exactly two months
++        val periodInBerlin = startInstant.periodUntil(endInstant, TimeZone.of("Europe/Berlin"))
++        check(periodInBerlin == DateTimePeriod(months = 2, days = 0, hours = 1, minutes = 15, seconds = 3))
++    }
++
++    /** copy of [minusAsDateTimeUnit] */
++    @Test
++    fun untilAsDateTimeUnit() {
++        // Finding the difference between two instants in terms of the given calendar-based measurement unit
++        val startInstant = Instant.parse("2024-01-01T02:00:00Z")
++        val endInstant = Instant.parse("2024-03-01T02:00:00Z")
++        // In New York, we find the difference between 2023-12-31 and 2024-02-29, which is just short of two months
++        val monthsBetweenInNewYork = startInstant.until(endInstant, DateTimeUnit.MONTH, TimeZone.of("America/New_York"))
++        check(monthsBetweenInNewYork == 1L)
++        // In Berlin, we find the difference between 2024-01-01 and 2024-03-01, which is exactly two months
++        val monthsBetweenInBerlin = startInstant.until(endInstant, DateTimeUnit.MONTH, TimeZone.of("Europe/Berlin"))
++        check(monthsBetweenInBerlin == 2L)
++    }
++
++    /** copy of [minusAsTimeBasedUnit] */
++    @Test
++    fun untilAsTimeBasedUnit() {
++        // Finding the difference between two instants in terms of the given measurement unit
++        val instant = Instant.fromEpochSeconds(0)
++        val otherInstant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val hoursBetweenInstants = instant.until(otherInstant, DateTimeUnit.HOUR)
++        check(hoursBetweenInstants == 7L)
++    }
++
++    @Test
++    fun daysUntil() {
++        // Finding the number of full days between two instants in the given time zone
++        val startInstant = Instant.parse("2023-03-26T00:30:00Z")
++        val endInstant = Instant.parse("2023-03-28T00:15:00Z")
++        // In New York, these days are both 24 hour long, so the difference is 15 minutes short of 2 days
++        val daysBetweenInNewYork = startInstant.daysUntil(endInstant, TimeZone.of("America/New_York"))
++        check(daysBetweenInNewYork == 1)
++        // In Berlin, 2023-03-26 is 23 hours long, so the difference more than 2 days
++        val daysBetweenInBerlin = startInstant.daysUntil(endInstant, TimeZone.of("Europe/Berlin"))
++        check(daysBetweenInBerlin == 2)
++    }
++
++    @Test
++    fun monthsUntil() {
++        // Finding the number of months between two instants in the given time zone
++        val startInstant = Instant.parse("2024-01-01T02:00:00Z")
++        val endInstant = Instant.parse("2024-03-01T02:00:00Z")
++        // In New York, we find the difference between 2023-12-31 and 2024-02-29, which is just short of two months
++        val monthsBetweenInNewYork = startInstant.monthsUntil(endInstant, TimeZone.of("America/New_York"))
++        check(monthsBetweenInNewYork == 1)
++        // In Berlin, we find the difference between 2024-01-01 and 2024-03-01, which is exactly two months
++        val monthsBetweenInBerlin = startInstant.monthsUntil(endInstant, TimeZone.of("Europe/Berlin"))
++        check(monthsBetweenInBerlin == 2)
++    }
++
++    @Test
++    fun yearsUntil() {
++        // Finding the number of full years between two instants in the given time zone
++        val startInstant = Instant.parse("2024-03-01T02:01:00Z")
++        val endInstant = Instant.parse("2025-03-01T02:01:00Z")
++        // In New York, we find the difference between 2024-02-29 and 2025-02-28, which is just short of a year
++        val yearsBetweenInNewYork = startInstant.yearsUntil(endInstant, TimeZone.of("America/New_York"))
++        check(yearsBetweenInNewYork == 0)
++        // In Berlin, we find the difference between 2024-03-01 and 2025-03-01, which is exactly a year
++        val yearsBetweenInBerlin = startInstant.yearsUntil(endInstant, TimeZone.of("Europe/Berlin"))
++        check(yearsBetweenInBerlin == 1)
++    }
++
++    /** copy of [periodUntil] */
++    @Test
++    fun minusInstantInZone() {
++        // Finding a period that it would take to get from the starting instant to the ending instant
++        val startInstant = Instant.parse("2024-01-01T02:00:00Z")
++        val endInstant = Instant.parse("2024-03-01T03:15:03Z")
++        // In New York, we find the difference between 2023-12-31 and 2024-02-29, which is just short of two months
++        val periodInNewYork = endInstant.minus(startInstant, TimeZone.of("America/New_York"))
++        check(periodInNewYork == DateTimePeriod(months = 1, days = 29, hours = 1, minutes = 15, seconds = 3))
++        // In Berlin, we find the difference between 2024-01-01 and 2024-03-01, which is exactly two months
++        val periodInBerlin = endInstant.minus(startInstant, TimeZone.of("Europe/Berlin"))
++        check(periodInBerlin == DateTimePeriod(months = 2, days = 0, hours = 1, minutes = 15, seconds = 3))
++    }
++
++    @Test
++    fun plusDateTimeUnit() {
++        // Finding a moment that's later than the starting point by the given length of calendar time
++        val startInstant = Instant.parse("2024-04-05T22:51:45.586Z")
++        val twoYearsLaterInBerlin = startInstant.plus(2, DateTimeUnit.YEAR, TimeZone.of("Europe/Berlin"))
++        check(twoYearsLaterInBerlin == Instant.parse("2026-04-05T22:51:45.586Z"))
++        val twoYearsLaterInSydney = startInstant.plus(2, DateTimeUnit.YEAR, TimeZone.of("Australia/Sydney"))
++        check(twoYearsLaterInSydney == Instant.parse("2026-04-05T23:51:45.586Z"))
++    }
++
++    @Test
++    fun minusDateTimeUnit() {
++        // Finding a moment that's earlier than the starting point by the given length of calendar time
++        val startInstant = Instant.parse("2024-03-28T02:04:56.256Z")
++        val twoYearsEarlierInBerlin = startInstant.minus(2, DateTimeUnit.YEAR, TimeZone.of("Europe/Berlin"))
++        check(twoYearsEarlierInBerlin == Instant.parse("2022-03-28T01:04:56.256Z"))
++        val twoYearsEarlierInCairo = startInstant.minus(2, DateTimeUnit.YEAR, TimeZone.of("Africa/Cairo"))
++        check(twoYearsEarlierInCairo == Instant.parse("2022-03-28T02:04:56.256Z"))
++    }
++
++    @Test
++    fun plusTimeBasedUnit() {
++        // Finding a moment that's later than the starting point by the given amount of real time
++        val instant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val fiveHoursLater = instant.plus(5, DateTimeUnit.HOUR)
++        check(fiveHoursLater.epochSeconds == 12 * 60 * 60L)
++        check(fiveHoursLater.nanosecondsOfSecond == 123_456_789)
++    }
++
++    @Test
++    fun minusTimeBasedUnit() {
++        // Finding a moment that's earlier than the starting point by the given amount of real time
++        val instant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val fiveHoursEarlier = instant.minus(5, DateTimeUnit.HOUR)
++        check(fiveHoursEarlier.epochSeconds == 2 * 60 * 60L)
++        check(fiveHoursEarlier.nanosecondsOfSecond == 123_456_789)
++    }
++
++    /** copy of [untilAsDateTimeUnit] */
++    @Test
++    fun minusAsDateTimeUnit() {
++        // Finding a moment that's earlier than the starting point by the given length of calendar time
++        val startInstant = Instant.parse("2024-01-01T02:00:00Z")
++        val endInstant = Instant.parse("2024-03-01T02:00:00Z")
++        // In New York, we find the difference between 2023-12-31 and 2024-02-29, which is just short of two months
++        val monthsBetweenInNewYork = endInstant.minus(startInstant, DateTimeUnit.MONTH, TimeZone.of("America/New_York"))
++        check(monthsBetweenInNewYork == 1L)
++        // In Berlin, we find the difference between 2024-01-01 and 2024-03-01, which is exactly two months
++        val monthsBetweenInBerlin = endInstant.minus(startInstant, DateTimeUnit.MONTH, TimeZone.of("Europe/Berlin"))
++        check(monthsBetweenInBerlin == 2L)
++    }
++
++    /** copy of [untilAsTimeBasedUnit] */
++    @Test
++    fun minusAsTimeBasedUnit() {
++        // Finding a moment that's earlier than the starting point by a given amount of real time
++        val instant = Instant.fromEpochSeconds(0)
++        val otherInstant = Instant.fromEpochSeconds(7 * 60 * 60, nanosecondAdjustment = 123_456_789)
++        val hoursBetweenInstants = otherInstant.minus(instant, DateTimeUnit.HOUR)
++        check(hoursBetweenInstants == 7L)
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting an Instant to a string using predefined and custom formats
++        val epochStart = Instant.fromEpochSeconds(0)
++        check(epochStart.toString() == "1970-01-01T00:00:00Z")
++        check(epochStart.format(DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET) == "1970-01-01T00:00:00Z")
++        val customFormat = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO_BASIC)
++            hour(); minute(); second(); char('.'); secondFraction(3)
++            offset(UtcOffset.Formats.FOUR_DIGITS)
++        }
++        check(epochStart.format(customFormat, UtcOffset(hours = 3, minutes = 30)) == "19700101033000.000+0330")
++    }
++}
+diff --git a/core/common/test/samples/LocalDateSamples.kt b/core/common/test/samples/LocalDateSamples.kt
+new file mode 100644
+index 000000000..194af1f8e
+--- /dev/null
++++ b/core/common/test/samples/LocalDateSamples.kt
+@@ -0,0 +1,285 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.random.*
++import kotlin.test.*
++
++class LocalDateSamples {
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing and formatting LocalDate values
++        check(LocalDate.parse("2023-01-02") == LocalDate(2023, Month.JANUARY, 2))
++        check(LocalDate(2023, Month.JANUARY, 2).toString() == "2023-01-02")
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing LocalDate values using predefined and custom formats
++        check(LocalDate.parse("2024-04-16") == LocalDate(2024, Month.APRIL, 16))
++        val customFormat = LocalDate.Format {
++            monthName(MonthNames.ENGLISH_ABBREVIATED); char(' '); dayOfMonth(); chars(", "); year()
++        }
++        check(LocalDate.parse("Apr 16, 2024", customFormat) == LocalDate(2024, Month.APRIL, 16))
++    }
++
++    @Test
++    fun fromAndToEpochDays() {
++        // Converting LocalDate values to the number of days since 1970-01-01 and back
++        check(LocalDate.fromEpochDays(0) == LocalDate(1970, Month.JANUARY, 1))
++        val randomEpochDay = Random.nextInt(-50_000..50_000)
++        val randomDate = LocalDate.fromEpochDays(randomEpochDay)
++        check(randomDate.toEpochDays() == randomEpochDay)
++    }
++
++    @Test
++    fun customFormat() {
++        // Parsing and formatting LocalDate values using a custom format
++        val customFormat = LocalDate.Format {
++            monthName(MonthNames.ENGLISH_ABBREVIATED); char(' '); dayOfMonth(); chars(", "); year()
++        }
++        val date = customFormat.parse("Apr 16, 2024")
++        check(date == LocalDate(2024, Month.APRIL, 16))
++        val formatted = date.format(customFormat)
++        check(formatted == "Apr 16, 2024")
++    }
++
++    @Test
++    fun constructorFunctionMonthNumber() {
++        // Constructing a LocalDate value using its constructor
++        val date = LocalDate(2024, 4, 16)
++        check(date.year == 2024)
++        check(date.monthNumber == 4)
++        check(date.month == Month.APRIL)
++        check(date.dayOfMonth == 16)
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a LocalDate value using its constructor
++        val date = LocalDate(2024, Month.APRIL, 16)
++        check(date.year == 2024)
++        check(date.month == Month.APRIL)
++        check(date.dayOfMonth == 16)
++    }
++
++    @Test
++    fun year() {
++        // Getting the year
++        check(LocalDate(2024, Month.APRIL, 16).year == 2024)
++        check(LocalDate(0, Month.APRIL, 16).year == 0)
++        check(LocalDate(-2024, Month.APRIL, 16).year == -2024)
++    }
++
++    @Test
++    fun month() {
++        // Getting the month
++        for (month in Month.entries) {
++            check(LocalDate(2024, month, 16).month == month)
++        }
++    }
++
++    @Test
++    fun dayOfMonth() {
++        // Getting the day of the month
++        for (dayOfMonth in 1..30) {
++            check(LocalDate(2024, Month.APRIL, dayOfMonth).dayOfMonth == dayOfMonth)
++        }
++    }
++
++    @Test
++    fun dayOfWeek() {
++        // Getting the day of the week
++        check(LocalDate(2024, Month.APRIL, 16).dayOfWeek == DayOfWeek.TUESDAY)
++        check(LocalDate(2024, Month.APRIL, 17).dayOfWeek == DayOfWeek.WEDNESDAY)
++        check(LocalDate(2024, Month.APRIL, 18).dayOfWeek == DayOfWeek.THURSDAY)
++    }
++
++    @Test
++    fun dayOfYear() {
++        // Getting the 1-based day of the year
++        check(LocalDate(2024, Month.APRIL, 16).dayOfYear == 107)
++        check(LocalDate(2024, Month.JANUARY, 1).dayOfYear == 1)
++        check(LocalDate(2024, Month.DECEMBER, 31).dayOfYear == 366)
++    }
++
++    @Test
++    fun toEpochDays() {
++        // Converting LocalDate values to the number of days since 1970-01-01
++        check(LocalDate(2024, Month.APRIL, 16).toEpochDays() == 19829)
++        check(LocalDate(1970, Month.JANUARY, 1).toEpochDays() == 0)
++        check(LocalDate(1969, Month.DECEMBER, 25).toEpochDays() == -7)
++    }
++
++    @Test
++    fun compareToSample() {
++        // Comparing LocalDate values
++        check(LocalDate(2023, 4, 16) < LocalDate(2024, 3, 15))
++        check(LocalDate(2023, 4, 16) < LocalDate(2023, 5, 15))
++        check(LocalDate(2023, 4, 16) < LocalDate(2023, 4, 17))
++        check(LocalDate(-1000, 4, 16) < LocalDate(0, 4, 17))
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting LocalDate values to strings
++        check(LocalDate(2024, 4, 16).toString() == "2024-04-16")
++        check(LocalDate(12024, 4, 16).toString() == "+12024-04-16")
++        check(LocalDate(-2024, 4, 16).toString() == "-2024-04-16")
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting a LocalDate value using predefined and custom formats
++        check(LocalDate(2024, 4, 16).toString() == "2024-04-16")
++        check(LocalDate(2024, 4, 16).format(LocalDate.Formats.ISO) == "2024-04-16")
++        val customFormat = LocalDate.Format {
++            monthName(MonthNames.ENGLISH_ABBREVIATED); char(' '); dayOfMonth(); chars(", "); year()
++        }
++        check(LocalDate(2024, 4, 16).format(customFormat) == "Apr 16, 2024")
++    }
++
++    @Test
++    fun atTimeInline() {
++        // Constructing a LocalDateTime value from a LocalDate and a LocalTime
++        val date = LocalDate(2024, Month.APRIL, 16)
++        val dateTime = date.atTime(13, 30)
++        check(dateTime == LocalDateTime(2024, Month.APRIL, 16, 13, 30))
++    }
++
++    @Test
++    fun atTime() {
++        // Constructing a LocalDateTime value from a LocalDate and a LocalTime
++        val date = LocalDate(2024, Month.APRIL, 16)
++        val time = LocalTime(13, 30)
++        val dateTime = date.atTime(time)
++        check(dateTime == LocalDateTime(2024, Month.APRIL, 16, 13, 30))
++    }
++
++    @Test
++    fun plusPeriod() {
++        // Finding a date that's a given period after another date
++        val startDate = LocalDate(2021, Month.OCTOBER, 30)
++        check(startDate + DatePeriod(years = 1, months = 2, days = 3) == LocalDate(2023, Month.JANUARY, 2))
++        // Step by step explanation:
++        // 1. Months and years are added first as one step.
++        val intermediateDate = LocalDate(2022, Month.DECEMBER, 30)
++        check(startDate.plus(14, DateTimeUnit.MONTH) == intermediateDate)
++        // 2. Days are added.
++        check(intermediateDate.plus(3, DateTimeUnit.DAY) == LocalDate(2023, Month.JANUARY, 2))
++    }
++
++    @Test
++    fun minusPeriod() {
++        // Finding a date that's a given period before another date
++        val startDate = LocalDate(2023, Month.JANUARY, 2)
++        check(startDate - DatePeriod(years = 1, months = 2, days = 3) == LocalDate(2021, Month.OCTOBER, 30))
++        // Step by step explanation:
++        // 1. Months and years are subtracted first as one step.
++        val intermediateDate = LocalDate(2021, Month.NOVEMBER, 2)
++        check(startDate.minus(14, DateTimeUnit.MONTH) == intermediateDate)
++        // 2. Days are subtracted.
++        check(intermediateDate.minus(3, DateTimeUnit.DAY) == LocalDate(2021, Month.OCTOBER, 30))
++    }
++
++    @Test
++    fun periodUntil() {
++        // Finding the period between two dates
++        val startDate = LocalDate(2023, Month.JANUARY, 2)
++        val endDate = LocalDate(2024, Month.APRIL, 1)
++        val period = startDate.periodUntil(endDate)
++        check(period == DatePeriod(years = 1, months = 2, days = 30))
++    }
++
++    @Test
++    fun minusDate() {
++        // Finding the period between two dates
++        val startDate = LocalDate(2023, Month.JANUARY, 2)
++        val endDate = LocalDate(2024, Month.APRIL, 1)
++        val period = endDate - startDate
++        check(period == DatePeriod(years = 1, months = 2, days = 30))
++    }
++
++    @Test
++    fun until() {
++        // Measuring the difference between two dates in terms of the given unit
++        val startDate = LocalDate(2023, Month.JANUARY, 2)
++        val endDate = LocalDate(2024, Month.APRIL, 1)
++        val differenceInMonths = startDate.until(endDate, DateTimeUnit.MONTH)
++        check(differenceInMonths == 14)
++        // one year, two months, and 30 days, rounded toward zero.
++    }
++
++    @Test
++    fun daysUntil() {
++        // Finding how many days have passed between two dates
++        val dateOfConcert = LocalDate(2024, Month.SEPTEMBER, 26)
++        val today = LocalDate(2024, Month.APRIL, 16)
++        val daysUntilConcert = today.daysUntil(dateOfConcert)
++        check(daysUntilConcert == 163)
++    }
++
++    @Test
++    fun monthsUntil() {
++        // Finding how many months have passed between two dates
++        val babyDateOfBirth = LocalDate(2023, Month.DECEMBER, 14)
++        val today = LocalDate(2024, Month.APRIL, 16)
++        val ageInMonths = babyDateOfBirth.monthsUntil(today)
++        check(ageInMonths == 4)
++    }
++
++    @Test
++    fun yearsUntil() {
++        // Finding how many years have passed between two dates
++        val dateOfBirth = LocalDate(2016, Month.JANUARY, 14)
++        val today = LocalDate(2024, Month.APRIL, 16)
++        val age = dateOfBirth.yearsUntil(today)
++        check(age == 8)
++    }
++
++    @Test
++    fun plus() {
++        // Adding a number of days or months to a date
++        val today = LocalDate(2024, Month.APRIL, 16)
++        val tenDaysLater = today.plus(10, DateTimeUnit.DAY)
++        check(tenDaysLater == LocalDate(2024, Month.APRIL, 26))
++        val twoMonthsLater = today.plus(2, DateTimeUnit.MONTH)
++        check(twoMonthsLater == LocalDate(2024, Month.JUNE, 16))
++    }
++
++    @Test
++    fun minus() {
++        // Subtracting a number of days or months from a date
++        val today = LocalDate(2024, Month.APRIL, 16)
++        val tenDaysAgo = today.minus(10, DateTimeUnit.DAY)
++        check(tenDaysAgo == LocalDate(2024, Month.APRIL, 6))
++        val twoMonthsAgo = today.minus(2, DateTimeUnit.MONTH)
++        check(twoMonthsAgo == LocalDate(2024, Month.FEBRUARY, 16))
++    }
++
++    class Formats {
++        @Test
++        fun iso() {
++            // Using the extended ISO format for parsing and formatting LocalDate values
++            val date = LocalDate.Formats.ISO.parse("2024-04-16")
++            check(date == LocalDate(2024, Month.APRIL, 16))
++            val formatted = LocalDate.Formats.ISO.format(date)
++            check(formatted == "2024-04-16")
++        }
++
++        @Test
++        fun isoBasic() {
++            // Using the basic ISO format for parsing and formatting LocalDate values
++            val date = LocalDate.Formats.ISO_BASIC.parse("20240416")
++            check(date == LocalDate(2024, Month.APRIL, 16))
++            val formatted = LocalDate.Formats.ISO_BASIC.format(date)
++            check(formatted == "20240416")
++        }
++    }
++}
+diff --git a/core/common/test/samples/LocalDateTimeSamples.kt b/core/common/test/samples/LocalDateTimeSamples.kt
+new file mode 100644
+index 000000000..7b8c7ae90
+--- /dev/null
++++ b/core/common/test/samples/LocalDateTimeSamples.kt
+@@ -0,0 +1,227 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class LocalDateTimeSamples {
++
++    @Test
++    fun alternativeConstruction() {
++        // Constructing a LocalDateTime value by specifying its components
++        val dateTime1 = LocalDateTime(year = 2021, monthNumber = 3, dayOfMonth = 27, hour = 2, minute = 16, second = 20)
++        val dateTime2 = LocalDateTime(
++            year = 2021, month = Month.MARCH, dayOfMonth = 27,
++            hour = 2, minute = 16, second = 20, nanosecond = 0
++        )
++        check(dateTime1 == dateTime2)
++    }
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing and formatting LocalDateTime values
++        val dateTime = LocalDateTime.parse("2024-02-15T08:30:15.1234567")
++        check(dateTime == LocalDate(2024, 2, 15).atTime(8, 30, 15, 123_456_700))
++        val formatted = dateTime.toString()
++        check(formatted == "2024-02-15T08:30:15.123456700")
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing LocalDateTime values using predefined and custom formats
++        check(LocalDateTime.parse("2024-02-15T08:30:15.123456789") ==
++            LocalDate(2024, 2, 15).atTime(8, 30, 15, 123_456_789))
++        check(LocalDateTime.parse("2024-02-15T08:30") ==
++            LocalDate(2024, 2, 15).atTime(8, 30))
++        val customFormat = LocalDateTime.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second()
++            char(','); secondFraction(fixedLength = 3)
++        }
++        check(LocalDateTime.parse("2024-02-15 08:30:15,123", customFormat) ==
++            LocalDate(2024, 2, 15).atTime(8, 30, 15, 123_000_000))
++    }
++
++    @Test
++    fun customFormat() {
++        // Parsing and formatting LocalDateTime values using a custom format
++        val customFormat = LocalDateTime.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second()
++            char(','); secondFraction(fixedLength = 3)
++        }
++        val dateTime = LocalDate(2024, 2, 15)
++            .atTime(8, 30, 15, 123_456_789)
++        check(dateTime.format(customFormat) == "2024-02-15 08:30:15,123")
++        check(customFormat.parse("2024-02-15 08:30:15,123") ==
++            LocalDate(2024, 2, 15).atTime(8, 30, 15, 123_000_000)
++        )
++        check(dateTime.format(LocalDateTime.Formats.ISO) == "2024-02-15T08:30:15.123456789")
++    }
++
++    @Test
++    fun constructorFunctionWithMonthNumber() {
++        // Constructing a LocalDateTime value using its constructor
++        val dateTime = LocalDateTime(
++            year = 2024,
++            monthNumber = 2,
++            dayOfMonth = 15,
++            hour = 16,
++            minute = 48,
++            second = 59,
++            nanosecond = 999_999_999,
++        )
++        check(dateTime.date == LocalDate(2024, 2, 15))
++        check(dateTime.time == LocalTime(16, 48, 59, 999_999_999))
++        val dateTimeWithoutSeconds = LocalDateTime(
++            year = 2024,
++            monthNumber = 2,
++            dayOfMonth = 15,
++            hour = 16,
++            minute = 48,
++        )
++        check(dateTimeWithoutSeconds.date == LocalDate(2024, 2, 15))
++        check(dateTimeWithoutSeconds.time == LocalTime(16, 48))
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a LocalDateTime value using its constructor
++        val dateTime = LocalDateTime(
++            year = 2024,
++            month = Month.FEBRUARY,
++            dayOfMonth = 15,
++            hour = 16,
++            minute = 48,
++            second = 59,
++            nanosecond = 999_999_999,
++        )
++        check(dateTime.date == LocalDate(2024, Month.FEBRUARY, 15))
++        check(dateTime.time == LocalTime(16, 48, 59, 999_999_999))
++        val dateTimeWithoutSeconds = LocalDateTime(
++            year = 2024,
++            month = Month.FEBRUARY,
++            dayOfMonth = 15,
++            hour = 16,
++            minute = 48,
++        )
++        check(dateTimeWithoutSeconds.date == LocalDate(2024, Month.FEBRUARY, 15))
++        check(dateTimeWithoutSeconds.time == LocalTime(16, 48))
++    }
++
++    @Test
++    fun fromDateAndTime() {
++        // Converting a LocalDate and a LocalTime to a LocalDateTime value and getting them back
++        val date = LocalDate(2024, 2, 15)
++        val time = LocalTime(16, 48)
++        val dateTime = LocalDateTime(date, time)
++        check(dateTime.date == date)
++        check(dateTime.time == time)
++        check(dateTime == date.atTime(time))
++        check(dateTime == time.atDate(date))
++    }
++
++    @Test
++    fun dateComponents() {
++        // Accessing the date components of a LocalDateTime value
++        val date = LocalDate(2024, 2, 15)
++        val time = LocalTime(hour = 16, minute = 48, second = 59, nanosecond = 999_999_999)
++        val dateTime = LocalDateTime(date, time)
++        check(dateTime.year == dateTime.date.year)
++        check(dateTime.month == dateTime.date.month)
++        check(dateTime.monthNumber == dateTime.date.monthNumber)
++        check(dateTime.dayOfMonth == dateTime.date.dayOfMonth)
++        check(dateTime.dayOfWeek == dateTime.date.dayOfWeek)
++        check(dateTime.dayOfYear == dateTime.date.dayOfYear)
++    }
++
++    @Test
++    fun timeComponents() {
++        // Accessing the time components of a LocalDateTime value
++        val date = LocalDate(2024, 2, 15)
++        val time = LocalTime(hour = 16, minute = 48, second = 59, nanosecond = 999_999_999)
++        val dateTime = LocalDateTime(date, time)
++        check(dateTime.hour == dateTime.time.hour)
++        check(dateTime.minute == dateTime.time.minute)
++        check(dateTime.second == dateTime.time.second)
++        check(dateTime.nanosecond == dateTime.time.nanosecond)
++    }
++
++    @Test
++    fun dateAndTime() {
++        // Constructing a LocalDateTime value from a LocalDate and a LocalTime
++        val date = LocalDate(2024, 2, 15)
++        val time = LocalTime(16, 48)
++        val dateTime = LocalDateTime(date, time)
++        check(dateTime.date == date)
++        check(dateTime.time == time)
++    }
++
++    @Test
++    fun compareToSample() {
++        // Comparing LocalDateTime values
++        val date = LocalDate(2024, 2, 15)
++        val laterDate = LocalDate(2024, 2, 16)
++        check(date.atTime(hour = 23, minute = 59) < laterDate.atTime(hour = 0, minute = 0))
++        check(date.atTime(hour = 8, minute = 30) < date.atTime(hour = 17, minute = 10))
++        check(date.atTime(hour = 8, minute = 30) < date.atTime(hour = 8, minute = 31))
++        check(date.atTime(hour = 8, minute = 30) < date.atTime(hour = 8, minute = 30, second = 1))
++        check(date.atTime(hour = 8, minute = 30) < date.atTime(hour = 8, minute = 30, second = 0, nanosecond = 1))
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting LocalDateTime values to strings
++        check(LocalDate(2024, 2, 15).atTime(16, 48).toString() == "2024-02-15T16:48")
++        check(LocalDate(2024, 2, 15).atTime(16, 48, 15).toString() == "2024-02-15T16:48:15")
++        check(LocalDate(2024, 2, 15).atTime(16, 48, 15, 120_000_000).toString() == "2024-02-15T16:48:15.120")
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting LocalDateTime values using predefined and custom formats
++        check(LocalDate(2024, 2, 15).atTime(16, 48).toString() == "2024-02-15T16:48")
++        check(LocalDate(2024, 2, 15).atTime(16, 48).format(LocalDateTime.Formats.ISO) == "2024-02-15T16:48:00")
++        val customFormat = LocalDateTime.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute()
++            optional {
++                char(':'); second()
++                optional {
++                    char('.'); secondFraction(minLength = 3)
++                }
++            }
++        }
++        val dateTime1 = LocalDate(2024, 2, 15).atTime(8, 30)
++        check(dateTime1.format(customFormat) == "2024-02-15 08:30")
++        val dateTime2 = LocalDate(2023, 12, 31).atTime(8, 30, 0, 120_000_000)
++        check(dateTime2.format(customFormat) == "2023-12-31 08:30:00.120")
++    }
++
++    class Formats {
++        @Test
++        fun iso() {
++            // Parsing and formatting LocalDateTime values using the ISO format
++            val dateTime1 = LocalDate(2024, 2, 15)
++                .atTime(hour = 8, minute = 30, second = 15, nanosecond = 160_000_000)
++            val dateTime2 = LocalDate(2024, 2, 15)
++                .atTime(hour = 8, minute = 30, second = 15)
++            val dateTime3 = LocalDate(2024, 2, 15)
++                .atTime(hour = 8, minute = 30)
++            check(LocalDateTime.Formats.ISO.parse("2024-02-15T08:30:15.16") == dateTime1)
++            check(LocalDateTime.Formats.ISO.parse("2024-02-15T08:30:15") == dateTime2)
++            check(LocalDateTime.Formats.ISO.parse("2024-02-15T08:30") == dateTime3)
++            check(LocalDateTime.Formats.ISO.format(dateTime1) == "2024-02-15T08:30:15.16")
++            check(LocalDateTime.Formats.ISO.format(dateTime2) == "2024-02-15T08:30:15")
++            check(LocalDateTime.Formats.ISO.format(dateTime3) == "2024-02-15T08:30:00")
++        }
++    }
++}
+diff --git a/core/common/test/samples/LocalTimeSamples.kt b/core/common/test/samples/LocalTimeSamples.kt
+new file mode 100644
+index 000000000..df75f6ce2
+--- /dev/null
++++ b/core/common/test/samples/LocalTimeSamples.kt
+@@ -0,0 +1,297 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.random.*
++import kotlin.test.*
++
++class LocalTimeSamples {
++
++    @Test
++    fun construction() {
++        // Constructing a LocalTime using its constructor
++        val night = LocalTime(hour = 23, minute = 13, second = 16, nanosecond = 153_200_001)
++        check(night.hour == 23)
++        check(night.minute == 13)
++        check(night.second == 16)
++        check(night.nanosecond == 153_200_001)
++
++        val noon = LocalTime(12, 0)
++        check(noon.hour == 12)
++        check(noon.minute == 0)
++        check(noon.second == 0)
++        check(noon.nanosecond == 0)
++
++        val evening = LocalTime(hour = 18, minute = 31, second = 54)
++        check(evening.nanosecond == 0)
++    }
++
++    @Test
++    fun representingAsNumbers() {
++        // Representing a LocalTime as the number of seconds, milliseconds, or nanoseconds since the start of the day
++        val time = LocalTime(hour = 8, minute = 30, second = 15, nanosecond = 123_456_789)
++        // The number of whole seconds since the start of the day:
++        val timeAsSecondOfDay = time.toSecondOfDay()
++        check(timeAsSecondOfDay == 8 * 60 * 60 + 30 * 60 + 15)
++        // The number of whole milliseconds since the start of the day:
++        val timeAsMillisecondOfDay = time.toMillisecondOfDay()
++        check(timeAsMillisecondOfDay == timeAsSecondOfDay * 1_000 + 123)
++        // The number of nanoseconds since the start of the day:
++        val timeAsNanosecondOfDay = time.toNanosecondOfDay()
++        check(timeAsNanosecondOfDay == timeAsMillisecondOfDay * 1_000_000L + 456_789)
++        // The local time is completely defined by the number of nanoseconds since the start of the day:
++        val reconstructedTime = LocalTime.fromNanosecondOfDay(timeAsNanosecondOfDay)
++        check(reconstructedTime == time)
++    }
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing a LocalTime from a string and formatting it back
++        val time = LocalTime.parse("08:30:15.1234567")
++        check(time == LocalTime(8, 30, 15, 123_456_700))
++        val formatted = time.toString()
++        check(formatted == "08:30:15.123456700")
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing a LocalTime from a string using predefined and custom formats
++        check(LocalTime.parse("08:30:15.123456789") == LocalTime(8, 30, 15, 123_456_789))
++        check(LocalTime.parse("08:30:15") == LocalTime(8, 30, 15))
++        check(LocalTime.parse("08:30") == LocalTime(8, 30))
++        val customFormat = LocalTime.Format {
++            hour(); char(':'); minute(); char(':'); second()
++            alternativeParsing({ char(',') }) { char('.') } // parse either a dot or a comma
++            secondFraction(fixedLength = 3)
++        }
++        check(LocalTime.parse("08:30:15,123", customFormat) == LocalTime(8, 30, 15, 123_000_000))
++    }
++
++    @Test
++    fun fromAndToSecondOfDay() {
++        // Converting a LocalTime to the number of seconds since the start of the day and back
++        val secondsInDay = 24 * 60 * 60
++        val randomNumberOfSeconds = Random.nextInt(secondsInDay)
++        val time = LocalTime.fromSecondOfDay(randomNumberOfSeconds)
++        check(time.toSecondOfDay() == randomNumberOfSeconds)
++        check(time.nanosecond == 0) // sub-second part is zero
++    }
++
++    @Test
++    fun fromAndToMillisecondOfDay() {
++        // Converting a LocalTime to the number of milliseconds since the start of the day and back
++        val millisecondsInDay = 24 * 60 * 60 * 1_000
++        val randomNumberOfMilliseconds = Random.nextInt(millisecondsInDay)
++        val time = LocalTime.fromMillisecondOfDay(randomNumberOfMilliseconds)
++        check(time.toMillisecondOfDay() == randomNumberOfMilliseconds)
++        check(time.nanosecond % 1_000_000 == 0) // sub-millisecond part is zero
++    }
++
++    @Test
++    fun fromAndToNanosecondOfDay() {
++        // Converting a LocalTime to the number of nanoseconds since the start of the day and back
++        val originalTime = LocalTime(
++            hour = Random.nextInt(24),
++            minute = Random.nextInt(60),
++            second = Random.nextInt(60),
++            nanosecond = Random.nextInt(1_000_000_000)
++        )
++        val nanosecondOfDay = originalTime.toNanosecondOfDay()
++        val reconstructedTime = LocalTime.fromNanosecondOfDay(nanosecondOfDay)
++        check(originalTime == reconstructedTime)
++    }
++
++    @Test
++    fun customFormat() {
++        // Parsing and formatting LocalTime values using a custom format
++        val customFormat = LocalTime.Format {
++            hour(); char(':'); minute(); char(':'); second()
++            char(','); secondFraction(fixedLength = 3)
++        }
++        val time = LocalTime(8, 30, 15, 123_456_789)
++        check(time.format(customFormat) == "08:30:15,123")
++        check(time.format(LocalTime.Formats.ISO) == "08:30:15.123456789")
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a LocalTime using its constructor
++        val time = LocalTime(8, 30, 15, 123_456_789)
++        check(time.hour == 8)
++        check(time.minute == 30)
++        check(time.second == 15)
++        check(time.nanosecond == 123_456_789)
++        val timeWithoutSeconds = LocalTime(23, 30)
++        check(timeWithoutSeconds.hour == 23)
++        check(timeWithoutSeconds.minute == 30)
++        check(timeWithoutSeconds.second == 0)
++        check(timeWithoutSeconds.nanosecond == 0)
++    }
++
++    @Test
++    fun hour() {
++        // Getting the number of whole hours shown on the clock
++        check(LocalTime(8, 30, 15, 123_456_789).hour == 8)
++    }
++
++    @Test
++    fun minute() {
++        // Getting the number of whole minutes that don't form a whole hour
++        check(LocalTime(8, 30, 15, 123_456_789).minute == 30)
++    }
++
++    @Test
++    fun second() {
++        // Getting the number of whole seconds that don't form a whole minute
++        check(LocalTime(8, 30).second == 0)
++        check(LocalTime(8, 30, 15, 123_456_789).second == 15)
++    }
++
++    @Test
++    fun nanosecond() {
++        // Getting the sub-second part of a LocalTime
++        check(LocalTime(8, 30).nanosecond == 0)
++        check(LocalTime(8, 30, 15).nanosecond == 0)
++        check(LocalTime(8, 30, 15, 123_456_789).nanosecond == 123_456_789)
++    }
++
++    @Test
++    fun toSecondOfDay() {
++        // Obtaining the number of seconds a clock has to advance since 00:00 to reach the given time
++        check(LocalTime(0, 0, 0, 0).toSecondOfDay() == 0)
++        check(LocalTime(0, 0, 0, 1).toSecondOfDay() == 0)
++        check(LocalTime(0, 0, 1, 0).toSecondOfDay() == 1)
++        check(LocalTime(0, 1, 0, 0).toSecondOfDay() == 60)
++        check(LocalTime(1, 0, 0, 0).toSecondOfDay() == 3_600)
++        check(LocalTime(1, 1, 1, 0).toSecondOfDay() == 3_600 + 60 + 1)
++        check(LocalTime(1, 1, 1, 999_999_999).toSecondOfDay() == 3_600 + 60 + 1)
++    }
++
++    @Test
++    fun toMillisecondOfDay() {
++        // Obtaining the number of milliseconds a clock has to advance since 00:00 to reach the given time
++        check(LocalTime(0, 0, 0, 0).toMillisecondOfDay() == 0)
++        check(LocalTime(0, 0, 0, 1).toMillisecondOfDay() == 0)
++        check(LocalTime(0, 0, 1, 0).toMillisecondOfDay() == 1000)
++        check(LocalTime(0, 1, 0, 0).toMillisecondOfDay() == 60_000)
++        check(LocalTime(1, 0, 0, 0).toMillisecondOfDay() == 3_600_000)
++        check(LocalTime(1, 1, 1, 1).toMillisecondOfDay() == 3_600_000 + 60_000 + 1_000)
++        check(LocalTime(1, 1, 1, 1_000_000).toMillisecondOfDay() == 3_600_000 + 60_000 + 1_000 + 1)
++    }
++
++    @Test
++    fun toNanosecondOfDay() {
++        // Obtaining the number of nanoseconds a clock has to advance since 00:00 to reach the given time
++        check(LocalTime(0, 0, 0, 0).toNanosecondOfDay() == 0L)
++        check(LocalTime(0, 0, 0, 1).toNanosecondOfDay() == 1L)
++        check(LocalTime(0, 0, 1, 0).toNanosecondOfDay() == 1_000_000_000L)
++        check(LocalTime(0, 1, 0, 0).toNanosecondOfDay() == 60_000_000_000L)
++        check(LocalTime(1, 0, 0, 0).toNanosecondOfDay() == 3_600_000_000_000L)
++        check(LocalTime(1, 1, 1, 1).toNanosecondOfDay() == 3_600_000_000_000L + 60_000_000_000 + 1_000_000_000 + 1)
++    }
++
++    @Test
++    fun compareTo() {
++        // Comparing LocalTime values
++        check(LocalTime(hour = 8, minute = 30) < LocalTime(hour = 17, minute = 10))
++        check(LocalTime(hour = 8, minute = 30) < LocalTime(hour = 8, minute = 31))
++        check(LocalTime(hour = 8, minute = 30) < LocalTime(hour = 8, minute = 30, second = 1))
++        check(LocalTime(hour = 8, minute = 30) < LocalTime(hour = 8, minute = 30, second = 0, nanosecond = 1))
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting a LocalTime to a human-readable string
++        check(LocalTime(hour = 8, minute = 30).toString() == "08:30")
++        check(LocalTime(hour = 8, minute = 30, second = 15).toString() == "08:30:15")
++        check(LocalTime(hour = 8, minute = 30, second = 0, nanosecond = 120000000).toString() == "08:30:00.120")
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting LocalTime values using predefined and custom formats
++        check(LocalTime(hour = 8, minute = 30).toString() == "08:30")
++        check(LocalTime(hour = 8, minute = 30).format(LocalTime.Formats.ISO) == "08:30:00")
++        val customFormat = LocalTime.Format {
++            hour(); char(':'); minute()
++            optional {
++                char(':'); second()
++                optional {
++                    char('.'); secondFraction(minLength = 3)
++                }
++            }
++        }
++        val timeWithZeroSeconds = LocalTime(hour = 8, minute = 30)
++        check(timeWithZeroSeconds.format(customFormat) == "08:30")
++        val timeWithNonZeroSecondFraction = LocalTime(hour = 8, minute = 30, second = 0, nanosecond = 120000000)
++        check(timeWithNonZeroSecondFraction.format(customFormat) == "08:30:00.120")
++    }
++
++    /**
++     * @see atDateComponentWise
++     */
++    @Test
++    fun atDateComponentWiseMonthNumber() {
++        // Using the `atDate` function to covert a sequence of `LocalDate` values to `LocalDateTime`
++        val morning = LocalTime(8, 30)
++        val firstMorningOfEveryMonth = (1..12).map { month ->
++            morning.atDate(2021, month, 1)
++        }
++        check(firstMorningOfEveryMonth.all { it.time == morning && it.dayOfMonth == 1 })
++    }
++
++    /**
++     * @see atDateComponentWiseMonthNumber
++     */
++    @Test
++    fun atDateComponentWise() {
++        // Using the `atDate` function to covert a sequence of `LocalDate` values to `LocalDateTime`
++        val morning = LocalTime(8, 30)
++        val firstMorningOfEveryMonth = Month.entries.map { month ->
++            morning.atDate(2021, month, 1)
++        }
++        check(firstMorningOfEveryMonth.all { it.time == morning && it.dayOfMonth == 1 })
++    }
++
++    @Test
++    fun atDate() {
++        // Using the `atDate` function to covert a sequence of `LocalDate` values to `LocalDateTime`
++        val workdayStart = LocalTime(8, 30)
++        val startDate = LocalDate(2021, Month.JANUARY, 1)
++        val endDate = LocalDate(2021, Month.DECEMBER, 31)
++        val allWorkdays = buildList {
++            var currentDate = startDate
++            while (currentDate <= endDate) {
++                if (currentDate.dayOfWeek != DayOfWeek.SATURDAY && currentDate.dayOfWeek != DayOfWeek.SUNDAY) {
++                    add(currentDate)
++                }
++                currentDate = currentDate.plus(1, DateTimeUnit.DAY)
++            }
++        }
++        val allStartsOfWorkdays = allWorkdays.map {
++            workdayStart.atDate(it)
++        }
++        check(allStartsOfWorkdays.all { it.time == workdayStart })
++    }
++
++    class Formats {
++        @Test
++        fun iso() {
++            // Parsing and formatting LocalTime values using the ISO format
++            val timeWithNanoseconds = LocalTime(hour = 8, minute = 30, second = 15, nanosecond = 160_000_000)
++            val timeWithSeconds = LocalTime(hour = 8, minute = 30, second = 15)
++            val timeWithoutSeconds = LocalTime(hour = 8, minute = 30)
++            check(LocalTime.Formats.ISO.parse("08:30:15.16") == timeWithNanoseconds)
++            check(LocalTime.Formats.ISO.parse("08:30:15") == timeWithSeconds)
++            check(LocalTime.Formats.ISO.parse("08:30") == timeWithoutSeconds)
++            check(LocalTime.Formats.ISO.format(timeWithNanoseconds) == "08:30:15.16")
++            check(LocalTime.Formats.ISO.format(timeWithSeconds) == "08:30:15")
++            check(LocalTime.Formats.ISO.format(timeWithoutSeconds) == "08:30:00")
++        }
++    }
++}
+diff --git a/core/common/test/samples/MonthSamples.kt b/core/common/test/samples/MonthSamples.kt
+new file mode 100644
+index 000000000..70128845a
+--- /dev/null
++++ b/core/common/test/samples/MonthSamples.kt
+@@ -0,0 +1,57 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlin.test.*
++
++class MonthSamples {
++
++    @Test
++    fun usage() {
++        // Providing different behavior based on what month it is today
++        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
++        when (today.month) {
++            Month.JANUARY -> check(today.month.number == 1)
++            Month.FEBRUARY -> check(today.month.number == 2)
++            Month.MARCH -> check(today.month.number == 3)
++            Month.APRIL -> check(today.month.number == 4)
++            Month.MAY -> check(today.month.number == 5)
++            Month.JUNE -> check(today.month.number == 6)
++            Month.JULY -> check(today.month.number == 7)
++            Month.AUGUST -> check(today.month.number == 8)
++            Month.SEPTEMBER -> check(today.month.number == 9)
++            Month.OCTOBER -> check(today.month.number == 10)
++            Month.NOVEMBER -> check(today.month.number == 11)
++            Month.DECEMBER -> check(today.month.number == 12)
++            else -> TODO("A new month was added to the calendar?")
++        }
++    }
++
++    @Test
++    fun number() {
++        // Getting the number of a month
++        check(Month.JANUARY.number == 1)
++        check(Month.FEBRUARY.number == 2)
++        // ...
++        check(Month.DECEMBER.number == 12)
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a Month using the constructor function
++        check(Month(1) == Month.JANUARY)
++        check(Month(2) == Month.FEBRUARY)
++        // ...
++        check(Month(12) == Month.DECEMBER)
++        try {
++            Month(0)
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // Expected
++        }
++    }
++}
+diff --git a/core/common/test/samples/TimeZoneSamples.kt b/core/common/test/samples/TimeZoneSamples.kt
+new file mode 100644
+index 000000000..71ef13fb6
+--- /dev/null
++++ b/core/common/test/samples/TimeZoneSamples.kt
+@@ -0,0 +1,251 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class TimeZoneSamples {
++
++    @Test
++    fun usage() {
++        // Using a time zone to convert a local date-time to an instant and back
++        val zone = TimeZone.of("Europe/Berlin")
++        val localDateTime = LocalDate(2021, 3, 28).atTime(2, 16, 20)
++        val instant = localDateTime.toInstant(zone)
++        check(instant == Instant.parse("2021-03-28T01:16:20Z"))
++        val newLocalDateTime = instant.toLocalDateTime(zone)
++        check(newLocalDateTime == LocalDate(2021, 3, 28).atTime(3, 16, 20))
++    }
++
++    @Test
++    fun id() {
++        // Getting the ID of a time zone
++        check(TimeZone.of("America/New_York").id == "America/New_York")
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting a time zone to a string
++        val zone = TimeZone.of("America/New_York")
++        check(zone.toString() == "America/New_York")
++        check(zone.toString() == zone.id)
++    }
++
++    @Test
++    fun equalsSample() {
++        // Comparing time zones for equality is based on their IDs
++        val zone1 = TimeZone.of("America/New_York")
++        val zone2 = TimeZone.of("America/New_York")
++        check(zone1 == zone2) // different instances, but the same ID
++        val zone3 = TimeZone.of("UTC+01:00")
++        val zone4 = TimeZone.of("GMT+01:00")
++        check(zone3 != zone4) // the same time zone rules, but different IDs
++    }
++
++    @Test
++    fun currentSystemDefault() {
++        // Obtaining the current system default time zone and using it for formatting
++        // a fixed-width format for log entries
++        val logTimeFormat = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
++            offset(UtcOffset.Formats.FOUR_DIGITS)
++        }
++        fun logEntry(message: String, now: Instant = Clock.System.now()): String {
++            val formattedTime = logTimeFormat.format {
++                with(TimeZone.currentSystemDefault()) {
++                    setDateTime(now.toLocalDateTime())
++                    setOffset(offsetAt(now))
++                }
++            }
++            return "[$formattedTime] $message"
++        }
++        // Outputs a text like `[2024-06-02 08:30:02.515+0200] Starting the application`
++        logEntry("Starting the application")
++    }
++
++    @Test
++    fun utc() {
++        // Using the UTC time zone for arithmetic operations
++        val localDateTime = LocalDate(2023, 6, 2).atTime(12, 30)
++        val instant = localDateTime.toInstant(TimeZone.UTC)
++        check(instant == Instant.parse("2023-06-02T12:30:00Z"))
++        val newInstant = instant.plus(5, DateTimeUnit.DAY, TimeZone.UTC)
++        check(newInstant == Instant.parse("2023-06-07T12:30:00Z"))
++        val newLocalDateTime = newInstant.toLocalDateTime(TimeZone.UTC)
++        check(newLocalDateTime == LocalDate(2023, 6, 7).atTime(12, 30))
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Constructing a time zone using the factory function
++        val zone = TimeZone.of("America/New_York")
++        check(zone.id == "America/New_York")
++    }
++
++    @Test
++    fun availableZoneIds() {
++        // Constructing every available time zone
++        for (zoneId in TimeZone.availableZoneIds) {
++            val zone = TimeZone.of(zoneId)
++            // for fixed-offset time zones, normalization can happen, e.g. "UTC+01" -> "UTC+01:00"
++            check(zone.id == zoneId || zone is FixedOffsetTimeZone)
++        }
++    }
++
++    /**
++     * @see instantToLocalDateTime
++     */
++    @Test
++    fun toLocalDateTimeWithTwoReceivers() {
++        // Converting an instant to a local date-time in a specific time zone
++        val zone = TimeZone.of("America/New_York")
++        val instant = Instant.parse("2023-06-02T12:30:00Z")
++        val localDateTime = with(zone) {
++            instant.toLocalDateTime()
++        }
++        check(localDateTime == LocalDate(2023, 6, 2).atTime(8, 30))
++    }
++
++    /**
++     * @see localDateTimeToInstantInZone
++     */
++    @Test
++    fun toInstantWithTwoReceivers() {
++        // Converting a local date-time to an instant in a specific time zone
++        val zone = TimeZone.of("America/New_York")
++        val localDateTime = LocalDate(2023, 6, 2).atTime(12, 30)
++        val instant = with(zone) {
++            localDateTime.toInstant()
++        }
++        check(instant == Instant.parse("2023-06-02T16:30:00Z"))
++    }
++
++    /**
++     * @see offsetIn
++     */
++    @Test
++    fun offsetAt() {
++        // Obtaining the offset of a time zone at a specific instant
++        val zone = TimeZone.of("America/New_York")
++        val instant = Instant.parse("2023-06-02T12:30:00Z")
++        val offset = zone.offsetAt(instant)
++        check(offset == UtcOffset(hours = -4))
++    }
++
++    @Test
++    fun instantToLocalDateTime() {
++        // Converting an instant to a local date-time in a specific time zone
++        val zone = TimeZone.of("America/New_York")
++        val instant = Instant.parse("2023-06-02T12:30:00Z")
++        val localDateTime = instant.toLocalDateTime(zone)
++        check(localDateTime == LocalDate(2023, 6, 2).atTime(8, 30))
++    }
++
++    @Test
++    fun instantToLocalDateTimeInOffset() {
++        // Converting an instant to a local date-time in a specific offset
++        val offset = UtcOffset.parse("+01:30")
++        val instant = Instant.fromEpochMilliseconds(1685709000000) // "2023-06-02T12:30:00Z"
++        val localDateTime = instant.toLocalDateTime(offset)
++        check(localDateTime == LocalDate(2023, 6, 2).atTime(14, 0))
++    }
++
++    /**
++     * @see offsetAt
++     */
++    @Test
++    fun offsetIn() {
++        // Obtaining the offset of a time zone at a specific instant
++        val zone = TimeZone.of("America/New_York")
++        val instant = Instant.parse("2023-06-02T12:30:00Z")
++        val offset = instant.offsetIn(zone)
++        check(offset == UtcOffset(hours = -4))
++    }
++
++    /**
++     * @see toInstantWithTwoReceivers
++     */
++    @Test
++    fun localDateTimeToInstantInZone() {
++        // Converting a local date-time to an instant in a specific time zone
++        val zone = TimeZone.of("America/New_York")
++        val localDateTime = LocalDate(2023, 6, 2).atTime(12, 30)
++        val instant = localDateTime.toInstant(zone)
++        check(instant == Instant.parse("2023-06-02T16:30:00Z"))
++    }
++
++    @Test
++    fun localDateTimeToInstantInOffset() {
++        // Converting a local date-time to an instant in a specific offset
++        val offset = UtcOffset.parse("+01:30")
++        val localDateTime = LocalDate(2023, 6, 2).atTime(12, 30)
++        val instant = localDateTime.toInstant(offset)
++        check(instant == Instant.parse("2023-06-02T11:00:00Z"))
++    }
++
++    @Ignore // fails on Windows; TODO investigate
++    @Test
++    fun atStartOfDayIn() {
++        // Finding the start of a given day in specific time zones
++        val zone = TimeZone.of("America/Cuiaba")
++        // The normal case where `atStartOfDayIn` returns the instant of 00:00:00 in the given time zone.
++        val normalDate = LocalDate(2023, 6, 2)
++        val startOfDay = normalDate.atStartOfDayIn(zone)
++        check(startOfDay.toLocalDateTime(zone) == normalDate.atTime(hour = 0, minute = 0))
++        // The edge case where 00:00:00 does not exist in this time zone on this date due to clocks moving forward.
++        val dateWithoutMidnight = LocalDate(1985, 11, 2)
++        val startOfDayWithoutMidnight = dateWithoutMidnight.atStartOfDayIn(zone)
++        check(startOfDayWithoutMidnight.toLocalDateTime(zone) == dateWithoutMidnight.atTime(hour = 1, minute = 0))
++    }
++
++    class FixedOffsetTimeZoneSamples {
++        @Test
++        fun casting() {
++            // Providing special behavior for fixed-offset time zones
++            val localDateTime = LocalDate(2023, 6, 2).atTime(12, 30)
++            for ((zoneId, expectedString) in listOf(
++                "UTC+01:30" to "2023-06-02T12:30+01:30",
++                "Europe/Berlin" to "2023-06-02T12:30+02:00[Europe/Berlin]",
++            )) {
++                val zone = TimeZone.of(zoneId)
++                // format the local date-time with either just the offset or the offset and the full time zone
++                val formatted = buildString {
++                    append(localDateTime)
++                    if (zone is FixedOffsetTimeZone) {
++                        append(zone.offset)
++                    } else {
++                        append(localDateTime.toInstant(zone).offsetIn(zone))
++                        append('[')
++                        append(zone.id)
++                        append(']')
++                    }
++                }
++                check(formatted == expectedString)
++            }
++        }
++
++        @Test
++        fun constructorFunction() {
++            // Constructing a fixed-offset time zone using an offset
++            val offset = UtcOffset(hours = 1, minutes = 30)
++            val zone = FixedOffsetTimeZone(offset)
++            check(zone.id == "+01:30")
++            check(zone.offset == offset)
++        }
++
++        @Test
++        fun offset() {
++            // Obtaining the offset of a fixed-offset time zone
++            val zone = TimeZone.of("UTC+01:30") as FixedOffsetTimeZone
++            check(zone.id == "UTC+01:30")
++            check(zone.offset == UtcOffset(hours = 1, minutes = 30))
++        }
++    }
++}
+diff --git a/core/common/test/samples/UtcOffsetSamples.kt b/core/common/test/samples/UtcOffsetSamples.kt
+new file mode 100644
+index 000000000..ec651c71d
+--- /dev/null
++++ b/core/common/test/samples/UtcOffsetSamples.kt
+@@ -0,0 +1,140 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class UtcOffsetSamples {
++
++    @Test
++    fun construction() {
++        // Constructing a UtcOffset using the constructor function
++        val offset = UtcOffset(hours = 3, minutes = 30)
++        check(offset.totalSeconds == 12600)
++        // UtcOffset.ZERO is a constant representing the zero offset
++        check(UtcOffset(seconds = 0) == UtcOffset.ZERO)
++    }
++
++    @Test
++    fun simpleParsingAndFormatting() {
++        // Parsing a UtcOffset from a string
++        val offset = UtcOffset.parse("+01:30")
++        check(offset.totalSeconds == 90 * 60)
++        // Formatting a UtcOffset to a string
++        val formatted = offset.toString()
++        check(formatted == "+01:30")
++    }
++
++    @Test
++    fun customFormat() {
++        // Parsing a UtcOffset using a custom format
++        val customFormat = UtcOffset.Format {
++            optional("GMT") {
++                offsetHours(Padding.NONE); char(':'); offsetMinutesOfHour()
++                optional { char(':'); offsetSecondsOfMinute() }
++            }
++        }
++        val offset = customFormat.parse("+01:30:15")
++        // Formatting a UtcOffset using both a custom format and a predefined one
++        check(offset.format(customFormat) == "+1:30:15")
++        check(offset.format(UtcOffset.Formats.FOUR_DIGITS) == "+0130")
++    }
++
++    @Test
++    fun equalsSample() {
++        // Comparing UtcOffset values for equality
++        val offset1 = UtcOffset.parse("+01:30")
++        val offset2 = UtcOffset(minutes = 90)
++        check(offset1 == offset2)
++        val offset3 = UtcOffset(hours = 1)
++        check(offset1 != offset3)
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing a UtcOffset from a string using predefined and custom formats
++        check(UtcOffset.parse("+01:30").totalSeconds == 5400)
++        check(UtcOffset.parse("+0130", UtcOffset.Formats.FOUR_DIGITS).totalSeconds == 5400)
++        val customFormat = UtcOffset.Format { offsetHours(Padding.NONE); offsetMinutesOfHour() }
++        check(UtcOffset.parse("+130", customFormat).totalSeconds == 5400)
++    }
++
++    @Test
++    fun toStringSample() {
++        // Converting a UtcOffset to a string
++        check(UtcOffset.parse("+01:30:00").toString() == "+01:30")
++        check(UtcOffset(hours = 1, minutes = 30).toString() == "+01:30")
++        check(UtcOffset(seconds = 5400).toString() == "+01:30")
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting a UtcOffset to a string using predefined and custom formats
++        check(UtcOffset(hours = 1, minutes = 30).format(UtcOffset.Formats.FOUR_DIGITS) == "+0130")
++        val customFormat = UtcOffset.Format { offsetHours(Padding.NONE); offsetMinutesOfHour() }
++        check(UtcOffset(hours = 1, minutes = 30).format(customFormat) == "+130")
++    }
++
++    @Test
++    fun constructorFunction() {
++        // Using the constructor function to create UtcOffset values
++        check(UtcOffset(hours = 3, minutes = 30).totalSeconds == 12600)
++        check(UtcOffset(seconds = -3600) == UtcOffset(hours = -1))
++        try {
++            UtcOffset(hours = 1, minutes = 60)
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // Since `hours` is non-zero, `minutes` must be in the range of 0..59
++        }
++        try {
++            UtcOffset(hours = -1, minutes = 30)
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // Since `hours` is negative, `minutes` must also be negative
++        }
++    }
++
++    @Test
++    fun asFixedOffsetTimeZone() {
++        // Converting a UtcOffset to a fixed-offset TimeZone
++        UtcOffset(hours = 3, minutes = 30).asTimeZone().let { timeZone ->
++            check(timeZone.id == "+03:30")
++            check(timeZone.offset == UtcOffset(hours = 3, minutes = 30))
++        }
++    }
++
++    class Formats {
++        @Test
++        fun isoBasic() {
++            // Using the basic ISO format for parsing and formatting UtcOffset values
++            val offset = UtcOffset.Formats.ISO_BASIC.parse("+103622")
++            check(offset == UtcOffset(hours = 10, minutes = 36, seconds = 22))
++            val formatted = UtcOffset.Formats.ISO_BASIC.format(offset)
++            check(formatted == "+103622")
++        }
++
++        @Test
++        fun iso() {
++            // Using the extended ISO format for parsing and formatting UtcOffset values
++            val offset = UtcOffset.Formats.ISO.parse("+10:36:22")
++            check(offset == UtcOffset(hours = 10, minutes = 36, seconds = 22))
++            val formatted = UtcOffset.Formats.ISO.format(offset)
++            check(formatted == "+10:36:22")
++        }
++
++        @Test
++        fun fourDigits() {
++            // Using the constant-width compact format for parsing and formatting UtcOffset values
++            val offset = UtcOffset.Formats.FOUR_DIGITS.parse("+1036")
++            check(offset == UtcOffset(hours = 10, minutes = 36))
++            val offsetWithSeconds = UtcOffset(hours = 10, minutes = 36, seconds = 59)
++            val formattedOffsetWithSeconds = UtcOffset.Formats.FOUR_DIGITS.format(offsetWithSeconds)
++            check(formattedOffsetWithSeconds == "+1036")
++        }
++    }
++}
+diff --git a/core/common/test/samples/format/DateTimeComponentsFormatSamples.kt b/core/common/test/samples/format/DateTimeComponentsFormatSamples.kt
+new file mode 100644
+index 000000000..b91aeb448
+--- /dev/null
++++ b/core/common/test/samples/format/DateTimeComponentsFormatSamples.kt
+@@ -0,0 +1,48 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class DateTimeComponentsFormatSamples {
++    @Test
++    fun timeZoneId() {
++        // Defining a custom format that includes a time zone ID
++        val format = DateTimeComponents.Format {
++            dateTime(LocalDateTime.Formats.ISO)
++            char('[')
++            timeZoneId()
++            char(']')
++        }
++        val formatted = format.format {
++            setDateTime(LocalDate(2021, 1, 13).atTime(9, 34, 58, 120_000_000))
++            timeZoneId = "Europe/Paris"
++        }
++        check(formatted == "2021-01-13T09:34:58.12[Europe/Paris]")
++        val parsed = format.parse("2021-01-13T09:34:58.12[Europe/Paris]")
++        check(parsed.toLocalDateTime() == LocalDate(2021, 1, 13).atTime(9, 34, 58, 120_000_000))
++        check(parsed.timeZoneId == "Europe/Paris")
++    }
++
++    @Test
++    fun dateTimeComponents() {
++        // Using a predefined DateTimeComponents format in a larger format
++        val format = DateTimeComponents.Format {
++            char('{')
++            dateTimeComponents(DateTimeComponents.Formats.RFC_1123)
++            char('}')
++        }
++        val formatted = format.format {
++            setDateTimeOffset(
++                LocalDate(2021, 1, 13).atTime(9, 34, 58, 120_000_000),
++                UtcOffset(hours = 3, minutes = 30)
++            )
++        }
++        check(formatted == "{Wed, 13 Jan 2021 09:34:58 +0330}")
++    }
++}
+diff --git a/core/common/test/samples/format/DateTimeComponentsSamples.kt b/core/common/test/samples/format/DateTimeComponentsSamples.kt
+new file mode 100644
+index 000000000..b4c0148e8
+--- /dev/null
++++ b/core/common/test/samples/format/DateTimeComponentsSamples.kt
+@@ -0,0 +1,420 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class DateTimeComponentsSamples {
++
++    @Test
++    fun parsingComplexInput() {
++        // Parsing a complex date-time string and extracting all its components
++        val input = "2020-03-16T23:59:59.999999999+03:00"
++        val components = DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET.parse(input)
++        check(components.toLocalDateTime() == LocalDateTime(2020, 3, 16, 23, 59, 59, 999_999_999))
++        check(components.toInstantUsingOffset() == Instant.parse("2020-03-16T20:59:59.999999999Z"))
++        check(components.toUtcOffset() == UtcOffset(3, 0))
++    }
++
++    @Test
++    fun parsingInvalidInput() {
++        // Parsing an invalid input and handling the error
++        val input = "23:59:60"
++        val extraDay: Boolean
++        val time = DateTimeComponents.Format {
++            time(LocalTime.Formats.ISO)
++        }.parse(input).apply {
++            if (hour == 23 && minute == 59 && second == 60) {
++                hour = 0; minute = 0; second = 0; extraDay = true
++            } else {
++                extraDay = false
++            }
++        }.toLocalTime()
++        check(time == LocalTime(0, 0))
++        check(extraDay)
++    }
++
++    @Test
++    fun simpleFormatting() {
++        // Formatting a multi-component date-time entity
++        val formatted = DateTimeComponents.Formats.RFC_1123.format {
++            setDateTimeOffset(
++                LocalDateTime(2020, 3, 16, 23, 59, 59, 999_999_999),
++                UtcOffset(hours = 3)
++            )
++        }
++        check(formatted == "Mon, 16 Mar 2020 23:59:59 +0300")
++    }
++
++    @Test
++    fun customFormat() {
++        // Formatting and parsing a complex entity with a custom format
++        val customFormat = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
++            char(' ')
++            offset(UtcOffset.Formats.FOUR_DIGITS)
++        }
++        val formatted = customFormat.format {
++            setDate(LocalDate(2023, 1, 2))
++            setTime(LocalTime(3, 46, 58, 530_000_000))
++            setOffset(UtcOffset(3, 30))
++        }
++        check(formatted == "2023-01-02 03:46:58.530 +0330")
++        val parsed = customFormat.parse("2023-01-31 24:00:00.530 +0330").apply {
++            // components can be out of bounds
++            if (hour == 24 && minute == 0 && second == 0) {
++                setTime(LocalTime(0, 0))
++                setDate(toLocalDate().plus(1, DateTimeUnit.DAY))
++            }
++        }
++        check(parsed.toLocalDate() == LocalDate(2023, 2, 1))
++        check(parsed.toLocalTime() == LocalTime(0, 0))
++        check(parsed.toUtcOffset() == UtcOffset(3, 30))
++    }
++
++    @Test
++    fun setDateTime() {
++        // Setting the date-time components for formatting
++        val dateTime = LocalDate(2021, 3, 28).atTime(2, 16, 20)
++        val customFormat = DateTimeComponents.Format {
++            dateTime(LocalDateTime.Formats.ISO)
++            char('[')
++            timeZoneId()
++            char(']')
++        }
++        val formatted = customFormat.format {
++            setDateTime(dateTime)
++            timeZoneId = "America/New_York"
++        }
++        check(formatted == "2021-03-28T02:16:20[America/New_York]")
++    }
++
++    @Test
++    fun setDateTimeOffsetInstant() {
++        // Setting the Instant and UTC offset components for formatting
++        val instant = Instant.parse("2021-03-28T02:16:20+03:00")
++        val offset = UtcOffset(3, 0)
++        val formatted = DateTimeComponents.Formats.RFC_1123.format {
++            setDateTimeOffset(instant, offset)
++        }
++        check(formatted == "Sun, 28 Mar 2021 02:16:20 +0300")
++    }
++
++    @Test
++    fun setDateTimeOffset() {
++        // Setting the date-time and UTC offset components for parsing
++        val localDateTime = LocalDate(2021, 3, 28).atTime(2, 16, 20)
++        val offset = UtcOffset(3, 0)
++        val formatted = DateTimeComponents.Formats.RFC_1123.format {
++            setDateTimeOffset(localDateTime, offset)
++        }
++        check(formatted == "Sun, 28 Mar 2021 02:16:20 +0300")
++    }
++
++    @Test
++    fun dayOfWeek() {
++        // Formatting and parsing a date with the day of the week in complex scenarios
++        val formatWithDayOfWeek = DateTimeComponents.Format {
++            dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED)
++            char(' ')
++            date(LocalDate.Formats.ISO)
++        }
++        val formattedWithDayOfWeek = formatWithDayOfWeek.format {
++            setDate(LocalDate(2021, 3, 28))
++            check(dayOfWeek == DayOfWeek.SUNDAY) // `setDate` sets the day of the week automatically
++        }
++        check(formattedWithDayOfWeek == "Sun 2021-03-28")
++        val parsedWithDayOfWeek = formatWithDayOfWeek.parse("Sun 2021-03-28")
++        check(parsedWithDayOfWeek.toLocalDate() == LocalDate(2021, 3, 28))
++        check(parsedWithDayOfWeek.dayOfWeek == DayOfWeek.SUNDAY)
++        // Note: the day of the week is only parsed when it's present in the format
++        val formatWithoutDayOfWeek = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO)
++        }
++        val parsedWithoutDayOfWeek = formatWithoutDayOfWeek.parse("2021-03-28")
++        check(parsedWithoutDayOfWeek.dayOfWeek == null)
++    }
++
++    @Test
++    fun date() {
++        // Formatting and parsing a date in complex scenarios
++        val format = DateTimeComponents.Format {
++            year(); char('-'); monthNumber(); char('-'); dayOfMonth()
++        }
++        val formattedDate = format.format {
++            setDate(LocalDate(2023, 1, 2))
++            check(year == 2023)
++            check(month == Month.JANUARY)
++            check(dayOfMonth == 2)
++            check(dayOfWeek == DayOfWeek.MONDAY)
++        }
++        check(formattedDate == "2023-01-02")
++        val parsedDate = format.parse("2023-01-02")
++        check(parsedDate.toLocalDate() == LocalDate(2023, 1, 2))
++        check(parsedDate.year == 2023)
++        check(parsedDate.month == Month.JANUARY)
++        check(parsedDate.dayOfMonth == 2)
++        check(parsedDate.dayOfWeek == null)
++    }
++
++    @Test
++    fun setMonth() {
++        // Setting the month using the `month` property
++        val input = "Mon, 30 Jul 2008 11:05:30 GMT"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(input)
++        check(parsed.monthNumber == 7)
++        check(parsed.month == Month.JULY)
++        parsed.month = Month.JUNE
++        check(parsed.monthNumber == 6)
++        check(parsed.month == Month.JUNE)
++    }
++
++    @Test
++    fun timeAmPm() {
++        // Formatting and parsing a time with AM/PM marker in complex scenarios
++        val format = DateTimeComponents.Format {
++            amPmHour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(1, 9)
++            char(' '); amPmMarker("AM", "PM")
++        }
++        val formattedTime = format.format {
++            setTime(LocalTime(3, 46, 58, 123_456_789))
++            check(hour == 3)
++            check(minute == 46)
++            check(second == 58)
++            check(nanosecond == 123_456_789)
++            check(hourOfAmPm == 3)
++            check(amPm == AmPmMarker.AM)
++        }
++        check(formattedTime == "03:46:58.123456789 AM")
++        val parsedTime = format.parse("03:46:58.123456789 AM")
++        check(parsedTime.toLocalTime() == LocalTime(3, 46, 58, 123_456_789))
++        check(parsedTime.hour == null)
++        check(parsedTime.minute == 46)
++        check(parsedTime.second == 58)
++        check(parsedTime.nanosecond == 123_456_789)
++        check(parsedTime.hourOfAmPm == 3)
++        check(parsedTime.amPm == AmPmMarker.AM)
++    }
++
++    @Test
++    fun time() {
++        // Formatting and parsing a time in complex scenarios
++        val format = DateTimeComponents.Format {
++            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(1, 9)
++        }
++        val formattedTime = format.format {
++            setTime(LocalTime(3, 46, 58, 123_456_789))
++            check(hour == 3)
++            check(minute == 46)
++            check(second == 58)
++            check(nanosecond == 123_456_789)
++            check(hourOfAmPm == 3)
++            check(amPm == AmPmMarker.AM)
++        }
++        check(formattedTime == "03:46:58.123456789")
++        val parsedTime = format.parse("03:46:58.123456789")
++        check(parsedTime.toLocalTime() == LocalTime(3, 46, 58, 123_456_789))
++        check(parsedTime.hour == 3)
++        check(parsedTime.minute == 46)
++        check(parsedTime.second == 58)
++        check(parsedTime.nanosecond == 123_456_789)
++        check(parsedTime.hourOfAmPm == null)
++        check(parsedTime.amPm == null)
++    }
++
++    @Test
++    fun offset() {
++        // Formatting and parsing a UTC offset in complex scenarios
++        val format = DateTimeComponents.Format { offset(UtcOffset.Formats.ISO) }
++        val formattedOffset = format.format {
++            setOffset(UtcOffset(-3, -30, -15))
++            check(offsetHours == 3)
++            check(offsetMinutesOfHour == 30)
++            check(offsetSecondsOfMinute == 15)
++            check(offsetIsNegative == true)
++        }
++        check(formattedOffset == "-03:30:15")
++        val parsedOffset = format.parse("-03:30:15")
++        check(parsedOffset.toUtcOffset() == UtcOffset(-3, -30, -15))
++        check(parsedOffset.offsetHours == 3)
++        check(parsedOffset.offsetMinutesOfHour == 30)
++        check(parsedOffset.offsetSecondsOfMinute == 15)
++        check(parsedOffset.offsetIsNegative == true)
++    }
++
++    @Test
++    fun timeZoneId() {
++        // Formatting and parsing a time zone ID as part of a complex format
++        val formatWithTimeZone = DateTimeComponents.Format {
++            dateTime(LocalDateTime.Formats.ISO)
++            char('[')
++            timeZoneId()
++            char(']')
++        }
++        val formattedWithTimeZone = formatWithTimeZone.format {
++            setDateTime(LocalDate(2021, 3, 28).atTime(2, 16, 20))
++            timeZoneId = "America/New_York"
++        }
++        check(formattedWithTimeZone == "2021-03-28T02:16:20[America/New_York]")
++        val parsedWithTimeZone = DateTimeComponents.parse(formattedWithTimeZone, formatWithTimeZone)
++        check(parsedWithTimeZone.timeZoneId == "America/New_York")
++        try {
++            formatWithTimeZone.parse("2021-03-28T02:16:20[Mars/Phobos]")
++            fail("Expected an exception")
++        } catch (e: DateTimeFormatException) {
++            // expected: the time zone ID is invalid
++        }
++    }
++
++    @Test
++    fun toUtcOffset() {
++        // Obtaining a UTC offset from the parsed data
++        val rfc1123Input = "Sun, 06 Nov 1994 08:49:37 +0300"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123Input)
++        val offset = parsed.toUtcOffset()
++        check(offset == UtcOffset(3, 0))
++    }
++
++    @Test
++    fun toLocalDate() {
++        // Obtaining a LocalDate from the parsed data
++        val rfc1123Input = "Sun, 06 Nov 1994 08:49:37 +0300"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123Input)
++        val localDate = parsed.toLocalDate()
++        check(localDate == LocalDate(1994, 11, 6))
++    }
++
++    @Test
++    fun toLocalTime() {
++        // Obtaining a LocalTime from the parsed data
++        val rfc1123Input = "Sun, 06 Nov 1994 08:49:37 +0300"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123Input)
++        val localTime = parsed.toLocalTime()
++        check(localTime == LocalTime(8, 49, 37))
++    }
++
++    @Test
++    fun toLocalDateTime() {
++        // Obtaining a LocalDateTime from the parsed data
++        val rfc1123Input = "Sun, 06 Nov 1994 08:49:37 +0300"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123Input)
++        val localDateTime = parsed.toLocalDateTime()
++        check(localDateTime == LocalDateTime(1994, 11, 6, 8, 49, 37))
++    }
++
++    @Test
++    fun toInstantUsingOffset() {
++        // Obtaining an Instant from the parsed data using the given UTC offset
++        val rfc1123Input = "Sun, 06 Nov 1994 08:49:37 +0300"
++        val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123Input)
++        val instant = parsed.toInstantUsingOffset()
++        check(instant == Instant.parse("1994-11-06T08:49:37+03:00"))
++        val localDateTime = parsed.toLocalDateTime()
++        val offset = parsed.toUtcOffset()
++        check(localDateTime.toInstant(offset) == instant)
++    }
++
++    @Test
++    fun formatting() {
++        // Formatting partial, complex, or broken data
++        // DateTimeComponents can be used to format complex data that consists of multiple components
++        val compoundFormat = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
++            char(' ')
++            offsetHours(); char(':'); offsetMinutesOfHour(); char(':'); offsetSecondsOfMinute()
++        }
++        val formattedCompoundData = compoundFormat.format {
++            setDate(LocalDate(2023, 1, 2))
++            setTime(LocalTime(3, 46, 58, 531_000_000))
++            setOffset(UtcOffset(3, 30))
++        }
++        check(formattedCompoundData == "2023-01-02 03:46:58.531 +03:30:00")
++        // It can also be used to format partial data that is missing some components
++        val partialFormat = DateTimeComponents.Format {
++            year(); char('-'); monthNumber()
++        }
++        val formattedPartialData = partialFormat.format {
++            year = 2023
++            month = Month.JANUARY
++        }
++        check(formattedPartialData == "2023-01")
++    }
++
++    @Test
++    fun parsing() {
++        // Parsing partial, complex, or broken data
++        // DateTimeComponents can be used to parse complex data that consists of multiple components
++        val compoundFormat = DateTimeComponents.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            hour(); char(':'); minute(); char(':'); second(); char('.'); secondFraction(3)
++            char(' ')
++            offsetHours(); char(':'); offsetMinutesOfHour(); optional { char(':'); offsetSecondsOfMinute() }
++        }
++        val parsedCompoundData = DateTimeComponents.parse("2023-01-02 03:46:58.531 +03:30", compoundFormat)
++        check(parsedCompoundData.toLocalTime() == LocalTime(3, 46, 58, 531_000_000))
++        check(parsedCompoundData.toLocalDate() == LocalDate(2023, 1, 2))
++        check(parsedCompoundData.toUtcOffset() == UtcOffset(3, 30))
++        check(parsedCompoundData.toInstantUsingOffset() == Instant.parse("2023-01-02T03:46:58.531+03:30"))
++        // It can also be used to parse partial data that is missing some components
++        val partialFormat = DateTimeComponents.Format {
++            year(); char('-'); monthNumber()
++        }
++        val parsedPartialData = DateTimeComponents.parse("2023-01", partialFormat)
++        check(parsedPartialData.year == 2023)
++        check(parsedPartialData.month == Month.JANUARY)
++        try {
++            parsedPartialData.toLocalDate()
++            fail("Expected an exception")
++        } catch (e: IllegalArgumentException) {
++            // expected: the day is missing, so LocalDate cannot be constructed
++        }
++    }
++
++    class Formats {
++        @Test
++        fun rfc1123parsing() {
++            // Parsing a date-time string in the RFC 1123 format and extracting all its components
++            val rfc1123string = "Mon, 30 Jun 2008 11:05:30 -0300"
++            val parsed = DateTimeComponents.Formats.RFC_1123.parse(rfc1123string)
++            check(parsed.toLocalDate() == LocalDate(2008, 6, 30))
++            check(parsed.toLocalTime() == LocalTime(11, 5, 30))
++            check(parsed.toUtcOffset() == UtcOffset(-3, 0))
++        }
++
++        @Test
++        fun rfc1123formatting() {
++            // Formatting a date-time using the given UTC offset in the RFC 1123 format
++            val today = Instant.fromEpochSeconds(1713182461)
++            val offset = today.offsetIn(TimeZone.of("Europe/Berlin"))
++            val formatted = DateTimeComponents.Formats.RFC_1123.format {
++                setDateTimeOffset(today, offset)
++            }
++            check(formatted == "Mon, 15 Apr 2024 14:01:01 +0200")
++        }
++
++        @Test
++        fun iso() {
++            // Using the ISO format for dates, times, and offsets combined
++            val formatted = DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET.format {
++                setDate(LocalDate(2023, 1, 2))
++                setTime(LocalTime(3, 46, 58, 530_000_000))
++                setOffset(UtcOffset(3, 30))
++            }
++            check(formatted == "2023-01-02T03:46:58.53+03:30")
++            val parsed = DateTimeComponents.Formats.ISO_DATE_TIME_OFFSET.parse("2023-01-02T03:46:58.53+03:30")
++            check(parsed.toLocalDate() == LocalDate(2023, 1, 2))
++            check(parsed.toLocalTime() == LocalTime(3, 46, 58, 530_000_000))
++            check(parsed.toUtcOffset() == UtcOffset(3, 30))
++        }
++    }
++}
+diff --git a/core/common/test/samples/format/DateTimeFormatBuilderSamples.kt b/core/common/test/samples/format/DateTimeFormatBuilderSamples.kt
+new file mode 100644
+index 000000000..c660c78c8
+--- /dev/null
++++ b/core/common/test/samples/format/DateTimeFormatBuilderSamples.kt
+@@ -0,0 +1,103 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class DateTimeFormatBuilderSamples {
++
++    @Test
++    fun chars() {
++        // Defining a custom format that includes verbatim strings
++        val format = LocalDate.Format {
++            monthNumber()
++            char('/')
++            dayOfMonth()
++            chars(", ")
++            year()
++        }
++        check(LocalDate(2020, 1, 13).format(format) == "01/13, 2020")
++    }
++
++    @Test
++    fun alternativeParsing() {
++        // Defining a custom format that allows parsing one of several alternatives
++        val format = DateTimeComponents.Format {
++            // optionally, date:
++            alternativeParsing({
++            }) {
++                date(LocalDate.Formats.ISO)
++            }
++            // optionally, time:
++            alternativeParsing({
++            }) {
++                // either the `T` or the `t` character:
++                alternativeParsing({ char('t') }) { char('T') }
++                time(LocalTime.Formats.ISO)
++            }
++        }
++        val date = LocalDate(2020, 1, 13)
++        val time = LocalTime(12, 30, 16)
++        check(format.parse("2020-01-13t12:30:16").toLocalDateTime() == date.atTime(time))
++        check(format.parse("2020-01-13").toLocalDate() == date)
++        check(format.parse("T12:30:16").toLocalTime() == time)
++        check(format.format { setDate(date); setTime(time) } == "2020-01-13T12:30:16")
++    }
++
++    @Test
++    fun optional() {
++        // Defining a custom format that includes parts that will be omitted if they are zero
++        val format = UtcOffset.Format {
++            optional(ifZero = "Z") {
++                offsetHours()
++                optional {
++                    char(':')
++                    offsetMinutesOfHour()
++                    optional {
++                        char(':')
++                        offsetSecondsOfMinute()
++                    }
++                }
++            }
++        }
++        // During parsing, the optional parts can be omitted:
++        check(format.parse("Z") == UtcOffset.ZERO)
++        check(format.parse("-05") == UtcOffset(hours = -5))
++        check(format.parse("-05:30") == UtcOffset(hours = -5, minutes = -30))
++        check(format.parse("-05:15:05") == UtcOffset(hours = -5, minutes = -15, seconds = -5))
++        // ... but they can also be present:
++        check(format.parse("-05:00") == UtcOffset(hours = -5))
++        check(format.parse("-05:00:00") == UtcOffset(hours = -5))
++        // During formatting, the optional parts are only included if they are non-zero:
++        check(UtcOffset.ZERO.format(format) == "Z")
++        check(UtcOffset(hours = -5).format(format) == "-05")
++        check(UtcOffset(hours = -5, minutes = -30).format(format) == "-05:30")
++        check(UtcOffset(hours = -5, minutes = -15, seconds = -5).format(format) == "-05:15:05")
++
++        try {
++            LocalDate.Format { optional { year() }}
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // Since `year` has no optional component, it is an error to put it inside `optional`.
++            // Use `alternativeParsing` for parsing-only optional components.
++        }
++    }
++
++    @Test
++    fun char() {
++        // Defining a custom format that includes a verbatim character
++        val format = LocalDate.Format {
++            year()
++            char('-')
++            monthNumber()
++            char('-')
++            dayOfMonth()
++        }
++        check(LocalDate(2020, 1, 1).format(format) == "2020-01-01")
++    }
++}
+diff --git a/core/common/test/samples/format/DateTimeFormatSamples.kt b/core/common/test/samples/format/DateTimeFormatSamples.kt
+new file mode 100644
+index 000000000..aabd28bbb
+--- /dev/null
++++ b/core/common/test/samples/format/DateTimeFormatSamples.kt
+@@ -0,0 +1,150 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class DateTimeFormatSamples {
++
++    @Test
++    fun format() {
++        // Formatting a date using a predefined format
++        check(LocalDate.Formats.ISO.format(LocalDate(2021, 2, 7)) == "2021-02-07")
++    }
++
++    @Test
++    fun formatTo() {
++        // Appending a formatted date to an `Appendable` (e.g. a `StringBuilder`)
++        val sb = StringBuilder()
++        sb.append("Today is ")
++        LocalDate.Formats.ISO.formatTo(sb, LocalDate(2024, 4, 5))
++        check(sb.toString() == "Today is 2024-04-05")
++    }
++
++    @Test
++    fun parse() {
++        // Parsing a string that is expected to be in the given format
++        check(LocalDate.Formats.ISO.parse("2021-02-07") == LocalDate(2021, 2, 7))
++        try {
++            LocalDate.Formats.ISO.parse("2021-02-07T")
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // the input string is not in the expected format
++        }
++        try {
++            LocalDate.Formats.ISO.parse("2021-02-40")
++            fail("Expected IllegalArgumentException")
++        } catch (e: IllegalArgumentException) {
++            // the input string is in the expected format, but the value is invalid
++        }
++        // to parse strings that have valid formats but invalid values, use `DateTimeComponents`:
++        check(DateTimeComponents.Format { date(LocalDate.Formats.ISO) }.parse("2021-02-40").dayOfMonth == 40)
++    }
++
++    @Test
++    fun parseOrNull() {
++        // Attempting to parse a string that may not be in the expected format
++        check(LocalDate.Formats.ISO.parseOrNull("2021-02-07") == LocalDate(2021, 2, 7))
++        check(LocalDate.Formats.ISO.parseOrNull("2021-02-07T") == null)
++        check(LocalDate.Formats.ISO.parseOrNull("2021-02-40") == null)
++        check(LocalDate.Formats.ISO.parseOrNull("2021-02-40") == null)
++        // to parse strings that have valid formats but invalid values, use `DateTimeComponents`:
++        val dateTimeComponentsFormat = DateTimeComponents.Format { date(LocalDate.Formats.ISO) }
++        check(dateTimeComponentsFormat.parseOrNull("2021-02-40")?.dayOfMonth == 40)
++    }
++
++    @Test
++    fun formatAsKotlinBuilderDsl() {
++        // Printing a given date-time format as a Kotlin code snippet that creates the same format
++        val customFormat = LocalDate.Format {
++            @OptIn(FormatStringsInDatetimeFormats::class)
++            byUnicodePattern("MM/dd yyyy")
++        }
++        val customFormatAsKotlinCode = DateTimeFormat.formatAsKotlinBuilderDsl(customFormat)
++        check(
++            customFormatAsKotlinCode.contains("""
++                monthNumber()
++                char('/')
++                dayOfMonth()
++                char(' ')
++                year()
++            """.trimIndent())
++        )
++    }
++
++    class PaddingSamples {
++        @Test
++        fun usage() {
++            // Defining a custom format that uses various padding rules
++            val format = LocalDate.Format {
++                year(Padding.SPACE)
++                chars(", ")
++                monthNumber(Padding.NONE)
++                char('/')
++                dayOfMonth(Padding.ZERO)
++            }
++            val leoFirstReignStart = LocalDate(457, 2, 7)
++            check(leoFirstReignStart.format(format) == " 457, 2/07")
++        }
++
++        @Test
++        fun zero() {
++            // Defining a custom format that uses '0' for padding
++            val format = LocalDate.Format {
++                monthNumber(Padding.ZERO) // padding with zeros is the default, but can be explicitly specified
++                char('/')
++                dayOfMonth()
++                char(' ')
++                year()
++            }
++            val leoFirstReignStart = LocalDate(457, 2, 7)
++            check(leoFirstReignStart.format(format) == "02/07 0457")
++            check(LocalDate.parse("02/07 0457", format) == leoFirstReignStart)
++            try {
++                LocalDate.parse("02/7 0457", format)
++                fail("Expected IllegalArgumentException")
++            } catch (e: IllegalArgumentException) {
++                // parsing without padding is not allowed, and the day-of-month was not padded
++            }
++        }
++
++        @Test
++        fun none() {
++            // Defining a custom format that removes padding requirements
++            val format = LocalDate.Format {
++                monthNumber(Padding.NONE)
++                char('/')
++                dayOfMonth()
++                char(' ')
++                year()
++            }
++            val leoFirstReignStart = LocalDate(457, 2, 7)
++            check(leoFirstReignStart.format(format) == "2/07 0457")
++            // providing leading zeros on parsing is not required, but allowed:
++            check(LocalDate.parse("2/07 0457", format) == leoFirstReignStart)
++            check(LocalDate.parse("02/07 0457", format) == leoFirstReignStart)
++        }
++
++        @Test
++        fun spaces() {
++            // Defining a custom format that uses spaces for padding
++            val format = LocalDate.Format {
++                monthNumber(Padding.SPACE)
++                char('/')
++                dayOfMonth()
++                char(' ')
++                year()
++            }
++            val leoFirstReignStart = LocalDate(457, 2, 7)
++            check(leoFirstReignStart.format(format) == " 2/07 0457")
++            // providing leading zeros on parsing instead of spaces is allowed:
++            check(LocalDate.parse(" 2/07 0457", format) == leoFirstReignStart)
++            check(LocalDate.parse("02/07 0457", format) == leoFirstReignStart)
++        }
++    }
++}
+diff --git a/core/common/test/samples/format/LocalDateFormatSamples.kt b/core/common/test/samples/format/LocalDateFormatSamples.kt
+new file mode 100644
+index 000000000..5a6d476ce
+--- /dev/null
++++ b/core/common/test/samples/format/LocalDateFormatSamples.kt
+@@ -0,0 +1,235 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class LocalDateFormatSamples {
++
++    @Test
++    fun year() {
++        // Using the year number in a custom format
++        val format = LocalDate.Format {
++            year(); char(' '); monthNumber(); char('/'); dayOfMonth()
++        }
++        check(format.format(LocalDate(2021, 1, 13)) == "2021 01/13")
++        check(format.format(LocalDate(13, 1, 13)) == "0013 01/13")
++        check(format.format(LocalDate(-2021, 1, 13)) == "-2021 01/13")
++        check(format.format(LocalDate(12021, 1, 13)) == "+12021 01/13")
++    }
++
++    @Test
++    fun yearTwoDigits() {
++        // Using two-digit years in a custom format
++        val format = LocalDate.Format {
++            yearTwoDigits(baseYear = 1960); char(' '); monthNumber(); char('/'); dayOfMonth()
++        }
++        check(format.format(LocalDate(1960, 1, 13)) == "60 01/13")
++        check(format.format(LocalDate(2000, 1, 13)) == "00 01/13")
++        check(format.format(LocalDate(2021, 1, 13)) == "21 01/13")
++        check(format.format(LocalDate(2059, 1, 13)) == "59 01/13")
++        check(format.format(LocalDate(2060, 1, 13)) == "+2060 01/13")
++        check(format.format(LocalDate(-13, 1, 13)) == "-13 01/13")
++    }
++    
++    @Test
++    fun monthNumber() {
++        // Using month number with various paddings in a custom format
++        val zeroPaddedMonths = LocalDate.Format {
++            monthNumber(); char('/'); dayOfMonth(); char('/'); year()
++        }
++        check(zeroPaddedMonths.format(LocalDate(2021, 1, 13)) == "01/13/2021")
++        check(zeroPaddedMonths.format(LocalDate(2021, 12, 13)) == "12/13/2021")
++        val spacePaddedMonths = LocalDate.Format {
++            monthNumber(padding = Padding.SPACE); char('/'); dayOfMonth(); char('/'); year()
++        }
++        check(spacePaddedMonths.format(LocalDate(2021, 1, 13)) == " 1/13/2021")
++        check(spacePaddedMonths.format(LocalDate(2021, 12, 13)) == "12/13/2021")
++    }
++
++    @Test
++    fun monthName() {
++        // Using strings for month names in a custom format
++        val format = LocalDate.Format {
++            monthName(MonthNames.ENGLISH_FULL); char(' '); dayOfMonth(); char('/'); year()
++        }
++        check(format.format(LocalDate(2021, 1, 13)) == "January 13/2021")
++        check(format.format(LocalDate(2021, 12, 13)) == "December 13/2021")
++    }
++
++    @Test
++    fun dayOfMonth() {
++        // Using day-of-month with various paddings in a custom format
++        val zeroPaddedDays = LocalDate.Format {
++            dayOfMonth(); char('/'); monthNumber(); char('/'); year()
++        }
++        check(zeroPaddedDays.format(LocalDate(2021, 1, 6)) == "06/01/2021")
++        check(zeroPaddedDays.format(LocalDate(2021, 1, 31)) == "31/01/2021")
++        val spacePaddedDays = LocalDate.Format {
++            dayOfMonth(padding = Padding.SPACE); char('/'); monthNumber(); char('/'); year()
++        }
++        check(spacePaddedDays.format(LocalDate(2021, 1, 6)) == " 6/01/2021")
++        check(spacePaddedDays.format(LocalDate(2021, 1, 31)) == "31/01/2021")
++    }
++
++    @Test
++    fun dayOfWeek() {
++        // Using strings for day-of-week names in a custom format
++        val format = LocalDate.Format {
++            dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' '); dayOfMonth(); char('/'); monthNumber(); char('/'); year()
++        }
++        check(format.format(LocalDate(2021, 1, 13)) == "Wed 13/01/2021")
++        check(format.format(LocalDate(2021, 12, 13)) == "Mon 13/12/2021")
++    }
++
++    @Test
++    fun date() {
++        // Using a predefined format for a date in a larger custom format
++        val format = LocalDateTime.Format {
++            date(LocalDate.Formats.ISO)
++            alternativeParsing({ char('t') }) { char('T') }
++            hour(); char(':'); minute()
++        }
++        check(format.format(LocalDateTime(2021, 1, 13, 14, 30)) == "2021-01-13T14:30")
++    }
++
++    class MonthNamesSamples {
++        @Test
++        fun usage() {
++            // Using strings for month names in a custom format
++            val format = LocalDate.Format {
++                monthName(MonthNames.ENGLISH_ABBREVIATED) // "Jan", "Feb", ...
++                char(' ')
++                dayOfMonth()
++                chars(", ")
++                year()
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "Jan 13, 2021")
++        }
++
++        @Test
++        fun constructionFromStrings() {
++            // Constructing a custom set of month names for parsing and formatting by passing 12 strings
++            val myMonthNames = MonthNames(
++                "Jan", "Feb", "Mar", "Apr", "May", "Jun",
++                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
++            )
++            check(myMonthNames == MonthNames.ENGLISH_ABBREVIATED) // could just use the built-in one...
++        }
++
++        @Test
++        fun constructionFromList() {
++            // Constructing a custom set of month names for parsing and formatting
++            val germanMonthNames = listOf(
++                "Januar", "Februar", "März", "April", "Mai", "Juni",
++                "Juli", "August", "September", "Oktober", "November", "Dezember"
++            )
++            // constructing by passing a list of 12 strings
++            val myMonthNamesFromList = MonthNames(germanMonthNames)
++            check(myMonthNamesFromList.names == germanMonthNames)
++        }
++
++        @Test
++        fun names() {
++            // Obtaining the list of month names
++            check(MonthNames.ENGLISH_ABBREVIATED.names == listOf(
++                "Jan", "Feb", "Mar", "Apr", "May", "Jun",
++                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
++            ))
++        }
++
++        @Test
++        fun englishFull() {
++            // Using the built-in English month names in a custom format
++            val format = LocalDate.Format {
++                monthName(MonthNames.ENGLISH_FULL)
++                char(' ')
++                dayOfMonth()
++                chars(", ")
++                year()
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "January 13, 2021")
++        }
++
++        @Test
++        fun englishAbbreviated() {
++            // Using the built-in English abbreviated month names in a custom format
++            val format = LocalDate.Format {
++                monthName(MonthNames.ENGLISH_ABBREVIATED)
++                char(' ')
++                dayOfMonth()
++                chars(", ")
++                year()
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "Jan 13, 2021")
++        }
++    }
++
++    class DayOfWeekNamesSamples {
++        @Test
++        fun usage() {
++            // Using strings for day-of-week names in a custom format
++            val format = LocalDate.Format {
++                date(LocalDate.Formats.ISO)
++                chars(", ")
++                dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) // "Mon", "Tue", ...
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "2021-01-13, Wed")
++        }
++
++        @Test
++        fun constructionFromStrings() {
++            // Constructing a custom set of day of week names for parsing and formatting by passing 7 strings
++            val myMonthNames = DayOfWeekNames(
++                "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
++            )
++            check(myMonthNames == DayOfWeekNames.ENGLISH_ABBREVIATED) // could just use the built-in one...
++        }
++
++        @Test
++        fun constructionFromList() {
++            // Constructing a custom set of day of week names for parsing and formatting
++            val germanDayOfWeekNames = listOf(
++                "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"
++            )
++            // constructing by passing a list of 7 strings
++            val myDayOfWeekNames = DayOfWeekNames(germanDayOfWeekNames)
++            check(myDayOfWeekNames.names == germanDayOfWeekNames)
++        }
++
++        @Test
++        fun names() {
++            // Obtaining the list of day of week names
++            check(DayOfWeekNames.ENGLISH_ABBREVIATED.names == listOf(
++                "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
++            ))
++        }
++
++        @Test
++        fun englishFull() {
++            // Using the built-in English day of week names in a custom format
++            val format = LocalDate.Format {
++                date(LocalDate.Formats.ISO)
++                chars(", ")
++                dayOfWeek(DayOfWeekNames.ENGLISH_FULL)
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "2021-01-13, Wednesday")
++        }
++
++        @Test
++        fun englishAbbreviated() {
++            // Using the built-in English abbreviated day of week names in a custom format
++            val format = LocalDate.Format {
++                date(LocalDate.Formats.ISO)
++                chars(", ")
++                dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED)
++            }
++            check(format.format(LocalDate(2021, 1, 13)) == "2021-01-13, Wed")
++        }
++    }
++}
+diff --git a/core/common/test/samples/format/LocalDateTimeFormatSamples.kt b/core/common/test/samples/format/LocalDateTimeFormatSamples.kt
+new file mode 100644
+index 000000000..ee9cb01f0
+--- /dev/null
++++ b/core/common/test/samples/format/LocalDateTimeFormatSamples.kt
+@@ -0,0 +1,28 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class LocalDateTimeFormatSamples {
++    @Test
++    fun dateTime() {
++        // Using a predefined LocalDateTime format in a larger format
++        val format = DateTimeComponents.Format {
++            dateTime(LocalDateTime.Formats.ISO)
++            offset(UtcOffset.Formats.FOUR_DIGITS)
++        }
++        val formatted = format.format {
++            setDateTimeOffset(
++                LocalDate(2021, 1, 13).atTime(9, 34, 58, 120_000_000),
++                UtcOffset(hours = 2)
++            )
++        }
++        check(formatted == "2021-01-13T09:34:58.12+0200")
++    }
++}
+diff --git a/core/common/test/samples/format/LocalTimeFormatSamples.kt b/core/common/test/samples/format/LocalTimeFormatSamples.kt
+new file mode 100644
+index 000000000..8211601c2
+--- /dev/null
++++ b/core/common/test/samples/format/LocalTimeFormatSamples.kt
+@@ -0,0 +1,58 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class LocalTimeFormatSamples {
++    @Test
++    fun hhmmss() {
++        // Defining a custom format for the local time
++        // format the local time as a single number
++        val format = LocalTime.Format {
++            hour(); minute(); second()
++            optional { char('.'); secondFraction(1, 9) }
++        }
++        val formatted = format.format(LocalTime(9, 34, 58, 120_000_000))
++        check(formatted == "093458.12")
++    }
++
++    @Test
++    fun amPm() {
++        // Defining a custom format for the local time that uses AM/PM markers
++        val format = LocalTime.Format {
++            amPmHour(); char(':'); minute(); char(':'); second()
++            char(' '); amPmMarker("AM", "PM")
++        }
++        val formatted = format.format(LocalTime(9, 34, 58, 120_000_000))
++        check(formatted == "09:34:58 AM")
++    }
++
++    @Test
++    fun fixedLengthSecondFraction() {
++        // Defining a custom format for the local time with a fixed-length second fraction
++        val format = LocalTime.Format {
++            hour(); char(':'); minute(); char(':'); second()
++            char('.'); secondFraction(fixedLength = 3)
++        }
++        val formatted = format.format(LocalTime(9, 34, 58, 120_000_000))
++        check(formatted == "09:34:58.120")
++    }
++
++    @Test
++    fun time() {
++        // Using a predefined format for the local time
++        val format = LocalDateTime.Format {
++            date(LocalDate.Formats.ISO)
++            char(' ')
++            time(LocalTime.Formats.ISO)
++        }
++        val formatted = format.format(LocalDateTime(2021, 1, 13, 9, 34, 58, 120_000_000))
++        check(formatted == "2021-01-13 09:34:58.12")
++    }
++}
+diff --git a/core/common/test/samples/format/UnicodeSamples.kt b/core/common/test/samples/format/UnicodeSamples.kt
+new file mode 100644
+index 000000000..26d9a16f0
+--- /dev/null
++++ b/core/common/test/samples/format/UnicodeSamples.kt
+@@ -0,0 +1,31 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class UnicodeSamples {
++    @Test
++    fun byUnicodePattern() {
++        // Using the Unicode pattern to define a custom format and obtain the corresponding Kotlin code
++        val customFormat = LocalDate.Format {
++            @OptIn(FormatStringsInDatetimeFormats::class)
++            byUnicodePattern("MM/dd uuuu")
++        }
++        check(customFormat.format(LocalDate(2021, 1, 13)) == "01/13 2021")
++        check(
++            DateTimeFormat.formatAsKotlinBuilderDsl(customFormat) == """
++                monthNumber()
++                char('/')
++                dayOfMonth()
++                char(' ')
++                year()
++            """.trimIndent()
++        )
++    }
++}
+diff --git a/core/common/test/samples/format/UtcOffsetFormatSamples.kt b/core/common/test/samples/format/UtcOffsetFormatSamples.kt
+new file mode 100644
+index 000000000..f6f51ba76
+--- /dev/null
++++ b/core/common/test/samples/format/UtcOffsetFormatSamples.kt
+@@ -0,0 +1,45 @@
++/*
++ * Copyright 2019-2024 JetBrains s.r.o. and contributors.
++ * Use of this source code is governed by the Apache 2.0 License that can be found in the LICENSE.txt file.
++ */
++
++package kotlinx.datetime.test.samples.format
++
++import kotlinx.datetime.*
++import kotlinx.datetime.format.*
++import kotlin.test.*
++
++class UtcOffsetFormatSamples {
++    @Test
++    fun isoOrGmt() {
++        // Defining a custom format for the UTC offset
++        val format = UtcOffset.Format {
++            // if the offset is zero, `GMT` is printed
++            optional("GMT") {
++                offsetHours(); char(':'); offsetMinutesOfHour()
++                // if seconds are zero, they are omitted
++                optional { char(':'); offsetSecondsOfMinute() }
++            }
++        }
++        check(format.format(UtcOffset.ZERO) == "GMT")
++        check(format.format(UtcOffset(hours = -2)) == "-02:00")
++        check(format.format(UtcOffset(hours = -2, minutes = -30)) == "-02:30")
++        check(format.format(UtcOffset(hours = -2, minutes = -30, seconds = -59)) == "-02:30:59")
++    }
++
++    @Test
++    fun offset() {
++        // Using a predefined format for the UTC offset
++        val format = DateTimeComponents.Format {
++            dateTime(LocalDateTime.Formats.ISO)
++            offset(UtcOffset.Formats.FOUR_DIGITS)
++        }
++        val formatted = format.format {
++            setDateTimeOffset(
++                LocalDate(2021, 1, 13).atTime(9, 34, 58, 120_000_000),
++                UtcOffset(hours = 2)
++            )
++        }
++        check(formatted == "2021-01-13T09:34:58.12+0200")
++    }
++}
+diff --git a/serialization/common/test/DateTimePeriodSerializationTest.kt b/serialization/common/test/DateTimePeriodSerializationTest.kt
+index b70407e71..a8cb1a6c5 100644
+--- a/serialization/common/test/DateTimePeriodSerializationTest.kt
++++ b/serialization/common/test/DateTimePeriodSerializationTest.kt
+@@ -117,7 +117,7 @@ class DateTimePeriodSerializationTest {
+ 
+     @Test
+     fun testDefaultSerializers() {
+-        // Check that they behave the same as the ISO-8601 serializers
++        // Check that they behave the same as the ISO 8601 serializers
+         dateTimePeriodIso8601Serialization(Json.serializersModule.serializer())
+         datePeriodIso8601Serialization(Json.serializersModule.serializer(), Json.serializersModule.serializer())
+     }
+diff --git a/serialization/common/test/InstantSerializationTest.kt b/serialization/common/test/InstantSerializationTest.kt
+index ffb92cd8b..dea5c2dbd 100644
+--- a/serialization/common/test/InstantSerializationTest.kt
++++ b/serialization/common/test/InstantSerializationTest.kt
+@@ -63,7 +63,7 @@ class InstantSerializationTest {
+ 
+     @Test
+     fun testDefaultSerializers() {
+-        // should be the same as the ISO-8601
++        // should be the same as the ISO 8601
+         iso8601Serialization(Json.serializersModule.serializer())
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/serialization/common/test/LocalDateSerializationTest.kt b/serialization/common/test/LocalDateSerializationTest.kt
+index 1dd953352..91ed38277 100644
+--- a/serialization/common/test/LocalDateSerializationTest.kt
++++ b/serialization/common/test/LocalDateSerializationTest.kt
+@@ -66,7 +66,7 @@ class LocalDateSerializationTest {
+ 
+     @Test
+     fun testDefaultSerializers() {
+-        // should be the same as the ISO-8601
++        // should be the same as the ISO 8601
+         iso8601Serialization(Json.serializersModule.serializer())
+     }
+ 
+diff --git a/serialization/common/test/LocalDateTimeSerializationTest.kt b/serialization/common/test/LocalDateTimeSerializationTest.kt
+index f01254d8a..c01e647c0 100644
+--- a/serialization/common/test/LocalDateTimeSerializationTest.kt
++++ b/serialization/common/test/LocalDateTimeSerializationTest.kt
+@@ -79,7 +79,7 @@ class LocalDateTimeSerializationTest {
+ 
+     @Test
+     fun testDefaultSerializers() {
+-        // should be the same as the ISO-8601
++        // should be the same as the ISO 8601
+         iso8601Serialization(Json.serializersModule.serializer())
+     }
+ }
+diff --git a/serialization/common/test/LocalTimeSerializationTest.kt b/serialization/common/test/LocalTimeSerializationTest.kt
+index 75d5f4305..5df81f542 100644
+--- a/serialization/common/test/LocalTimeSerializationTest.kt
++++ b/serialization/common/test/LocalTimeSerializationTest.kt
+@@ -69,7 +69,7 @@ class LocalTimeSerializationTest {
+ 
+     @Test
+     fun testDefaultSerializers() {
+-        // should be the same as the ISO-8601
++        // should be the same as the ISO 8601
+         iso8601Serialization(Json.serializersModule.serializer())
+     }
+ }

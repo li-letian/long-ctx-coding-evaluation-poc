@@ -1,0 +1,37 @@
+version = "1.0"
+
+[metadata]
+difficulty = "hard"
+category = "programming"
+tags = ["haskell", "dart", "formatter", "port", "algorithms"]
+
+[agent]
+timeout_sec = 72000.0
+
+[verifier]
+timeout_sec = 86400.0
+
+[environment]
+docker_image = "ghcr.io/proximal-labs/frontier-swe/dart-style-haskell:v4"
+build_timeout_sec = 1200.0
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = false
+mcp_servers = []
+
+[metadata.ahlhbench]
+instance_id = "frontier_swe__dart-style-haskell"
+source_benchmark = "frontier_swe"
+repo = "harbor-native/frontier_swe"
+base_commit = ""
+language = "haskell"
+task_type = "feature_integration"
+context_bracket = "64K"
+composite_score = 11
+graph_distance = 3
+afferent_coupling = 5
+efferent_coupling = 5
+change_entropy = 1.5
+probe_hard = true

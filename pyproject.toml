@@ -1,9 +1,8 @@
 [project]
 name = "long-ctx-coding-eval"
 version = "0.1.0"
-description = "Long-Context & Complex Reasoning Coding Evaluation Dataset - PoC for GSoC 2026"
+description = "AHLHBench - a curated 100-task long-horizon coding benchmark + ingestion/analysis pipeline"
 requires-python = ">=3.11"
-license = "Apache-2.0"
 
 dependencies = [
     "pydantic>=2.0",

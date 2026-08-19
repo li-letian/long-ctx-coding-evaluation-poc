@@ -1,0 +1,111 @@
+diff --git a/tests/specs/run/lazy_dynamic_imports/__test__.jsonc b/tests/specs/run/lazy_dynamic_imports/__test__.jsonc
+new file mode 100644
+index 00000000000000..183ba919340c2e
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/__test__.jsonc
+@@ -0,0 +1,31 @@
++{
++  "tests": {
++    "enabled_flag": {
++      "tempDir": true,
++      "steps": [{
++        "args": "run --unstable-lazy-dynamic-imports main.ts",
++        "output": "enabled.out"
++      }, {
++        "args": [
++          "eval",
++          "console.log(Deno.readTextFileSync('deno.lock').trim());"
++        ],
++        "output": "lock.out"
++      }]
++    },
++    "enabled_check": {
++      // when using --check we don't do this because statically analyzable
++      // dynamic imports might be necessary for type checking
++      "args": "run --no-lock --unstable-lazy-dynamic-imports --check main.ts",
++      "output": "check.out"
++    },
++    "enabled_config": {
++      "args": "run --no-lock --config=deno.enabled.json main.ts",
++      "output": "enabled.out"
++    },
++    "disabled": {
++      "args": "run --no-lock main.ts",
++      "output": "disabled.out"
++    }
++  }
++}
+diff --git a/tests/specs/run/lazy_dynamic_imports/check.out b/tests/specs/run/lazy_dynamic_imports/check.out
+new file mode 100644
+index 00000000000000..50f5981624327b
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/check.out
+@@ -0,0 +1,5 @@
++Download http://localhost:4260/@denotest%2fsay-hello
++Download http://localhost:4260/@denotest/say-hello/1.0.0.tgz
++Check file:///[WILDLINE]/main.ts
++Here
++Done
+diff --git a/tests/specs/run/lazy_dynamic_imports/deno.enabled.json b/tests/specs/run/lazy_dynamic_imports/deno.enabled.json
+new file mode 100644
+index 00000000000000..8fd1d08f6f9889
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/deno.enabled.json
+@@ -0,0 +1,3 @@
++{
++  "unstable": ["lazy-dynamic-imports"]
++}
+diff --git a/tests/specs/run/lazy_dynamic_imports/deno.json b/tests/specs/run/lazy_dynamic_imports/deno.json
+new file mode 100644
+index 00000000000000..2c63c0851048d8
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/deno.json
+@@ -0,0 +1,2 @@
++{
++}
+diff --git a/tests/specs/run/lazy_dynamic_imports/disabled.out b/tests/specs/run/lazy_dynamic_imports/disabled.out
+new file mode 100644
+index 00000000000000..88a027be161dca
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/disabled.out
+@@ -0,0 +1,4 @@
++Download http://localhost:4260/@denotest%2fsay-hello
++Download http://localhost:4260/@denotest/say-hello/1.0.0.tgz
++Here
++Done
+diff --git a/tests/specs/run/lazy_dynamic_imports/enabled.out b/tests/specs/run/lazy_dynamic_imports/enabled.out
+new file mode 100644
+index 00000000000000..a2378d932e5337
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/enabled.out
+@@ -0,0 +1,4 @@
++Here
++Download http://localhost:4260/@denotest%2fsay-hello
++Download http://localhost:4260/@denotest/say-hello/1.0.0.tgz
++Done
+diff --git a/tests/specs/run/lazy_dynamic_imports/lock.out b/tests/specs/run/lazy_dynamic_imports/lock.out
+new file mode 100644
+index 00000000000000..e300a70ffe6943
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/lock.out
+@@ -0,0 +1,11 @@
++{
++  "version": "4",
++  "specifiers": {
++    "npm:@denotest/say-hello@*": "1.0.0"
++  },
++  "npm": {
++    "@denotest/say-hello@1.0.0": {
++      "integrity": "sha512-hgZvkHYIZK+rZP7SzHh5ga5HChPhQUzTs56XZT1v23oE1ZZCTgb3kW38BcBQud8SNfbQCIvoUdbcjjl02vzFfw=="
++    }
++  }
++}
+diff --git a/tests/specs/run/lazy_dynamic_imports/main.ts b/tests/specs/run/lazy_dynamic_imports/main.ts
+new file mode 100644
+index 00000000000000..b78b6de1aac5aa
+--- /dev/null
++++ b/tests/specs/run/lazy_dynamic_imports/main.ts
+@@ -0,0 +1,3 @@
++console.error("Here");
++await import("npm:@denotest/say-hello");
++console.error("Done");

@@ -26,6 +26,7 @@ class PullRequestCandidate:
     files: list[dict] = field(default_factory=list)
     labels: list[str] = field(default_factory=list)
     linked_issue: dict | None = None
+    fail_to_pass: str = "[]"
 
     @property
     def instance_id(self) -> str:
@@ -56,20 +57,34 @@ _RENAME_INDICATORS = {"rename", "move", "relocated"}
 
 def _ext_to_lang(path: str) -> str:
     ext_map = {
-        ".py": "Python", ".pyi": "Python",
-        ".ts": "TypeScript", ".tsx": "TypeScript",
-        ".js": "JavaScript", ".jsx": "JavaScript",
+        ".py": "Python", ".pyi": "Python", ".pyx": "Python", ".pxd": "Python",
+        ".ts": "TypeScript", ".tsx": "TypeScript", ".mts": "TypeScript",
+        ".js": "JavaScript", ".jsx": "JavaScript", ".flow": "JavaScript",
+        ".jison": "JavaScript", ".graphql": "JavaScript",
         ".go": "Go",
         ".rs": "Rust",
-        ".java": "Java", ".kt": "Kotlin",
-        ".c": "C", ".h": "C",
+        ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin",
+        ".c": "C", ".h": "C", ".y": "C",
         ".cpp": "C++", ".cc": "C++", ".cxx": "C++", ".hpp": "C++",
+        ".cppm": "C++", ".ino": "C++",
         ".rb": "Ruby",
         ".php": "PHP",
         ".swift": "Swift",
         ".cs": "C#",
         ".dart": "Dart",
         ".scala": "Scala",
+        ".clj": "Clojure", ".cljc": "Clojure",
+        ".hs": "Haskell", ".lhs": "Haskell",
+        ".ex": "Elixir", ".exs": "Elixir",
+        ".ml": "OCaml", ".mli": "OCaml", ".mll": "OCaml",
+        ".re": "ReasonML", ".rei": "ReasonML",
+        ".erl": "Erlang",
+        ".purs": "PureScript",
+        ".lua": "Lua",
+        ".civet": "Civet", ".hera": "Civet",
+        ".sql": "SQL",
+        ".r": "R",
+        ".m": "Objective-C", ".mm": "Objective-C",
     }
     for ext, lang in ext_map.items():
         if path.endswith(ext):

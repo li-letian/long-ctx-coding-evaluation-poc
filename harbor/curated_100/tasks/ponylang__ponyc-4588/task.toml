@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "ponylang__ponyc-4588"
+description = "# ponylang__ponyc-4588"
+keywords = ["c", "bug_fix", "multi_swe_bench_v2"]
+
+[metadata]
+source = "multi_swe_bench_v2"
+repo = "ponylang/ponyc"
+base_commit = "e5398b7ab793e2b11f930aa375b9212887614b03"
+created_at = ""
+language = "c"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "64K"
+composite_score = "10"
+graph_distance = "4"
+afferent_coupling = "0"
+efferent_coupling = "15"
+change_entropy = "1.7696582652363482"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

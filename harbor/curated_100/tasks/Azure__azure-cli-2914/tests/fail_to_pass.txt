@@ -1,0 +1,1 @@
+src/command_modules/azure-cli-resource/tests/test_resource.py::ProviderOperationTest::test_provider_operation

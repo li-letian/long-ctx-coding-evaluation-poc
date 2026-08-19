@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "feature"
+tags = [ "javascript", "library", "mathjs",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_js__josdejong__mathjs-3269"
+source_benchmark = "swe_gen_js"
+repo = "josdejong/mathjs"
+base_commit = "07bff5501dae43c1243afc2d9c4b81f70e807098"
+language = "javascript"
+task_type = "bug_fix"
+context_bracket = "128K"
+composite_score = 10
+graph_distance = 2
+afferent_coupling = 4
+efferent_coupling = 11
+change_entropy = 2.323412433268022
+probe_hard = true

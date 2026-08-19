@@ -1,0 +1,37 @@
+schema_version = "1.1"
+
+[task]
+name = "webpack__webpack-19852"
+description = "# webpack__webpack-19852"
+keywords = ["javascript", "bug_fix", "swe_compass"]
+
+[metadata]
+source = "swe_compass"
+repo = "webpack/webpack"
+base_commit = "8092e4212403dab32075ca3f306d19cbf44db141"
+created_at = ""
+language = "javascript"
+task_type = "bug_fix"
+category = "bug_fix"
+difficulty = "hard"
+context_bracket = "512K"
+composite_score = "11"
+graph_distance = "2"
+afferent_coupling = "80"
+efferent_coupling = "62"
+change_entropy = "2.4689462981346573"
+probe_hard = "True"
+
+[verifier]
+timeout_sec = 3600.0
+
+[agent]
+timeout_sec = 14400.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 2
+memory_mb = 8192
+storage_mb = 20480
+gpus = 0
+allow_internet = true

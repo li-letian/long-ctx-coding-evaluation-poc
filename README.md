@@ -1,211 +1,148 @@
-# Long-Context & Complex Reasoning Coding Evaluation — PoC
+# AHLHBench — A Curated Long-Horizon Coding Benchmark
 
-Proof-of-concept for [GSoC 2026 Issue #23316](https://github.com/google-gemini/gemini-cli/issues/23316): a long-context coding evaluation pipeline for the Gemini CLI, with checked-in sample data limited to source-backed SWE-bench fields.
+**AHLHBench (Agent Harness Long Horizon Bench)** is a **100-task, difficulty-certified, Harbor-compatible** long-horizon coding benchmark. The tasks are filtered from a pool of 13,616 validated instances drawn from 35 public SWE benchmarks, using a source-backed difficulty filter (dependency-graph depth, coupling, change entropy, and a partial-context LLM probe) to surface tasks that genuinely require broad, cross-file reasoning.
 
-## Overview
+## Source Pool (Pipeline Provenance)
 
-This PoC demonstrates the planned end-to-end architecture for a long-context coding benchmark, plus a checked-in source-backed dataset snapshot:
+The benchmark was filtered from the following pool:
 
-1. **Schema** — SWE-bench compatible dataset schema with optional long-context extensions
-2. **Curation** — GitHub API-driven repository scoring and selection pipeline
-3. **Extraction** — PR/issue mining, cross-file dependency analysis, and a three-stage certification scaffold
-4. **Evaluation** — Gemini CLI integration with agentic and direct patch modes
-5. **Analysis** — Failure taxonomy classifier and visualization code for benchmark reports
+| Metric | Value |
+|---|---|
+| Total instances emitted | **13,616** |
+| Unique instances after deduplication | **13,616** |
+| Quality long tasks (composite ≥ 4) | **8,397** |
+| LLM-probed instances | **1,994** |
+| Probe-hard instances | **1,595 (~80.0% of probed)** |
+| Graph distance resolved | **13,616 / 13,616 (100%)** |
+| Sources | 35 |
+| Languages | Python, JavaScript, TypeScript, Go, Rust, Java, C, C++, Ruby, PHP, Kotlin, C#, Scala, Haskell, OCaml, ReasonML, Elixir, Erlang, Clojure, Dart, Swift, Shell, Zig, Lua, Civet, SQL (26 total) |
 
-## Key Differentiators
+Source breakdown (final Harbor package):
 
-- **Agent-centric**: Evaluates the full Gemini CLI agentic loop (read, grep, edit, shell), not just patch generation
-- **Multi-language design**: The schema and repository curation cover Python, TypeScript, JavaScript, Go, Rust, Java, C, C++, C#, Dart, Kotlin, Ruby, and Scala, while the current dependency analyzer in the PoC is implemented for Python and TypeScript
-- **Difficulty-aware pipeline**: The extraction pipeline defines long-context annotations and certification steps, while the checked-in sample data keeps only source-backed fields
-- **SWE-bench compatible**: Dataset instances can be graded directly by the SWE-bench Docker harness
-- **Vitest integrated**: Sample `*.eval.ts` adapter for Gemini CLI's behavioral eval framework
+| Source | Total | Quality long tasks | Rate |
+|---|---|---|---|
+| SWE-gen-JS | 908 | 638 | 70.3% |
+| SWE-gen-Cpp | 910 | 647 | 71.1% |
+| SWE-gen-Go | 845 | 627 | 74.2% |
+| SWE-gen-Java | 693 | 509 | 73.4% |
+| SWE-gen-Fn | 714 | 509 | 71.3% |
+| SWE-PolyBench | 539 | 220 | 40.8% |
+| SWE-bench Multilingual | 296 | 127 | 42.9% |
+| SWE-bench Pro | 210 | 140 | 66.7% |
+| Multi-SWE-bench v2 | 1,139 | 767 | 67.3% |
+| SWE-bench Verified | 500 | 89 | 17.8% |
+| SWE-bench-Live | 298 | 183 | 61.4% |
+| SWE-bench-Live MultiLang | 270 | 195 | 72.2% |
+| long-horizon-swe-val | 198 | 160 | 80.8% |
+| DeepSWE | 112 | 110 | 98.2% |
+| Kotlin-bench | 100 | 78 | 78.0% |
+| SWE-EVO | 48 | 47 | 97.9% |
+| SWE-Sharp-Bench | 84 | 45 | 53.6% |
+| FeatureBench | 19 | 14 | 73.7% |
+| Aider Polyglot | 83 | 0 | 0.0% |
+| FrontierSWE | 17 | 17 | 100.0% |
+| SWE-Marathon | 20 | 20 | 100.0% |
+| LHTB | 46 | 46 | 100.0% |
+| TerminalBench 2.1 | 89 | 89 | 100.0% |
+| SWE-rebench | 998 | 556 | 55.7% |
+| SWE-rebench V2 | 865 | 595 | 68.8% |
+| SWE-Next | 996 | 298 | 29.9% |
+| MobileDev-Bench | 237 | 154 | 65.0% |
+| FEA-Bench | 196 | 163 | 83.2% |
+| Senior SWE-Bench | 50 | 50 | 100.0% |
+| RoadmapBench | 115 | 115 | 100.0% |
+| SWE-CI | 100 | 96 | 96.0% |
+| LongCLI-Bench | 21 | 21 | 100.0% |
+| OmniCode | 670 | 255 | 38.1% |
+| beyond_swe | 500 | 290 | 58.0% |
+| SWE-Compass | 730 | 527 | 72.2% |
+| **Total** | **13,616** | **8,397** | **61.7%** |
 
-## Project Structure
+> Note: `build_final_dataset.py` deduplicates by `instance_id` and uses a source-priority list so that canonical sources (e.g., SWE-bench Verified) take precedence over derived aggregations when the same `instance_id` appears in multiple sources.
+
+## The Benchmark
+
+**AHLHBench is the Curated 100** — 100 tasks filtered from the pool above that simultaneously satisfy:
+
+- `probe_hard == True` under a **single uniform probe model** (`nvidia/nemotron-3-ultra-550b-a55b:free` via OpenRouter): 3 partial-context attempts, solved < 50%,
+- `composite_score >= 8`,
+- `graph_distance >= 2`.
+
+> Methodology note: the dataset-level probe pool was accumulated across several OpenRouter models, and weaker models label almost everything hard (e.g., a 20B model marks 97.5% of its probes hard vs 78.0% for the 550B model). To keep the difficulty certificate consistent, the Curated 100 accepts only probe-hard verdicts from the uniform 550B model. Dataset-level probe statistics remain descriptive and are labeled per model.
+
+Candidate generation (prior-quota probing): `scripts/select_probe_candidates.py` picked **975 probe candidates** from the 8,397 quality long tasks using sqrt-dampened per-source quotas (10-120 each) informed by empirical per-source hard-rate priors, per-language soft caps, and static difficulty ranking; all 975 were then probed with the uniform 550B model (including instruction-only probes for Harbor-native tasks).
+
+Selection strategy (diversity-first): guarantee coverage with one top task per task type, per language, and per source; then fill by descending composite score with caps (source ≤ 8, language ≤ 12, repo ≤ 3, bug-fix share ≤ 55). The result was drawn from an 816-task eligible pool (uniform-model probe-hard) and covers **29 sources, 16 languages, and all 5 task types** (bug fix 55, feature integration 34, architecture change 7, refactoring 3, cross-component debug 1), including 17 tasks from Harbor-native long-horizon benchmarks (RoadmapBench, LHTB, Terminal-Bench 2.1, FrontierSWE, SWE-Marathon, LongCLI-Bench, Senior SWE-Bench); **56% of tasks have ≥ 128K context (100% ≥ 32K)**; 79 of the 100 tasks were solved 0/3 times by the probe model, the remaining 21 only 1/3. Every task ships a runnable verifier: **62 tasks** include their source benchmark's native Harbor `tests/` + `environment/` verbatim (SWE-gen, Terminal-Bench 2.1, SWE-Marathon, LHTB, FrontierSWE, Senior SWE-Bench, beyondSWE, LongCLI-Bench, long-horizon-swe-val, RoadmapBench), and **38** carry an embedded SWE-bench-style `test_patch` with a `FAIL_TO_PASS` list; **97** include an oracle solution.
+
+Artifacts:
+
+- `harbor/curated_100/` — Curated 100 package: 100 native Harbor task dirs under `tasks/` (task.toml + instruction.md + environment/Dockerfile + tests/ + solution/), plus `tasks.jsonl` (SWE-bench fields + difficulty annotations) and `adapter_metadata.json`
+
+This repository ships the benchmark (the Curated 100 package) plus the complete ingestion / analysis / probe pipeline. The full 13,616-instance pool and the full Harbor package are distributed separately.
+
+Additional sources surveyed: **BackendForge**, **FrontierCode**, **MirrorCode**, **SWE-Lancer**, **PRDBench**, **FEA-Bench**, **Rust-SWE-bench**, **SWE-Bench Mobile**, **AutoCodeBench**, **xCodeEval**.
+
+## Pipeline
+
+1. **Ingest** validated tasks from public benchmarks (SWE-bench, DeepSWE, SWE-gen, Multi-SWE-bench, etc.).
+2. **Static analysis** builds repo-wide dependency graphs and computes:
+   - `graph_distance` — BFS distance from tests to touched files (with filename-based fallback for reconstructed test patches)
+   - `afferent_coupling` / `efferent_coupling` — cross-file coupling
+   - `change_entropy` — distribution of churn across files
+   - `files_touched` — number of non-test files changed
+3. **Composite score** ≥ 4 marks a *quality long task*.
+4. **LLM probe** uses a strong model via OpenRouter to check whether the task can be solved with partial context; low solve-rate tasks are flagged as *probe-hard*.
+5. **Harbor export** produces native Harbor task dirs (`task.toml` + `instruction.md` + `environment/Dockerfile` + `tests/`) plus a SWE-bench-compatible `tasks.jsonl`.
+
+## Repository Layout
 
 ```
-long-ctx-coding-evaluation-poc/
-├── README.md              # This file
-├── pyproject.toml          # Python dependencies
-├── proposal.md             # GSoC 2026 proposal
-│
-├── schema/                 # Dataset schema definitions
-│   ├── instance.py         # Pydantic models (30+ fields)
-│   └── generate_json_schema.py
-│
-├── curator/                # Repository curation pipeline
-│   ├── github_client.py    # GitHub REST API wrapper
-│   ├── repo_scorer.py      # Multi-signal scoring (6 axes)
-│   └── repo_registry.py    # 80-repo seed registry, 10+ languages
-│
-├── extractor/              # Task extraction pipeline
-│   ├── pr_miner.py         # Mine complex multi-file PRs
-│   ├── dependency_analyzer.py  # Import/call graph analysis (Python + TS)
-│   ├── difficulty_certifier.py # 3-stage certification scaffold
-│   └── task_builder.py     # Assemble final instances
-│
-├── pipeline/               # Evaluation pipeline
-│   ├── gemini_adapter.py   # Gemini CLI non-interactive adapter
-│   ├── agentic_runner.py   # Orchestrate eval runs with trajectory logging
-│   ├── swebench_harness.py # SWE-bench Docker harness integration
-│   └── reporter.py         # Structured report generation
-│
-├── analysis/               # Benchmark-report analysis
-│   ├── failure_taxonomy.py # 6-category failure classifier
-│   └── visualize.py        # matplotlib chart generation
-│
-├── evals/                  # Gemini CLI Vitest integration
-│   └── long-context-benchmark.eval.ts
-│
-├── docs/
-│   └── week1_report.md     # Concise Week 1 mentor update
-│
-├── data/
-│   ├── repos.json          # Seed repository list
-│   ├── repos_scored.json   # GitHub-scored repository registry
-│   ├── real_instances/     # Local generated SWE-bench snapshot (gitignored)
-│   └── sample_results/     # Local generated reports (gitignored)
-│
-└── scripts/                # CLI entry points
-    ├── curate_repos.py     # Score and select repos
-    ├── extract_tasks.py    # Extract tasks from a repo
-    ├── build_real_dataset.py # Build real dataset from SWE-bench Verified
-    ├── run_eval.py         # Run Gemini CLI evaluation
-    └── analyze_results.py  # Generate analysis & charts
+├── extractor/               # Dependency analyzer + difficulty certifier
+├── schema/                  # LongContextInstance schema
+├── pipeline/                # SWE-bench harness / agent runner adapters
+├── analysis/                # Failure taxonomy + visualization
+├── curator/                 # Repository curation (scoring, registry)
+├── scripts/                 # Ingestion, reanalysis, probe, and build scripts
+└── harbor/curated_100/        # Curated 100: native Harbor task dirs + tasks.jsonl
 ```
 
 ## Quick Start
 
-### Install dependencies
-
 ```bash
-pip install -e .
+# Rebuild the unified dataset and Harbor package (requires the source data pool)
+python3 scripts/build_final_dataset.py
+
+# Inspect the Curated 100 package
+python3 - <<'PY'
+import json
+with open("harbor/curated_100/tasks.jsonl") as f:
+    for line in f:
+        inst = json.loads(line)
+        print(inst["instance_id"], inst.get("language"), inst.get("difficulty", {}).get("composite_score"))
+        break
+PY
 ```
 
-### Score candidate repositories
+## Key Scripts
 
-```bash
-python scripts/curate_repos.py --token $GITHUB_TOKEN --top 40 --output data/repos_scored.json
-```
+- `scripts/process_*.py` — Ingest a specific benchmark source.
+- `scripts/reanalyze_ahlhbench.py` — Re-run dependency analysis on all existing instances.
+- `scripts/recover_graph_distance_v3.py` — Recover unresolved graph distances via filename-based fallback plus structural heuristics (resolved 100% of remaining `-1` instances).
+- `scripts/opportunistic_probe.py` — Probe unprobed quality long tasks via OpenRouter models.
+- `scripts/build_final_dataset.py` — Merge all sources, attach probe results, export Harbor package.
+- `scripts/select_final_curated.py` — Select the Curated 100 showcase subset (probe-hard, composite ≥ 8, graph distance ≥ 2) and export its Harbor package.
+- `scripts/export_harbor_native.py` — Export curated tasks as native Harbor task directories (`task.toml` + `instruction.md` + `environment/` + `tests/` + `solution/`). Tasks from Harbor-native sources are re-packaged with their original verifiers; fetch the source task dirs into `data/sources/` (see `NATIVE_SOURCES` in the script) before running.
 
-### Extract tasks from a repository
+## Difficulty Certification
 
-```bash
-python scripts/extract_tasks.py pallets/flask --token $GITHUB_TOKEN
-```
+AHLHBench uses a **three-stage** difficulty certificate:
 
-### Run evaluation
+1. **Static analysis** (always run) — graph distance, coupling, entropy.
+2. **LLM probe** — partial-context solve attempt.
+3. **Environment confirmation** (optional) — run the gold patch through the source benchmark's harness.
 
-```bash
-python scripts/run_eval.py data/real_instances/ --mode agentic --model gemini-2.5-pro
-```
+The core contribution does **not** require Stage 3: because input tasks are already validated by their source benchmarks, the novelty is the explicit, source-backed difficulty filter.
 
-### Analyze evaluation results
+## License
 
-```bash
-python scripts/analyze_results.py path/to/baseline_report.json
-```
-
-## Dataset
-
-`data/repos.json` contains the 80-repository candidate pool used for Week 1 curation. `data/repos_scored.json` contains the authenticated GitHub API scoring result for all 80 repositories.
-
-The `data/real_instances/` and `data/sample_results/` directories are local generated artifacts and are gitignored. They can be regenerated from [SWE-bench Verified](https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified) with:
-
-```bash
-python scripts/build_real_dataset.py
-```
-
-Generated instance JSON files keep only source-backed fields from SWE-bench plus `files_involved`, which is deterministically extracted from each gold patch. Estimated fields such as language, task type, context size, dependency graph, and difficulty score should not be checked in as ground truth.
-
-## Vitest Integration
-
-The eval adapter at `evals/long-context-benchmark.eval.ts` shows how benchmark instances integrate with Gemini CLI's `evalTest` pattern:
-
-```typescript
-evalTest('USUALLY_PASSES', {
-  name: 'should fix cross-file session bug requiring multi-module understanding',
-  files: { /* simulated multi-file workspace */ },
-  prompt: 'Fix the session handling bug...',
-  assert: async (rig) => {
-    // Verify agent read the right files
-    // Verify agent edited the correct module
-    // Verify the fix handles null sessions
-  },
-});
-```
-
-## Visualization Suite
-
-The PoC includes visualization code for benchmark reports. Use it with an actual evaluation output such as `baseline_report.json`:
-
-```bash
-python scripts/analyze_results.py path/to/baseline_report.json
-```
-
-### Pipeline Architecture
-
-```mermaid
-graph TD
-    subgraph "Phase 1: Repo Curation"
-        A1[GitHub REST API] --> A2[RepoScorer]
-        A2 --> A3[Seed Registry — 80 repos]
-    end
-
-    subgraph "Phase 2: Task Extraction"
-        B1[PR Miner] --> B2[Dependency Analyzer]
-        B2 --> B3[3-Stage Certifier]
-        B3 --> B4[TaskBuilder]
-    end
-
-    subgraph "Phase 3: Evaluation"
-        C1[Agentic Mode]
-        C2[Direct Patch Mode]
-        C1 --> C3[SWE-bench Harness]
-        C2 --> C3
-    end
-
-    subgraph "Phase 4: Analysis"
-        D1[Failure Taxonomy]
-        D2[17 matplotlib Charts]
-        D3[Trajectory Analysis]
-    end
-
-    A3 --> B1
-    B4 --> C1
-    B4 --> C2
-    C3 --> D1
-    C3 --> D2
-    C3 --> D3
-```
-
-### Difficulty Certification Pipeline
-
-```mermaid
-graph LR
-    PR[Candidate PR] --> S1[Stage 1: Static AST]
-    S1 -->|pass| S2[Stage 2: LLM Probing]
-    S1 -->|fail| X1[❌ Filtered]
-    S2 -->|certified hard| S3[Stage 3: Env Confirm]
-    S2 -->|too easy| X2[❌ Filtered]
-    S3 -->|verified| OK[✅ Certified]
-    S3 -->|invalid| X3[❌ Filtered]
-```
-
-### Checked-In Data Summary
-
-`data/sample_results/real_dataset_report.json`, when generated locally, is a source-backed summary of the SWE-bench subset. It contains dataset provenance, repository counts, file-touch counts, and test-count statistics only. Long-context annotations such as context windows, dependency graphs, and difficulty certificates belong to the extraction pipeline and should not be checked in here as ground truth.
-
-## Architecture Decisions
-
-1. **SWE-bench wire compatibility**: Core fields match `SWEbenchInstance` exactly, enabling direct use of the Docker evaluation harness
-2. **Dual eval modes**: Agentic mode tests the full agent loop; direct patch mode enables comparison with non-agentic baselines (LongSWE-Bench style)
-3. **Three-stage certification scaffold**: Static analysis, LLM probing, and environment confirmation define the intended long-context certification pipeline, while the checked-in sample data remains source-backed
-4. **Trajectory-based failure analysis**: Agent tool-call logs enable structured failure categorization beyond simple pass/fail
-
-## References
-
-- [GSoC Issue #23316](https://github.com/google-gemini/gemini-cli/issues/23316)
-- [LongCodeBench (COLM 2025)](https://arxiv.org/abs/2505.07897)
-- [SWE-bench (ICLR 2024)](https://www.swebench.com/)
-- [SWE-bench Multilingual](https://www.swebench.com/multilingual.html)
-- [Gemini CLI Evals](https://github.com/google-gemini/gemini-cli/tree/main/evals)
+Task content in the bundled packages inherits the licenses of the 35 source benchmarks.

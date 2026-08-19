@@ -1,0 +1,15 @@
+harper_core:document::tests::condenses_ie
+harper_core:linting::one_and_the_same::tests::doesnt_flag_ambiguous_before_noun
+harper_core:linting::how_to::tests::already_correct_install
+harper_core:parsers::markdown::tests::html_is_unlintable
+harper_core:linting::shoot_oneself_in_the_foot::tests::ignore_title_case
+harper_core:linting::sentence_capitalization::tests::unfazed_unlintable
+harper_core:linting::open_compounds::tests::correct_aswell_atomic
+harper_core:patterns::nominal_phrase::tests::complex_apple
+harper_core:linting::compound_nouns::tests::side_bar
+harper_core:linting::its_possessive::tests::allows_illegible
+harper_core:parsers::markdown::tests::improper_wikilink_text
+harper_core:linting::it_would_be::tests::flags_doubt_good_idea
+harper_core:linting::phrase_set_corrections::tests::detect_explanation_marks_atomic
+harper_core:linting::ellipsis_length::tests::corrects_short_ellipsis
+harper_typst:number

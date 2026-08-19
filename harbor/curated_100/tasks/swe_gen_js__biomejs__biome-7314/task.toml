@@ -1,0 +1,39 @@
+version = "1.0"
+
+[metadata]
+difficulty = "medium"
+category = "bugfix"
+tags = [ "rust", "library", "parsing",]
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+
+[verifier.env]
+
+[solution.env]
+
+[metadata.ahlhbench]
+instance_id = "swe_gen_js__biomejs__biome-7314"
+source_benchmark = "swe_gen_js"
+repo = "biomejs/biome"
+base_commit = "0d4661f850f4dc585e7ca7f32c54d69143b6c8ec"
+language = "rust"
+task_type = "bug_fix"
+context_bracket = "512K"
+composite_score = 12
+graph_distance = 4
+afferent_coupling = 0
+efferent_coupling = 19
+change_entropy = 2.4193819456463714
+probe_hard = true

@@ -1,0 +1,348 @@
+diff --git a/integration-testing/gradle.properties b/integration-testing/gradle.properties
+index b8485eaeb2..4644d2346a 100644
+--- a/integration-testing/gradle.properties
++++ b/integration-testing/gradle.properties
+@@ -1,5 +1,5 @@
+-kotlin_version=1.8.10
+-coroutines_version=1.7.0-Beta-SNAPSHOT
++kotlin_version=1.8.20
++coroutines_version=1.7.0-RC-SNAPSHOT
+ asm_version=9.3
+ 
+ kotlin.code.style=official
+diff --git a/integration-testing/src/mavenTest/kotlin/MavenPublicationMetaInfValidator.kt b/integration-testing/src/mavenTest/kotlin/MavenPublicationMetaInfValidator.kt
+new file mode 100644
+index 0000000000..8ed2b823f7
+--- /dev/null
++++ b/integration-testing/src/mavenTest/kotlin/MavenPublicationMetaInfValidator.kt
+@@ -0,0 +1,70 @@
++/*
++ * Copyright 2016-2021 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
++ */
++
++package kotlinx.coroutines.validator
++
++import org.junit.Test
++import org.objectweb.asm.*
++import org.objectweb.asm.ClassReader.*
++import org.objectweb.asm.ClassWriter.*
++import org.objectweb.asm.Opcodes.*
++import java.util.jar.*
++import kotlin.test.*
++
++class MavenPublicationMetaInfValidator {
++
++    @Test
++    fun testMetaInfCoreStructure() {
++        val clazz = Class.forName("kotlinx.coroutines.Job")
++        JarFile(clazz.protectionDomain.codeSource.location.file).checkMetaInfStructure(
++            setOf(
++                "MANIFEST.MF",
++                "kotlinx-coroutines-core.kotlin_module",
++                "com.android.tools/proguard/coroutines.pro",
++                "com.android.tools/r8/coroutines.pro",
++                "proguard/coroutines.pro",
++                "versions/9/module-info.class",
++                "kotlinx_coroutines_core.version"
++            )
++        )
++    }
++
++    @Test
++    fun testMetaInfAndroidStructure() {
++        val clazz = Class.forName("kotlinx.coroutines.android.HandlerDispatcher")
++        JarFile(clazz.protectionDomain.codeSource.location.file).checkMetaInfStructure(
++            setOf(
++                "MANIFEST.MF",
++                "kotlinx-coroutines-android.kotlin_module",
++                "services/kotlinx.coroutines.CoroutineExceptionHandler",
++                "services/kotlinx.coroutines.internal.MainDispatcherFactory",
++                "com.android.tools/r8-from-1.6.0/coroutines.pro",
++                "com.android.tools/r8-upto-3.0.0/coroutines.pro",
++                "com.android.tools/proguard/coroutines.pro",
++                "proguard/coroutines.pro",
++                "versions/9/module-info.class",
++                "kotlinx_coroutines_android.version"
++            )
++        )
++    }
++
++    private fun JarFile.checkMetaInfStructure(expected: Set<String>) {
++        val actual = HashSet<String>()
++        for (e in entries()) {
++            if (e.isDirectory() || !e.realName.contains("META-INF")) {
++                continue
++            }
++            val partialName = e.realName.substringAfter("META-INF/")
++            actual.add(partialName)
++        }
++
++        if (actual != expected) {
++            val intersection = actual.intersect(expected)
++            val mismatch = actual.subtract(intersection) + expected.subtract(intersection)
++            fail("Mismatched files: " + mismatch)
++        }
++
++        close()
++    }
++}
+diff --git a/kotlinx-coroutines-core/common/test/channels/BasicOperationsTest.kt b/kotlinx-coroutines-core/common/test/channels/BasicOperationsTest.kt
+index aeb6199134..1f9b6fa739 100644
+--- a/kotlinx-coroutines-core/common/test/channels/BasicOperationsTest.kt
++++ b/kotlinx-coroutines-core/common/test/channels/BasicOperationsTest.kt
+@@ -85,6 +85,45 @@ class BasicOperationsTest : TestBase() {
+         }
+     }
+ 
++    @Test
++    fun testCancelledChannelInvokeOnClose() {
++        val ch = Channel<Int>()
++        ch.invokeOnClose { assertIs<CancellationException>(it) }
++        ch.cancel()
++    }
++
++    @Test
++    fun testCancelledChannelWithCauseInvokeOnClose() {
++        val ch = Channel<Int>()
++        ch.invokeOnClose { assertIs<TimeoutCancellationException>(it) }
++        ch.cancel(TimeoutCancellationException(""))
++    }
++
++    @Test
++    fun testThrowingInvokeOnClose() = runTest {
++        val channel = Channel<Int>()
++        channel.invokeOnClose {
++            assertNull(it)
++            expect(3)
++            throw TestException()
++        }
++
++        launch {
++            try {
++                expect(2)
++                channel.close()
++            } catch (e: TestException) {
++                expect(4)
++            }
++        }
++        expect(1)
++        yield()
++        assertTrue(channel.isClosedForReceive)
++        assertTrue(channel.isClosedForSend)
++        assertFalse(channel.close())
++        finish(5)
++    }
++
+     @Suppress("ReplaceAssertBooleanWithAssertEquality")
+     private suspend fun testReceiveCatching(kind: TestChannelKind) = coroutineScope {
+         reset()
+@@ -124,7 +163,7 @@ class BasicOperationsTest : TestBase() {
+         channel.trySend(2)
+             .onSuccess { expectUnreached() }
+             .onClosed {
+-                assertTrue { it is  ClosedSendChannelException}
++                assertTrue { it is ClosedSendChannelException }
+                 if (!kind.isConflated) {
+                     assertEquals(42, channel.receive())
+                 }
+diff --git a/kotlinx-coroutines-core/common/test/flow/operators/LintTest.kt b/kotlinx-coroutines-core/common/test/flow/operators/LintTest.kt
+new file mode 100644
+index 0000000000..9cf6cbb958
+--- /dev/null
++++ b/kotlinx-coroutines-core/common/test/flow/operators/LintTest.kt
+@@ -0,0 +1,31 @@
++/*
++ * Copyright 2016-2023 JetBrains s.r.o. Use of this source code is governed by the Apache 2.0 license.
++ */
++
++package kotlinx.coroutines.flow.operators
++
++import kotlinx.coroutines.*
++import kotlinx.coroutines.flow.*
++import kotlin.test.*
++
++class LintTest: TestBase() {
++    /**
++     * Tests that using [SharedFlow.toList] and similar functions by passing a mutable collection does add values
++     * to the provided collection.
++     */
++    @Test
++    fun testSharedFlowToCollection() = runTest {
++        val sharedFlow = MutableSharedFlow<Int>()
++        val list = mutableListOf<Int>()
++        val set = mutableSetOf<Int>()
++        val jobs = listOf(suspend { sharedFlow.toList(list) }, { sharedFlow.toSet(set) }).map {
++            launch(Dispatchers.Unconfined) { it() }
++        }
++        repeat(10) {
++            sharedFlow.emit(it)
++        }
++        jobs.forEach { it.cancelAndJoin() }
++        assertEquals((0..9).toList(), list)
++        assertEquals((0..9).toSet(), set)
++    }
++}
+diff --git a/kotlinx-coroutines-core/concurrent/test/LimitedParallelismConcurrentTest.kt b/kotlinx-coroutines-core/concurrent/test/LimitedParallelismConcurrentTest.kt
+index 7d82a67baf..49fe93f608 100644
+--- a/kotlinx-coroutines-core/concurrent/test/LimitedParallelismConcurrentTest.kt
++++ b/kotlinx-coroutines-core/concurrent/test/LimitedParallelismConcurrentTest.kt
+@@ -7,6 +7,7 @@ package kotlinx.coroutines
+ import kotlinx.atomicfu.*
+ import kotlinx.coroutines.*
+ import kotlinx.coroutines.exceptions.*
++import kotlin.coroutines.*
+ import kotlin.test.*
+ 
+ class LimitedParallelismConcurrentTest : TestBase() {
+@@ -58,4 +59,37 @@ class LimitedParallelismConcurrentTest : TestBase() {
+         joinAll(j1, j2)
+         executor.close()
+     }
++
++    /**
++     * Tests that, when no tasks are present, the limited dispatcher does not dispatch any tasks.
++     * This is important for the case when a dispatcher is closeable and the [CoroutineDispatcher.limitedParallelism]
++     * machinery could trigger a dispatch after the dispatcher is closed.
++     */
++    @Test
++    fun testNotDoingDispatchesWhenNoTasksArePresent() = runTest {
++        class NaggingDispatcher: CoroutineDispatcher() {
++            val closed = atomic(false)
++            override fun dispatch(context: CoroutineContext, block: Runnable) {
++                if (closed.value)
++                    fail("Dispatcher was closed, but still dispatched a task")
++                Dispatchers.Default.dispatch(context, block)
++            }
++            fun close() {
++                closed.value = true
++            }
++        }
++        repeat(stressTestMultiplier * 500_000) {
++            val dispatcher = NaggingDispatcher()
++            val view = dispatcher.limitedParallelism(1)
++            val deferred = CompletableDeferred<Unit>()
++            val job = launch(view) {
++                deferred.await()
++            }
++            launch(Dispatchers.Default) {
++                deferred.complete(Unit)
++            }
++            job.join()
++            dispatcher.close()
++        }
++    }
+ }
+diff --git a/kotlinx-coroutines-core/jvm/test/ExecutorsTest.kt b/kotlinx-coroutines-core/jvm/test/ExecutorsTest.kt
+index ebf08a03d0..6e5b18f7e9 100644
+--- a/kotlinx-coroutines-core/jvm/test/ExecutorsTest.kt
++++ b/kotlinx-coroutines-core/jvm/test/ExecutorsTest.kt
+@@ -81,6 +81,22 @@ class ExecutorsTest : TestBase() {
+         finish(4)
+     }
+ 
++    @Test
++    fun testCustomDispatcherToExecutorDispatchNotNeeded() {
++        expect(1)
++        val dispatcher = object : CoroutineDispatcher() {
++            override fun isDispatchNeeded(context: CoroutineContext) = false
++
++            override fun dispatch(context: CoroutineContext, block: Runnable) {
++                fail("should not dispatch")
++            }
++        }
++        dispatcher.asExecutor().execute {
++            expect(2)
++        }
++        finish(3)
++    }
++
+     @Test
+     fun testTwoThreads() {
+         val ctx1 = newSingleThreadContext("Ctx1")
+@@ -106,4 +122,4 @@ class ExecutorsTest : TestBase() {
+         dispatcher.close()
+         check(executorService.isShutdown)
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/kotlinx-coroutines-core/jvm/test/TestBase.kt b/kotlinx-coroutines-core/jvm/test/TestBase.kt
+index 6a013fa1da..f9e5466b44 100644
+--- a/kotlinx-coroutines-core/jvm/test/TestBase.kt
++++ b/kotlinx-coroutines-core/jvm/test/TestBase.kt
+@@ -97,10 +97,10 @@ public actual open class TestBase(private var disableOutCheck: Boolean)  {
+ 
+     private fun printError(message: String, cause: Throwable) {
+         setError(cause)
+-        println("$message: $cause")
+-        cause.printStackTrace(System.out)
+-        println("--- Detected at ---")
+-        Throwable().printStackTrace(System.out)
++        System.err.println("$message: $cause")
++        cause.printStackTrace(System.err)
++        System.err.println("--- Detected at ---")
++        Throwable().printStackTrace(System.err)
+     }
+ 
+     /**
+diff --git a/kotlinx-coroutines-core/jvm/test/scheduling/CoroutineSchedulerInternalApiStressTest.kt b/kotlinx-coroutines-core/jvm/test/scheduling/CoroutineSchedulerInternalApiStressTest.kt
+index 22b9b02916..2ec714ffb6 100644
+--- a/kotlinx-coroutines-core/jvm/test/scheduling/CoroutineSchedulerInternalApiStressTest.kt
++++ b/kotlinx-coroutines-core/jvm/test/scheduling/CoroutineSchedulerInternalApiStressTest.kt
+@@ -80,8 +80,8 @@ class CoroutineSchedulerInternalApiStressTest : TestBase() {
+                     }
+                 }
+                 completionLatch.countDown()
+-//                assertEquals(100, timesHelped)
+-//                assertTrue(Thread.currentThread() in observedDefaultThreads, observedDefaultThreads.toString())
++                assertEquals(100, timesHelped)
++                assertTrue(Thread.currentThread() in observedDefaultThreads, observedDefaultThreads.toString())
+             }
+         }
+     }
+diff --git a/kotlinx-coroutines-test/README.md b/kotlinx-coroutines-test/README.md
+index 2bdf1d8216..f2805086bb 100644
+--- a/kotlinx-coroutines-test/README.md
++++ b/kotlinx-coroutines-test/README.md
+@@ -26,7 +26,7 @@ Provided [TestDispatcher] implementations:
+ Add `kotlinx-coroutines-test` to your project test dependencies:
+ ```
+ dependencies {
+-    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.0-Beta'
++    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.7.0-RC'
+ }
+ ```
+ 
+diff --git a/kotlinx-coroutines-test/api/kotlinx-coroutines-test.api b/kotlinx-coroutines-test/api/kotlinx-coroutines-test.api
+index bcee73e12e..00d9fb659e 100644
+--- a/kotlinx-coroutines-test/api/kotlinx-coroutines-test.api
++++ b/kotlinx-coroutines-test/api/kotlinx-coroutines-test.api
+@@ -22,6 +22,7 @@ public final class kotlinx/coroutines/test/TestBuildersKt {
+ 	public static final fun runTest (Lkotlinx/coroutines/test/TestScope;JLkotlin/jvm/functions/Function2;)V
+ 	public static synthetic fun runTest$default (Lkotlin/coroutines/CoroutineContext;JLkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+ 	public static synthetic fun runTest$default (Lkotlinx/coroutines/test/TestCoroutineScope;JLkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
++	public static final synthetic fun runTest$default (Lkotlinx/coroutines/test/TestScope;Ljava/lang/Long;Lkotlin/jvm/functions/Function2;Ljava/lang/Integer;Ljava/lang/Object;)V
+ 	public static final fun runTest-8Mi8wO0 (Lkotlin/coroutines/CoroutineContext;JLkotlin/jvm/functions/Function2;)V
+ 	public static final fun runTest-8Mi8wO0 (Lkotlinx/coroutines/test/TestScope;JLkotlin/jvm/functions/Function2;)V
+ 	public static synthetic fun runTest-8Mi8wO0$default (Lkotlin/coroutines/CoroutineContext;JLkotlin/jvm/functions/Function2;ILjava/lang/Object;)V
+diff --git a/kotlinx-coroutines-test/common/src/TestBuilders.kt b/kotlinx-coroutines-test/common/src/TestBuilders.kt
+index 15cd1fba4a..8ae075a706 100644
+--- a/kotlinx-coroutines-test/common/src/TestBuilders.kt
++++ b/kotlinx-coroutines-test/common/src/TestBuilders.kt
+@@ -570,3 +570,16 @@ internal fun throwAll(head: Throwable?, other: List<Throwable>) {
+ }
+ 
+ internal expect fun dumpCoroutines()
++
++@Deprecated(
++    "This is for binary compatibility with the `runTest` overload that existed at some point",
++    level = DeprecationLevel.HIDDEN
++)
++@JvmName("runTest\$default")
++@Suppress("DEPRECATION", "UNUSED_PARAMETER")
++public fun TestScope.runTestLegacy(
++    dispatchTimeoutMs: Long?,
++    testBody: suspend TestScope.() -> Unit,
++    unused1: Int?,
++    unused2: Any?,
++): TestResult = runTest(dispatchTimeoutMs ?: 60_000, testBody)

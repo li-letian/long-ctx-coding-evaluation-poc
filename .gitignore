@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -9,7 +10,10 @@ env/
 build/
 dist/
 *.egg-info/
-data/analysis/
-data/real_instances/
-data/sample_results/
-docs
+
+# Logs
+*.log
+
+# Generated pipeline data (the shipped dataset lives in harbor/curated_100/)
+/data/
+/scratch/

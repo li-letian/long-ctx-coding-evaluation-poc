@@ -1,0 +1,35 @@
+version = "1.0"
+
+[metadata]
+author_name = "beyondswe"
+difficulty = "medium"
+category = "debugging"
+tags = ["beyondswe", "depmigrate"]
+
+[verifier]
+timeout_sec = 900.0
+
+[agent]
+timeout_sec = 3600.0
+
+[environment]
+build_timeout_sec = 1800.0
+cpus = 4
+memory_mb = 8192
+storage_mb = 20480
+allow_internet = true
+
+[metadata.ahlhbench]
+instance_id = "beyongswe__strawberry-graphql_strawberry-django_pr540"
+source_benchmark = "beyond_swe"
+repo = "strawberry-graphql/strawberry-django"
+base_commit = "eec919c0d07a3a87b613e500ca73b2e66375fc2b"
+language = "python"
+task_type = "architecture_change"
+context_bracket = "32K"
+composite_score = 9
+graph_distance = 3
+afferent_coupling = 7
+efferent_coupling = 3
+change_entropy = 2.952024833631483
+probe_hard = true
