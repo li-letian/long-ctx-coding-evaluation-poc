@@ -103,7 +103,15 @@ Additional sources surveyed: **BackendForge**, **FrontierCode**, **MirrorCode**,
 ├── analysis/                # Failure taxonomy + visualization
 ├── curator/                 # Repository curation (scoring, registry)
 ├── scripts/                 # Ingestion, reanalysis, probe, and build scripts
-└── harbor/curated_100/        # Curated 100: native Harbor task dirs + tasks.jsonl
+├── tests/                   # Unit tests (schema, analyzers, certifier, exporter)
+└── harbor/curated_100/      # Curated 100: native Harbor task dirs + tasks.jsonl
+```
+
+## Development
+
+```bash
+pip install -e ".[dev]"
+pytest tests/
 ```
 
 ## Quick Start
