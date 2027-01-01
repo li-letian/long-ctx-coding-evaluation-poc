@@ -39,19 +39,40 @@ class PythonAnalyzer:
                             relation="import", symbols=[alias.name],
                         ))
             elif isinstance(node, ast.ImportFrom):
-                if node.module:
-                    target = self._module_to_path(node.module)
-                    if target:
-                        symbols = [a.name for a in (node.names or [])]
-                        edges.append(DependencyEdge(
-                            source=file_path, target=target,
-                            relation="import", symbols=symbols,
-                        ))
+                target = self._resolve_import_from(file_path, node)
+                if target:
+                    symbols = [a.name for a in (node.names or [])]
+                    edges.append(DependencyEdge(
+                        source=file_path, target=target,
+                        relation="import", symbols=symbols,
+                    ))
         return edges
 
     @staticmethod
     def _module_to_path(module: str) -> str:
         return module.replace(".", "/") + ".py"
+
+    @staticmethod
+    def _resolve_import_from(file_path: str, node: ast.ImportFrom) -> str | None:
+        """Resolve absolute and relative ``from ... import ...`` targets."""
+        if not node.level:
+            return PythonAnalyzer._module_to_path(node.module) if node.module else None
+
+        parts = file_path.replace("\\", "/").split("/")
+        dir_parts = parts[:-1]
+        if node.level > len(dir_parts):
+            return None
+
+        steps_up = node.level - 1
+        base_dir = dir_parts[:-steps_up] if steps_up else dir_parts
+        if node.module:
+            base_dir.extend(node.module.split("."))
+        elif not base_dir:
+            return None
+        else:
+            return "/".join(base_dir + ["__init__.py"])
+
+        return "/".join(base_dir) + ".py"
 
 
 class TypeScriptAnalyzer:
